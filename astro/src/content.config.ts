@@ -3,6 +3,8 @@ import { z } from 'astro/zod'
 import {docsLoader, i18nLoader} from '@astrojs/starlight/loaders';
 import {docsSchema, i18nSchema} from '@astrojs/starlight/schema';
 import {autoSidebarLoader} from 'starlight-auto-sidebar/loader';
+import {glob} from 'astro/loaders';
+import {flowSchema, specDocSchema} from './lib/protocols/schema';
 import {MetadataSchema} from 'starlight-auto-sidebar/schema';
 import {PROMO_KEYS} from './data/promos';
 
@@ -20,10 +22,17 @@ export const collections = {
 				preview: z.boolean().optional(),
 				/** Omit to use the section default, set a key to force a promo, or `false` to hide it on every surface. */
 				promo: z.union([z.enum(PROMO_KEYS), z.literal(false)]).optional(),
+				sources: z.array(z.string()).optional(), // protocols pages: spec registry keys
+				flow: flowSchema.optional(), // protocols pages: data for <Flow>
 				giscus: z.boolean().optional().default(true),
 				redirect_from: z.array(z.string()).optional().default([]).or(z.string()),
 			})
 		}),
+	}),
+	// Protocols section: the spec registry.
+	specs: defineCollection({
+		loader: glob({pattern: '*.yaml', base: './src/content/specs'}),
+		schema: specDocSchema,
 	}),
 	autoSidebar: defineCollection({
 		loader: autoSidebarLoader(),
