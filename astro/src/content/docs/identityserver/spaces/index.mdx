@@ -1,7 +1,7 @@
 ---
 title: "IdentityServer Spaces"
 description: "Run multiple isolated IdentityServer security domains in a single deployment using Spaces with per-tenant configuration and operational data"
-date: 2026-11-18
+date: 2026-11-24
 sidebar:
   label: "Overview"
   order: 1
@@ -16,17 +16,66 @@ Use Spaces when you need to host multiple security domains without operating a s
 each one. Examples include software-as-a-service tenants, regional environments or independently administered business
 units.
 
+## Without Spaces
+
+Hosting several independent security domains normally means a separate IdentityServer deployment per domain: its own
+process or host, its own database, and its own URL.
+
+```mermaid
+flowchart LR
+    subgraph deployA["Deployment: Contoso"]
+        hostA["IdentityServer process"] --> dbA[("Database")]
+    end
+    subgraph deployB["Deployment: Fabrikam"]
+        hostB["IdentityServer process"] --> dbB[("Database")]
+    end
+    subgraph deployC["Deployment: Acme"]
+        hostC["IdentityServer process"] --> dbC[("Database")]
+    end
+    userA["https://login.contoso.com"] --> hostA
+    userB["https://login.fabrikam.com"] --> hostB
+    userC["https://login.example.com"] --> hostC
+```
+
+Every added domain multiplies the number of deployments, databases and upgrades you operate and monitor.
+
+## With Spaces
+
+Spaces let one physical deployment, one process hosting one running copy of IdentityServer, serve multiple logical
+IdentityServers. Each space is still reached on its own URL, by host name, by path, or both, and each still gets its
+own configuration, operational data and issuer. All of that data lives in one pooled database, partitioned so that
+each space's data stays in its own pool.
+
+```mermaid
+flowchart LR
+    subgraph deploy["One deployment"]
+        host["IdentityServer process"] --> db[("Pooled database")]
+        subgraph db2[" "]
+            poolA["Contoso pool"]
+            poolB["Fabrikam pool"]
+        end
+        db --- poolA
+        db --- poolB
+    end
+    userA["https://login.contoso.com"] --> host
+    userB["https://id.example.com/t/fabrikam"] --> host
+```
+
+A space is identified per request by the request's origin (host), path prefix, or both. IdentityServer resolves the
+space at the start of the request, before routing or authentication run. All data for every space lives in the same
+pooled database; Duende Storage scopes every store operation to the resolved space's pool, so a query issued for one
+space cannot read or write another space's data.
+
 ## How Spaces Isolate Data
 
 Spaces build on the pooled storage model in
 [Duende Storage](/identityserver/data/providers/duende-storage/index.mdx). Each space maps to a storage pool, a logical
-partition within the same database identified by a numeric pool ID. This isolates all configuration and operational data
-for that space. IdentityServer resolves the current space at the start of a request and routes all subsequent store
-operations to that pool.
+partition within the same database identified by a numeric pool ID. The default space uses data pool `0`, while
+configured spaces normally use positive pool IDs.
 
 The reserved management pool is separate from every pool that holds IdentityServer data. It stores each space definition,
-including its matching rules and assigned data pool. The default space uses data pool `0`, while configured spaces normally
-use positive pool IDs. Normal IdentityServer requests never use the management pool as their data pool.
+including its matching rules and assigned data pool. Normal IdentityServer requests never use the management pool as their
+data pool.
 
 ```mermaid
 flowchart LR
