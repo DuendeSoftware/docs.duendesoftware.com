@@ -48,17 +48,22 @@ each space's data stays in its own pool.
 
 ```mermaid
 flowchart LR
-    subgraph deploy["One deployment"]
-        host["IdentityServer process"] --> db[("Pooled database")]
-        subgraph db2[" "]
-            poolA["Contoso pool"]
-            poolB["Fabrikam pool"]
-        end
-        db --- poolA
-        db --- poolB
+    userA["https://login.contoso.com"] --> spaceA
+    userB["https://login.fabrikam.com"] --> spaceB
+    userC["https://id.example.com/t/acme"] --> spaceC
+    subgraph deploy["One deployment: IdentityServer process"]
+        spaceA["Space: Contoso"]
+        spaceB["Space: Fabrikam"]
+        spaceC["Space: Acme"]
     end
-    userA["https://login.contoso.com"] --> host
-    userB["https://id.example.com/t/fabrikam"] --> host
+    subgraph db["Pooled database"]
+        poolA[("Contoso pool")]
+        poolB[("Fabrikam pool")]
+        poolC[("Acme pool")]
+    end
+    spaceA --> poolA
+    spaceB --> poolB
+    spaceC --> poolC
 ```
 
 A space is identified per request by the request's origin (host), path prefix, or both. IdentityServer resolves the
