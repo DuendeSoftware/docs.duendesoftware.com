@@ -82,25 +82,15 @@ The reserved management pool is separate from every pool that holds IdentityServ
 including its matching rules and assigned data pool. Normal IdentityServer requests never use the management pool as their
 data pool.
 
-```mermaid
-flowchart LR
-    admin["ISpaceAdmin"] --> management["Reserved management pool"]
-    management --> definitionA["Space A definition"]
-    management --> definitionB["Space B definition"]
-    default["Default space"] --> pool0["Data pool 0"]
-    definitionA --> pool1["Data pool 1"]
-    definitionB --> pool2["Data pool 2"]
-```
-
 ### In-Memory Operational Stores
 
 When you register Spaces with `AddSpaces()` without calling `AddOperationalStorage()`, the built-in in-memory
 operational stores keep separate data per space. See [In-Memory Stores](/identityserver/data/providers/in-memory.mdx#operational-data)
 for details and limitations; select IdentityServer 8.1 to see the Spaces section.
 
-Use `ISpaceAdmin` from a protected administration path to create spaces or change their pool assignments. Moving a space
-to another pool changes which data it sees, so authorize and audit these operations as changes to a security boundary.
-Reserve pool reassignment and deletion for break-glass or deliberate deprovisioning procedures.
+Use `ISpaceAdmin` from a protected administration path to create and manage spaces. IdentityServer assigns each new
+space its pool, and a space's pool can't be changed after it's created. Authorize and audit space administration as
+changes to a security boundary, and reserve deletion for deliberate deprovisioning.
 
 ### Space Lifecycle: Delete, Undelete, and Purge
 
