@@ -25,9 +25,11 @@ User Management supports inbound SCIM only. It receives provisioning requests fr
 A SCIM client manages two resource types, which map to User Management concepts:
 
 * **Users** map to a User Management user and its user profile. The SCIM `id` of a user is the user's subject id. SCIM attributes such as `userName`, `name`, and `emails` are stored as user profile attributes, so the profile schema must define them.
-* **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`. Groups also have an optional SCIM `externalId`, a client-supplied identifier for the group, exposed through `IGroupAdmin` as `Group.ExternalId` and `GroupListItem.ExternalId`, both of type `GroupExternalId`. `GroupFilter.SearchExpression` can filter on it, and a value set through either SCIM or `IGroupAdmin` shows up in the other. Unlike `displayName`, group `externalId` is case-exact: filters and comparisons on it are case-sensitive. See [Casing](#casing) and [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide.
+* **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`. Groups also have an optional SCIM `externalId`, a client-supplied identifier for the group, exposed through `IGroupAdmin` as `GroupConfiguration.ExternalId` and `GroupListItem.ExternalId`. A value set through either SCIM or `IGroupAdmin` shows up in the other. Unlike `displayName`, group `externalId` is case-exact: filters and comparisons on it are case-sensitive. See [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide.
 
 Deleting a SCIM user removes the User Management user. SCIM's `active` attribute maps to the user's native active state, the same state `IUserAdmin.TryGetIsActiveAsync` and `TrySetIsActiveAsync` read and write. An inactive user cannot sign in with any User Management authenticator. Marking a user inactive does not end existing sessions.
+
+User `groups` is read-only, as RFC 7643 defines it: group membership changes go through the Groups endpoints. User create and replace requests ignore `groups`, so clients such as Okta that send `"groups": []` work with their default settings. A PATCH operation on `groups` returns `400` with `scimType: mutability`. If your profile schema defines its own attribute named `groups`, SCIM doesn't write it.
 
 SCIM never stores `active` as a profile attribute, so a profile schema attribute named `active` is not read or written by SCIM and its stored value is ignored. User Management rejects a profile schema that defines an attribute named `active`, so hosts must not define one.
 
@@ -221,7 +223,7 @@ User and group PATCH operations follow RFC 7644 section 3.5.2, including a few p
 
 ## Provisioning From Identity Providers
 
-This section describes how to connect Microsoft Entra ID and Okta to an IdentityServer application that uses the default template and the default profile schema. Read [Known Issues](#known-issues) first, because several provider defaults hit current limitations.
+This section describes how to connect Microsoft Entra ID and Okta to an IdentityServer application that uses the default template and the default profile schema.
 
 ### Common Setup
 
@@ -283,8 +285,6 @@ The `email` mapping reads the Entra `mail` attribute, which can be empty even wh
 
 Okta then sends `email`, `given_name`, and `family_name` next to `emails` and `name`.
 
-Okta's default create and replace requests contain `"groups": []`, which this version rejects (see [Known Issues](#groups-in-create-and-replace-requests-is-rejected)).
-
 #### Token Lifetime
 
 Okta stores the bearer token as a fixed value and doesn't renew it. With the default access token lifetime of one hour, provisioning fails after an hour with `Error while verifying if user ... exists: Unauthorized`.
@@ -328,10 +328,6 @@ At `Trace`, SCIM request logs include the request's values, which can contain pe
 ## Known Issues
 
 The issues in this section describe the current 8.1 release.
-
-### `groups` In Create And Replace Requests Is Rejected
-
-SCIM defines the User `groups` attribute as read-only, and clients such as Okta send `"groups": []` in create and replace requests. This version rejects these requests with `400` and `scimType: invalidPath`, because `groups` isn't defined in the profile schema. As a result, Okta can't create or replace users with its default settings.
 
 ### More Than One Entry Of A Multi-Valued Attribute Can Be Primary
 
