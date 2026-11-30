@@ -65,8 +65,8 @@ The Users endpoints are enabled when `IUserProfileAdmin` is registered, and the 
 Install IdentityServer and a Storage provider:
 
 ```bash
-dotnet add package Duende.IdentityServer --version 8.1.0-preview.7
-dotnet add package Duende.Storage.Sqlite --version 2.0.0-preview.7
+dotnet add package Duende.IdentityServer --version 8.1.0
+dotnet add package Duende.Storage.Sqlite --version 2.0.0
 ```
 
 These commands use SQLite as the Storage provider. For another database, select its
@@ -370,7 +370,7 @@ A PATCH operation with the path `externalId` on a group returns `400` with `scim
 
 ### Lookup By `userName` Returns No Result
 
-`IUserProfileAdmin.TryGetAsync` with the `userName` attribute does not find SCIM-provisioned profiles. Use `IUserProfileAdmin.QueryAsync` with a filter on `userName` instead, and check for exactly one exact match.
+`IUserProfileAdmin.GetByAttributeAsync` with the `userName` attribute does not find SCIM-provisioned profiles. Use `IUserProfileAdmin.QueryAsync` with a filter on `userName` instead, and check for exactly one exact match.
 
 ### `externalId` Is Not Returned
 

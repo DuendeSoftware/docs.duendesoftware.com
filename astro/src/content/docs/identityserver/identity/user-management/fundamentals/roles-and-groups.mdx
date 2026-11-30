@@ -21,6 +21,8 @@ the user's roles, see [Querying a User's Effective Roles](#querying-a-users-effe
 (see [Configuration](/identityserver/identity/user-management/reference/configuration.mdx#membership-module)) and can be
 injected via constructor injection:
 
+<Version until="8.1">
+
 ```csharp
 using Duende.UserManagement;
 using Duende.UserManagement.Membership;
@@ -59,6 +61,51 @@ public class RoleSetupService(
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+using Duende.IdentityServer.Models;
+using Duende.UserManagement;
+using Duende.UserManagement.Membership;
+
+public class RoleSetupService(
+    IRoleAdmin roleAdmin,
+    IGroupAdmin groupAdmin,
+    IMembershipAdmin membershipAdmin)
+{
+    public async Task SetupEditorRoleAsync(UserSubjectId subjectId, CancellationToken ct)
+    {
+        // 1. Create a role.
+        var roleResult = await roleAdmin.CreateAsync(
+            new CreateRole { Name = "content-editor" },
+            ct);
+        if (!roleResult.IsSuccess || roleResult.Id is not { } roleId)
+        {
+            throw new InvalidOperationException($"Could not create the content-editor role: {roleResult}");
+        }
+
+        // 2. Create a group.
+        var groupResult = await groupAdmin.CreateAsync(
+            new CreateGroup { Name = "editors" },
+            ct);
+        if (!groupResult.IsSuccess || groupResult.Id is not { } groupId)
+        {
+            throw new InvalidOperationException($"Could not create the editors group: {groupResult}");
+        }
+
+        // 3. Assign the role to the group (transitive path).
+        await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, ct);
+
+        // 4. Add the user to the group. Membership is auto-created when assigning roles/groups.
+        await membershipAdmin.AssignGroupAsync(subjectId, groupId, ct);
+    }
+}
+```
+
+</Version>
+
 ### Where this code typically lives
 
 This kind of programmatic role and group management is used in several common scenarios:
@@ -77,20 +124,47 @@ The core types in the `Duende.UserManagement.Membership` namespace are:
 * **`RoleId`**: A strongly-typed, string-based identifier for a role. Use `RoleId.Create(string)` to create one. Valid characters are alphanumeric, dashes, underscores, forward slashes, and backslashes.
 * **`RoleName`**: A validated role name. Maximum 200 characters, leading and trailing whitespace is trimmed. Use `RoleName.Create(string)` to construct.
 * **`RoleDescription`**: An optional description for a role. Maximum 500 characters. Use `RoleDescription.Create(string)` to construct.
-* **`Role`**: The record used when creating or updating a role. Contains a required `Name` and an optional `Description`.
 * **`RoleListItem`**: The summary record returned by list and query operations. Contains `Id`, `Name`, and `Description`.
 * **`RoleFilter`**: Filter criteria for role queries. Supports contains-match filtering on `Name` and `Description`.
-* **`RoleSortField`**: Enum with values `Name` and `Description` for sorting role query results.
+* **`RoleSortField`**: Enum with values `Name` and `Description` for sorting role query results (8.1 adds `Created` and `LastUpdated`).
+
+<Version until="8.1">
+
+* **`Role`**: The record used both when creating/updating a role and when returned by `GetAsync`. Contains a required `Name` and an optional `Description`.
+
+</Version>
+
+<Version since="8.1">
+
+* **`CreateRole`**: Passed to `IRoleAdmin.CreateAsync`. Contains a required `Name` (plain `string`) and an optional `Description`.
+* **`UpdateRole`**: Passed to `IRoleAdmin.UpdateAsync`. Same shape as `CreateRole`; a full replacement, so a `null` `Description` clears it.
+* **`RoleConfiguration`**: Returned by `IRoleAdmin.GetAsync`. Contains `Name`, `Description`, `Created`, and `LastUpdated`, plus `ToCreate()`/`ToUpdate()` helpers to build a `CreateRole`/`UpdateRole` from a loaded configuration.
+
+</Version>
 
 ### Group Types
 
 * **`GroupId`**: A strongly-typed, string-based identifier for a group. Use `GroupId.Create(string)` to create one. Valid characters are alphanumeric, dashes, underscores, forward slashes, and backslashes.
 * **`GroupName`**: A validated group name. Maximum 200 characters, leading and trailing whitespace is trimmed. Use `GroupName.Create(string)` to construct.
 * **`GroupDescription`**: An optional description for a group. Maximum 500 characters. Use `GroupDescription.Create(string)` to construct.
-* **`Group`**: The record used when creating or updating a group. Contains a required `Name` and an optional `Description`.
 * **`GroupListItem`**: The summary record returned by list and query operations. Contains `Id`, `Name`, and `Description`.
+* **`GroupSortField`**: Enum with values `Name` and `Description` for sorting group query results (8.1 adds `Created` and `LastUpdated`).
+
+<Version until="8.1">
+
+* **`Group`**: The record used both when creating/updating a group and when returned by `GetAsync`. Contains a required `Name` and an optional `Description`.
 * **`GroupFilter`**: Filter criteria for group queries. Supports contains-match filtering on `Name` and `Description`, plus an optional `SearchExpression` for filter expressions (e.g., `displayName eq "Engineers"`).
-* **`GroupSortField`**: Enum with values `Name` and `Description` for sorting group query results.
+
+</Version>
+
+<Version since="8.1">
+
+* **`CreateGroup`**: Passed to `IGroupAdmin.CreateAsync`. Contains a required `Name` (plain `string`), and optional `Description` and `ExternalId`.
+* **`UpdateGroup`**: Passed to `IGroupAdmin.UpdateAsync`. Same shape as `CreateGroup`; a full replacement, so a `null` `Description` or `ExternalId` clears it.
+* **`GroupConfiguration`**: Returned by `IGroupAdmin.GetAsync`. Contains `Name`, `Description`, `ExternalId`, `Created`, and `LastUpdated`, plus `ToCreate()`/`ToUpdate()` helpers.
+* **`GroupFilter`**: Filter criteria for group queries. Supports contains-match filtering on `Name` and `Description`. No longer has a `SearchExpression` property; pass a `SearchExpression` directly where a `FilterBy<GroupFilter>` is expected, since it converts implicitly.
+
+</Version>
 
 ### Membership Types
 
@@ -111,6 +185,8 @@ Because the storage layer does not support union operations, direct and transiti
 
 `IRoleAdmin` provides full CRUD operations for roles. It is registered automatically when you call `AddUserManagement(...)` and is typically injected into admin controllers, background services, or seed scripts. Use it whenever you need to create, read, update, delete, or search roles independently of membership, for example to populate a role picker in an admin UI or to ensure a set of well-known roles exists at startup.
 
+<Version until="8.1">
+
 ```csharp
 public interface IRoleAdmin
 {
@@ -130,7 +206,34 @@ public interface IRoleAdmin
 * **`DeleteAsync`**: Deletes a role by its `RoleId`. Returns an error if deletion fails.
 * **`QueryAsync`**: Returns a paged list of `RoleListItem` records. Use `QueryRequest.Create(filter, sort, range)` to construct the request. All parameters are optional: omit `filter` to return all roles, omit `sort` to use the default ordering, and omit `range` to return the first page with the default page size.
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IRoleAdmin
+{
+    Task<SaveResult<RoleId>> CreateAsync(CreateRole role, CancellationToken ct);
+    Task<GetResult<RoleConfiguration>> GetAsync(RoleId id, CancellationToken ct);
+    Task<SaveResult<RoleId>> UpdateAsync(RoleId id, UpdateRole role, DataVersion expectedVersion, CancellationToken ct);
+    Task<SaveResult<RoleId>> DeleteAsync(RoleId id, CancellationToken ct);
+    Task<QueryResult<RoleListItem>> QueryAsync(
+        QueryRequest<RoleFilter, RoleSortField> request,
+        CancellationToken ct);
+}
+```
+
+* **`CreateAsync`**: Creates a new role from a `CreateRole`. Returns a `SaveResult<RoleId>` containing the new role's identifier and version on success, or a `StorageError` (for example `StorageErrorCodes.AlreadyExists`) if the role name already exists.
+* **`GetAsync`**: Retrieves a single role by its `RoleId`. Returns a `GetResult<RoleConfiguration>` that is either found or not found.
+* **`UpdateAsync`**: Replaces an existing role with an `UpdateRole`. Requires the current `DataVersion` for optimistic concurrency. Returns a `StorageError` (`VersionConflict` or `NotFound`) instead of throwing.
+* **`DeleteAsync`**: Deletes a role by its `RoleId`. Returns an error if deletion fails.
+* **`QueryAsync`**: Returns a paged list of `RoleListItem` records. Use `QueryRequest.Create(filter, sort, range)` to construct the request. All parameters are optional: omit `filter` to return all roles, omit `sort` to use the default ordering, and omit `range` to return the first page with the default page size.
+
+</Version>
+
 ### Creating a Role
+
+<Version until="8.1">
 
 ```csharp
 using Duende.UserManagement.Membership;
@@ -149,6 +252,30 @@ if (result.IsSuccess)
     Console.WriteLine($"Created role: {roleId}");
 }
 ```
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+using Duende.UserManagement.Membership;
+
+var role = new CreateRole
+{
+    Name = "content-editor",
+    Description = "Can create and edit content."
+};
+
+var result = await roleAdmin.CreateAsync(role, ct);
+
+if (result.IsSuccess)
+{
+    var roleId = result.Id;
+    Console.WriteLine($"Created role: {roleId}");
+}
+```
+
+</Version>
 
 ### Querying Roles
 
@@ -197,6 +324,8 @@ foreach (var r in roles.Results)
 
 ### Updating a Role
 
+<Version until="8.1">
+
 ```csharp
 var existing = await roleAdmin.GetAsync(roleId, ct);
 
@@ -212,9 +341,32 @@ if (existing.IsFound)
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+var existing = await roleAdmin.GetAsync(roleId, ct);
+
+if (existing.Found)
+{
+    var updated = existing.Item!.ToUpdate();
+    updated.Description = "Updated description.";
+
+    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version!, ct);
+}
+```
+
+`ToUpdate()` builds an `UpdateRole` from the loaded `RoleConfiguration`, pre-filled with its current values.
+`UpdateAsync` replaces the role entirely, so a `null` `Description` clears it rather than leaving it unchanged.
+
+</Version>
+
 ## `IGroupAdmin`
 
 `IGroupAdmin` provides full CRUD operations for groups. Like `IRoleAdmin`, it is registered by `AddUserManagement(...)` and is injected wherever group lifecycle management is needed, for example in an admin UI that lets administrators create and rename groups, or in a synchronization service that mirrors groups from an external directory. Use it to manage the group catalog independently of membership.
+
+<Version until="8.1">
 
 ```csharp
 public interface IGroupAdmin
@@ -235,7 +387,34 @@ public interface IGroupAdmin
 * **`DeleteAsync`**: Deletes a group by its `GroupId`.
 * **`QueryAsync`**: Returns a paged list of `GroupListItem` records. Use `QueryRequest.Create(filter, sort, range)` to construct the request. `GroupFilter` also supports a `SearchExpression` (e.g., `displayName eq "Engineers"`) that is combined with the other filter properties using AND logic.
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IGroupAdmin
+{
+    Task<SaveResult<GroupId>> CreateAsync(CreateGroup group, CancellationToken ct);
+    Task<GetResult<GroupConfiguration>> GetAsync(GroupId id, CancellationToken ct);
+    Task<SaveResult<GroupId>> UpdateAsync(GroupId id, UpdateGroup group, DataVersion expectedVersion, CancellationToken ct);
+    Task<SaveResult<GroupId>> DeleteAsync(GroupId id, CancellationToken ct);
+    Task<QueryResult<GroupListItem>> QueryAsync(
+        QueryRequest<GroupFilter, GroupSortField> request,
+        CancellationToken ct);
+}
+```
+
+* **`CreateAsync`**: Creates a new group from a `CreateGroup`. Returns a `SaveResult<GroupId>` on success, or a `StorageError` if the group name already exists.
+* **`GetAsync`**: Retrieves a single group by its `GroupId`, returning a `GetResult<GroupConfiguration>`.
+* **`UpdateAsync`**: Replaces an existing group with an `UpdateGroup`, with optimistic concurrency via a `DataVersion expectedVersion`.
+* **`DeleteAsync`**: Deletes a group by its `GroupId`.
+* **`QueryAsync`**: Returns a paged list of `GroupListItem` records. Use `QueryRequest.Create(filter, sort, range)` to construct the request. `GroupFilter` no longer carries its own `SearchExpression` property; pass a `SearchExpression` directly as the filter to combine it with other criteria (see [Querying Groups with a Filter Expression](#querying-groups-with-a-filter-expression)).
+
+</Version>
+
 ### Creating a Group
+
+<Version until="8.1">
 
 ```csharp
 using Duende.UserManagement.Membership;
@@ -254,6 +433,30 @@ if (result.IsSuccess)
     Console.WriteLine($"Created group: {groupId}");
 }
 ```
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+using Duende.UserManagement.Membership;
+
+var group = new CreateGroup
+{
+    Name = "editors",
+    Description = "All content editors."
+};
+
+var result = await groupAdmin.CreateAsync(group, ct);
+
+if (result.IsSuccess)
+{
+    var groupId = result.Id;
+    Console.WriteLine($"Created group: {groupId}");
+}
+```
+
+</Version>
 
 ### Querying Groups with a Filter Expression
 
@@ -279,13 +482,14 @@ var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null,
 using Duende.UserManagement.Membership;
 using Duende.IdentityServer.Models;
 
-var filter = new GroupFilter
-{
-    SearchExpression = new SearchExpression("displayName eq \"editors\"")
-};
+SearchExpression filter = new("displayName eq \"editors\"");
+FilterBy<GroupFilter> filterBy = filter;
 
-var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null, range: null), ct);
+var groups = await groupAdmin.QueryAsync(QueryRequest.Create<GroupFilter, GroupSortField>(filterBy), ct);
 ```
+
+`GroupFilter` no longer has a `SearchExpression` property; the `FilterBy<GroupFilter>` passed to `QueryRequest` converts
+implicitly from a `SearchExpression`, so pass it directly instead of setting it on the filter object.
 
 </Version>
 

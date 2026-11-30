@@ -184,8 +184,8 @@ static async Task<SaveResult<SecretId>> RotateClientSecret(
 ```
 
 `IApiResourceAdmin` also has `CreateSecretAsync` and `DeleteSecretAsync`. `CreateSecretAsync` takes the API resource ID
-and the plaintext value. It also takes an optional hash algorithm, description, expiration, and secret type. It returns an
-`ApiResourceSecretId`.
+and a `CreateApiResourceSecret` with the plaintext value, and optional hash algorithm, description, expiration, and
+secret type. It returns an `ApiResourceSecretId`.
 
 `SharedSecret` values and custom secret types are hashed with SHA-256, or SHA-512 when you pick it, before storage.
 The `X509Thumbprint`, `X509Name`, `X509CertificateBase64`, and `JWK` types are stored verbatim, so you must supply
@@ -444,18 +444,12 @@ while (true)
 Keep these rules in mind when traversing pages:
 
 * Check `HasNextResults`, not whether `ResultsToken` is null. A token can be present even on the last page.
-* In `8.1.0-preview.7`, use `HasPrevResults` and `PreviousToken` to go back. Keep the same sort; don't reverse the sort
-  or the returned rows.
+* Use `HasPreviousResults` and `PreviousToken` to go back. Keep the same sort; don't reverse the sort or the returned
+  rows.
 * Keep the same filter and search value throughout a traversal. Tokens are bound to the entity type and sort, not the
   filter or search value. Changing a filter applies the new filter from the old cursor position.
 * Tokens from the earlier format are rejected with `InvalidContinuationTokenException` rather than silently restarting
   at the first page. The same exception identifies malformed tokens and sort mismatches.
-
-:::caution[Unreleased paging API change]
-After `8.1.0-preview.7`, `HasPrevResults` has been renamed to `HasPreviousResults` in the product source. The new name
-is not available in preview.7. See the [upgrade guide](/identityserver/upgrades/v8_0-to-v8_1.md#paging-result-property-rename)
-before upgrading to a release that includes the change.
-:::
 
 Cursor queries use a deterministic order:
 
