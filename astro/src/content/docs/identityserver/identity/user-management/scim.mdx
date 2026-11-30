@@ -1,10 +1,9 @@
 ---
 title: "SCIM Provisioning"
 description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-11-18
+date: 2026-11-30
 versions:
   since: "8.1"
-preview: true
 sidebar:
   order: 4
 ---
@@ -26,9 +25,11 @@ User Management supports inbound SCIM only. It receives provisioning requests fr
 A SCIM client manages two resource types, which map to User Management concepts:
 
 * **Users** map to a User Management user and its user profile. The SCIM `id` of a user is the user's subject id. SCIM attributes such as `userName`, `name`, and `emails` are stored as user profile attributes, so the profile schema must define them.
-* **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`.
+* **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`. Groups also have an optional SCIM `externalId`, a client-supplied identifier for the group, exposed through `IGroupAdmin` as `Group.ExternalId` and `GroupListItem.ExternalId`, both of type `GroupExternalId`. `GroupFilter.SearchExpression` can filter on it, and a value set through either SCIM or `IGroupAdmin` shows up in the other. Unlike `displayName`, group `externalId` is case-exact: filters and comparisons on it are case-sensitive. See [Casing](#casing) and [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide.
 
-Deleting a SCIM user removes the User Management user. SCIM's `active` attribute is stored on the profile as data only. User Management does not use it to block sign-in or revoke existing sessions; your application can apply it in its own business rules if needed.
+Deleting a SCIM user removes the User Management user. SCIM's `active` attribute maps to the user's native active state, the same state `IUserAdmin.TryGetIsActiveAsync` and `TrySetIsActiveAsync` read and write. An inactive user cannot sign in with any User Management authenticator. Marking a user inactive does not end existing sessions.
+
+SCIM never stores `active` as a profile attribute, so a profile schema attribute named `active` is not read or written by SCIM and its stored value is ignored. User Management rejects a profile schema that defines an attribute named `active`, so hosts must not define one.
 
 When User Management authentication is enabled and a SCIM create request includes a valid `password`, SCIM registers a password authenticator for the new user. Users provisioned without a password do not have an authenticator registered automatically. To let these users sign in, configure an [authentication method](/identityserver/identity/user-management/authentication/overview.mdx) and attach it to the existing provisioned user, for example by looking up the profile by `userName` or email. Some authentication methods, such as [OTP](/identityserver/identity/user-management/authentication/otp.mdx), create a new user on first sign-in by default. If the directory should be the only source of users, make sure your sign-in flow rejects users that were not provisioned.
 
@@ -210,6 +211,32 @@ Follow the client's own documentation for how it maps its attributes to SCIM att
 
 If you implement your own SCIM client, do not automatically retry `POST` requests, including Bulk requests. The original request may have succeeded before its response was lost, so a retry can create duplicate users or repeat part of a Bulk request.
 
+## Casing
+
+`GET /scim/Schemas` reports whether each attribute is case-exact as `caseExact`, taken from the attribute's `Casing` (`ScalarAttributeType.Casing`, an `AttributeCasing` of `Insensitive` or `Sensitive`). Filters and sorting compare a case-exact attribute case-sensitively, and other attributes case-insensitively.
+
+Two attributes are case-exact by default: group `externalId` and, for custom profile schemas, any attribute you declare as `Sensitive`. User `externalId` and `userName` stay case-insensitive. See [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide for how `Casing` affects unique attribute values and existing stored data.
+
+## Paging
+
+By default, `GET /scim/Users`, `GET /scim/Groups`, and their `.search` equivalents page results with `startIndex` and `count`, as RFC 7644 section 3.4.2 describes. `ServiceProviderConfig` also advertises support for cursor-based paging, defined by [RFC 9865](https://www.rfc-editor.org/rfc/rfc9865.html).
+
+To page with a cursor instead, include the `cursor` query parameter (or `cursor` in a `.search` request body), with or without a value. A request can't combine `cursor` with `startIndex`; doing so returns `400` with `scimType: invalidValue`. In cursor mode, the response omits `totalResults` and `startIndex` and instead includes `nextCursor` and `previousCursor`, which you pass back as `cursor` to continue forward or backward. A request with `count=0` is the one case that still returns a total, with no resources, per RFC 9865 section 2.
+
+A cursor is opaque, protected, and bound to the authenticated caller, the resource type, and the request's `filter`, `sortBy`, `sortOrder`, `attributes`, and `excludedAttributes`. Continuing a cursor with different filter, sort, or attribute parameters than the request that issued it, or as a different caller, is rejected with `400` and `scimType: invalidCursor`. Cursors expire after `ScimOptions.CursorTimeout` (default one hour); an expired cursor is rejected with `scimType: expiredCursor`. Because cursors are protected with ASP.NET Core Data Protection, deployments with more than one instance need a shared, persistent Data Protection key ring, or a cursor issued by one instance fails on another.
+
+`sortOrder` must be `ascending` or `descending` (in any letter case) on both list and search, whether or not you also pass `sortBy`. Any other value, including an empty one, returns `400` with `scimType: invalidValue`. A missing `sortOrder` still sorts ascending.
+
+## PATCH Semantics
+
+User and group PATCH operations follow RFC 7644 section 3.5.2, including a few points worth calling out:
+
+* `add` on a multi-valued attribute (for example `emails`) merges new entries into the existing list instead of replacing it; an entry already present, compared by its full value excluding `primary`, is skipped. If the merged list ends up with more than one entry marked `"primary": true`, only the last one keeps it. `replace` still replaces the whole list as sent, without that check (see [Known Issues](#more-than-one-entry-of-a-multi-valued-attribute-can-be-primary)). `add` of `null` or `[]` changes nothing; `replace` of `null` or `[]` clears the attribute.
+* `add` or `replace` on a single-valued complex attribute (for example `name`) changes only the sub-attributes you send and leaves the others as they were. Setting a sub-attribute to `null` clears only that sub-attribute.
+* Assigning `null` to any attribute, by path, by value path (for example `emails[type eq "work"].value`), or as a property of a path-less value object, behaves like `remove` on the same target.
+* `remove` of a required attribute, such as `userName`, returns `400` with `scimType: mutability` and leaves the resource unchanged, instead of clearing it.
+* An attribute name with leading or trailing whitespace, such as `" password"`, is rejected with `400` instead of being trimmed onto the attribute it was padded from.
+
 ## Provisioning From Identity Providers
 
 This section describes how to connect Microsoft Entra ID and Okta to an IdentityServer application that uses the default template and the default profile schema. Read [Known Issues](#known-issues) first, because several provider defaults hit current limitations.
@@ -231,20 +258,18 @@ To check that provisioning works, look at the stored profile attributes or the i
 1. Set the provisioning mode to **Automatic** and the authentication method to **OAuth2 client credentials grant**. Enter the tenant URL (the SCIM base URL), the token endpoint, the client ID, and the client secret. Entra requests and renews tokens itself.
 1. In the classic provisioning UI, edit the attribute mappings:
    * Delete the rows whose target is in `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`.
-   * Delete the default email mapping, whose target is `emails[type eq "work"].value`. User Management rejects this
-     filtered path (see [Known Issues](#filtered-patch-paths-are-rejected)).
    * Under **Show advanced options**, choose **Edit attribute list for** the application and add `email`, `given_name`, and `family_name` with type String.
    * Add Direct mappings from `mail` to `email`, from `givenName` to `given_name`, and from `surname` to `family_name`.
    * Keep the default `active` mapping. Entra sends `active` as the strings `"True"` and `"False"`, and User Management accepts them.
-1. Disable group provisioning unless you need groups.
+   * Keep the default email mapping, whose target is `emails[type eq "work"].value`. User Management accepts this
+     filtered PATCH path.
+1. Disable group provisioning unless you need groups. If you enable it, keep Entra's default `externalId` mapping on the group: User Management supports group `externalId`, including the `Add externalId` / `Replace displayName` PATCH that Entra sends when an administrator renames a group.
 
 :::note
 The `givenName` to `given_name` and `surname` to `family_name` mappings haven't been tested end to end. Check the stored profile attributes after the first provisioning cycle.
 :::
 
-The `email` mapping reads the Entra `mail` attribute, which can be empty even when the user principal name is set. Users without a `mail` value are created without an email.
-
-If you keep Entra's default email mapping, Entra leaves `emails` out of the create request when `mail` is empty. It sends the value later as a PATCH on the filtered path, and that PATCH fails.
+The `email` mapping reads the Entra `mail` attribute, which can be empty even when the user principal name is set. Users without a `mail` value are created without an email. When `mail` is filled in later, Entra sends an `Add` operation on the filtered path (`emails[type eq "work"].value`), which creates the work email entry.
 
 ### Okta
 
@@ -290,12 +315,16 @@ Use separate Okta groups for application assignment and for Group Push. When one
 
 ### Troubleshooting
 
-Two log categories explain most provisioning failures:
+The `Duende.UserManagement.Scim` category tree logs most provisioning failures:
 
-* `Duende.UserManagement.Scim` logs rejected create and replace requests with the reason, at `Information`.
+* Every SCIM request is logged at `Debug` with its JSON structure (scalar values replaced by their JSON type, so no data is written at this level) and, at `Trace`, the same request with its actual values. Password values are always redacted as `[redacted]`, as are PATCH values the server can't rule out as a password (for example an ambiguous path-less `value` object).
+* Every SCIM response with a `4xx` status is logged at `Information`, with the method, path, client ID, space ID, status, `scimType`, and detail.
+* A failed User create or replace logs the incoming `userName` (and `externalId`, when present) at `Information`.
+* A rejected filter, on list, search, or PATCH, logs the parser's message at `Information`; the filter itself is logged at `Trace`.
+* Each failed operation inside a `/scim/Bulk` request logs its operation index, method, path, `bulkId`, SCIM error type, and detail, at `Warning`.
 * `Microsoft.AspNetCore.Authentication` logs token validation failures, such as an expired token, at `Information`.
 
-If your minimum log level is `Warning` or higher, set both categories to `Information`:
+If your minimum log level is `Warning` or higher, set both categories to `Information` (or `Trace` for `Duende.UserManagement.Scim`, to also see request and response values):
 
 ```json title="appsettings.json"
 {
@@ -310,72 +339,27 @@ If your minimum log level is `Warning` or higher, set both categories to `Inform
 
 If you use Serilog, add the same categories under `Serilog:MinimumLevel:Override`.
 
-#### Logging Request And Response Bodies
-
-The SCIM logs don't contain request bodies. Most failed PATCH requests, such as a request with an unsupported path, aren't logged at all. To see what a provider sends, enable [HTTP logging](https://learn.microsoft.com/aspnet/core/fundamentals/http-logging/) for the SCIM endpoints only:
-
-```csharp
-// Program.cs
-using Microsoft.AspNetCore.HttpLogging;
-
-builder.Services.AddHttpLogging(options =>
-{
-    options.LoggingFields = HttpLoggingFields.RequestMethod
-        | HttpLoggingFields.RequestPath
-        | HttpLoggingFields.RequestBody
-        | HttpLoggingFields.ResponseStatusCode
-        | HttpLoggingFields.ResponseBody;
-});
-
-var app = builder.Build();
-
-app.UseWhen(
-    context => context.Request.Path.StartsWithSegments("/scim"),
-    scim => scim.UseHttpLogging());
-```
-
-HTTP logging writes to the `Microsoft.AspNetCore.HttpLogging` category at `Information`. If your minimum log level is `Warning` or higher, set this category to `Information` as well, or the request and response logs are filtered out:
-
-```json title="appsettings.json"
-{
-  "Logging": {
-    "LogLevel": {
-      "Microsoft.AspNetCore.HttpLogging": "Information"
-    }
-  }
-}
-```
-
-The fields above leave out request headers, so the bearer token in the `Authorization` header isn't logged.
-
 :::caution
-Request bodies contain personal data. Enable HTTP logging for SCIM only while you troubleshoot, and not in production.
+At `Trace`, SCIM request logs include the request's values, which can contain personal data. Keep this level enabled only while you troubleshoot, and not in production.
 :::
 
 ## Known Issues
 
-The issues in this section describe the current 8.1 preview.
+The issues in this section describe the current 8.1 release.
 
 ### `groups` In Create And Replace Requests Is Rejected
 
 SCIM defines the User `groups` attribute as read-only, and clients such as Okta send `"groups": []` in create and replace requests. This version rejects these requests with `400` and `scimType: invalidPath`, because `groups` isn't defined in the profile schema. As a result, Okta can't create or replace users with its default settings.
 
-### Filtered PATCH Paths Are Rejected
+### More Than One Entry Of A Multi-Valued Attribute Can Be Primary
 
-PATCH paths that contain a filter, such as `emails[type eq "work"].value`, return `400` with `scimType: invalidPath` and the detail `Complex filter path expressions are not supported.` Adding `emails` to the profile schema does not change this. Microsoft Entra ID uses this path in its default email mapping. See [Microsoft Entra ID](#microsoft-entra-id) for the mapping to use instead.
+RFC 7643 section 2.4 allows at most one entry of a multi-valued complex attribute, such as `emails`, `phoneNumbers`, or `addresses`, to have `"primary": true`. `POST`, `PUT`, and a PATCH `replace` of the whole attribute (without a value-path filter) accept a request with more than one primary entry exactly as sent, storing and returning every one of them as primary.
 
-### Group `externalId` PATCH Fails
-
-A PATCH operation with the path `externalId` on a group returns `400` with `scimType: invalidPath`. The PATCH stops at the first failed operation and applies none of the changes. Entra sends `Add externalId` followed by `Replace displayName` when you rename a group, so the rename fails. To avoid this, remove the `externalId` mapping from the group attribute mappings in Entra. This workaround hasn't been tested yet.
+A PATCH `add` on the whole attribute is the exception: it merges the new entries into the stored list and, if more than one entry ends up marked primary, keeps only the last one. A PATCH on a value-path filter that matches one entry, such as `emails[type eq "work"].primary`, also clears `primary` on the other stored entries when it sets it. Don't rely on either behavior from a client that also uses `POST`, `PUT`, or a whole-attribute `replace`: make sure those payloads mark at most one entry primary yourself.
 
 ### Lookup By `userName` Returns No Result
 
 `IUserProfileAdmin.GetByAttributeAsync` with the `userName` attribute does not find SCIM-provisioned profiles. Use `IUserProfileAdmin.QueryAsync` with a filter on `userName` instead, and check for exactly one exact match.
-
-### `externalId` Is Not Returned
-
-The current 8.1 preview does not return `externalId` on User or Group responses, even when the client sent it. To match
-resources, use `userName` for users and `displayName` for groups instead.
 
 ## Sample
 
