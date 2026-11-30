@@ -223,14 +223,30 @@ User and group PATCH operations follow RFC 7644 section 3.5.2, including a few p
 
 ## Provisioning From Identity Providers
 
-This section describes how to connect Microsoft Entra ID and Okta to an IdentityServer application that uses the default template and the default profile schema.
+This section walks through connecting Microsoft Entra ID and Okta to an IdentityServer application, using `DefaultScimUserSchema` plus three extra scalar attributes as a worked example profile schema. [Profile Schema And Claims](#profile-schema-and-claims) below explains why those extra attributes are there, and how to adapt the steps to a different schema.
+
+### Profile Schema And Claims
+
+`UserManagementProfileService` issues one claim per scalar profile attribute, named after the attribute's code, from values it reads out of the user's profile. A complex attribute, such as `name` or `emails` on `DefaultScimUserSchema`, is not turned into a claim: it's skipped, with a warning logged. A list of scalar values becomes one claim per element; a list of complex values is skipped the same way a single complex attribute is.
+
+This is why SCIM provisioning and OIDC claims don't line up automatically. A SCIM client sends an email in the `emails` collection and a name in the `name` object, both complex, so by themselves they never produce `email`, `given_name`, or `family_name` claims. The steps below add scalar `email`, `given_name`, and `family_name` attributes to the schema and map the provider's values into them, so those claims get issued.
+
+| Schema                                                       | SCIM provisioning with the provider defaults                                                                 | `email` / `name` OIDC claims                                  |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| Default User Management profile (`BuiltInSchemas.UserProfile`) alone | Fails. It has no `userName` attribute, which SCIM User resources require, so requests are rejected with errors such as `Attribute 'active' is not defined in the schema`. | Not applicable: provisioning never succeeds.                   |
+| `DefaultScimUserSchema` alone                                 | Works. `userName` and the other SCIM attributes it defines are present.                                        | None issued: the schema has no `email`, `given_name`, or `family_name` attribute for `UserManagementProfileService` to read. |
+| `DefaultScimUserSchema` plus scalar `email`, `given_name`, `family_name` | Works, same as above.                                                                                           | Issued, but only once the provider mappings below copy values from `emails` and `name` into these scalar attributes. |
+
+With a different profile schema, map each claim you want issued to a scalar attribute your schema defines, and leave out any mapping for an attribute your schema doesn't have; `UserManagementProfileService` only produces claims for scalar attributes that exist and are populated.
+
+If you'd rather not add provider-side mappings, a custom `IProfileService` can derive claims from the complex SCIM attributes directly, for example reading `given_name` and `family_name` out of `name`, or `email` out of the primary entry in `emails`, instead of relying on mapped scalar attributes. `UserManagementProfileService`'s `GetProfileDataAsync(ProfileDataRequestContext, UserProfile, CancellationToken)` overload is `protected virtual`, so a derived class can call the base implementation and add further claims from the profile's complex attributes, or replace the logic entirely. Register it in place of the default with `identityServer.AddProfileService<YourProfileService>()`. See the [Profile Service reference](/identityserver/reference/v8/services/profile-service.md) for the `IProfileService` contract this builds on.
 
 ### Common Setup
 
 * Use `https://<host>/scim` as the SCIM base URL, or the route you configured with `ScimEndpointOptions`.
 * Create a `client_credentials` client with the `scim` scope, as shown in [Authorization](#authorization). The provider uses the token endpoint of your IdentityServer.
-* Define the SCIM User attributes in the profile schema, for example with `DefaultScimUserSchema`. Without them, provisioning fails with errors such as `Attribute 'active' is not defined in the schema`.
-* Add the single-valued attributes `email`, `given_name`, and `family_name` to the profile schema if it doesn't define them. They are the source of the OIDC claims.
+* Define the SCIM User attributes in the profile schema with `DefaultScimUserSchema`, as shown in [Profile Schema](#profile-schema). Without them, provisioning fails with errors such as `Attribute 'active' is not defined in the schema`.
+* Add the single-valued attributes `email`, `given_name`, and `family_name` to the profile schema. They are the source of the OIDC claims described in [Profile Schema And Claims](#profile-schema-and-claims) above.
 
 Both providers send the email in the SCIM `emails` collection and the names in the `name` object. User Management does not copy these values into `email`, `given_name`, and `family_name`. Without the attribute mappings below, users are created with these attributes empty.
 
