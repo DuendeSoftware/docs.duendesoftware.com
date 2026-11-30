@@ -49,7 +49,7 @@ builder.Services
     .AddUserManagement(_ => { });
 ```
 
-This makes `IUserProfileSelfService` and `IUserProfileAdmin` available for injection. You can also access them as properties on `IUserSelfService.Profiles` and `IUserAdmin.Profiles` respectively (see [User Lifecycle](/identityserver/identity/user-management/fundamentals/user-lifecycle.md)). See [Schema management](#schema-management) for version-specific setup.
+This makes `IUserProfileSelfService` and `IUserProfileAdmin` available for injection. You can also access them as properties on `IUserSelfService.Profiles` and `IUserAdmin.Profiles` respectively (see [User Lifecycle](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx)). See [Schema management](#schema-management) for version-specific setup.
 
 ## Schema management
 
@@ -175,7 +175,7 @@ None of the built-in attributes (`email`, `name`, `given_name`, `family_name`) a
 A few attribute codes are reserved on the `SchemaId.UserProfile` schema because they name a built-in field the system
 writes next to the schema-defined attributes, not an ordinary attribute:
 
-* `active` — the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.md#deactivating-a-user), read and set through `IUserAdmin.TryGetIsActiveAsync`/`TrySetIsActiveAsync`, not stored as a profile attribute.
+* `active`, the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user), read and set through `IUserAdmin.TryGetIsActiveAsync`/`TrySetIsActiveAsync`, not stored as a profile attribute.
 * `created_at` and `last_updated_at` — the system-maintained creation and last-update timestamps.
 
 Defining any of these codes on the profile schema fails: an in-memory schema (`AddInMemoryDataExtensionSchemas`)
