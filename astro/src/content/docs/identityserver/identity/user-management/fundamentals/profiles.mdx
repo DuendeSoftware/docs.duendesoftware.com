@@ -170,6 +170,20 @@ builder.Services
 
 None of the built-in attributes (`email`, `name`, `given_name`, `family_name`) are present unless you add them back explicitly. Replacing the schema is also order-independent relative to `AddUserManagement(...)`.
 
+### Reserved Attribute Names
+
+A few attribute codes are reserved on the `SchemaId.UserProfile` schema because they name a built-in field the system
+writes next to the schema-defined attributes, not an ordinary attribute:
+
+* `active` — the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.md#deactivating-a-user), read and set through `IUserAdmin.TryGetIsActiveAsync`/`TrySetIsActiveAsync`, not stored as a profile attribute.
+* `created_at` and `last_updated_at` — the system-maintained creation and last-update timestamps.
+
+Defining any of these codes on the profile schema fails: an in-memory schema (`AddInMemoryDataExtensionSchemas`)
+throws `InvalidOperationException` when the service provider is built, and `ISchemaAdmin.CreateAsync`/`UpdateAsync`
+return a `SaveResult` with a `StorageErrorCodes.ValidationFailed` error naming the attribute and the built-in field it
+collides with. This also applies to configuration entities and Spaces, each with their own reserved, built-in field
+names (for example `clientId` on the client schema); `created_at`/`last_updated_at` are reserved on every schema.
+
 ### Editing the schema at runtime
 
 `AddInMemoryDataExtensionSchemas` only registers schema singletons in memory; it does not provide `ISchemaAdmin`. To create, update, or query the profile schema at runtime, opt in to storage-backed schemas with `AddDynamicSchemas()`:
