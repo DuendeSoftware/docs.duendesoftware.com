@@ -1,7 +1,7 @@
 ---
 title: Attribute Groups and Ordering
 description: How to organize user profile attributes into groups and control their display order in Duende User Management.
-date: 2026-11-23
+date: 2026-11-30
 sidebar:
   label: Attribute Groups
   order: 2
@@ -195,7 +195,7 @@ if (getResult.Found)
         }
     }
 
-    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version!, ct);
+    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, ct);
 }
 ```
 
