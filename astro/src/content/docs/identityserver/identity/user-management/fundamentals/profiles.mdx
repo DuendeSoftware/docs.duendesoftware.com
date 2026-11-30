@@ -1035,7 +1035,8 @@ public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
 Check `IsSuccess` instead of a `null` return:
 
 ```csharp
-var result = await profileAdmin.ProvisionAsync(subjectId, email, employeeId, ct);
+var provisioningService = new AdminProvisioningService(profileAdmin);
+var result = await provisioningService.ProvisionAsync(subjectId, email, employeeId, ct);
 
 if (!result.IsSuccess)
 {

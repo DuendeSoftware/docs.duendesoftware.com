@@ -468,7 +468,7 @@ using Duende.Storage.Querying;
 
 var filter = new GroupFilter
 {
-    SearchExpression = new SearchExpression("displayName eq \"editors\"")
+    SearchExpression = SearchExpression.Create("displayName eq \"editors\"")
 };
 
 var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null, range: null), ct);
@@ -482,7 +482,7 @@ var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null,
 using Duende.UserManagement.Membership;
 using Duende.IdentityServer.Models;
 
-SearchExpression filter = new("displayName eq \"editors\"");
+SearchExpression filter = SearchExpression.Create("displayName eq \"editors\"");
 FilterBy<GroupFilter> filterBy = filter;
 
 var groups = await groupAdmin.QueryAsync(QueryRequest.Create<GroupFilter, GroupSortField>(filterBy), ct);
