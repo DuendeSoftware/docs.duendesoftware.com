@@ -1,7 +1,7 @@
 ---
 title: "Enabling User Management in IdentityServer"
 description: "How to add User Management to IdentityServer, including user storage, authentication flows, claims mapping, and role-based authorization."
-date: 2026-11-18
+date: 2026-11-30
 sidebar:
   label: IdentityServer Integration
   order: 3
@@ -108,7 +108,7 @@ The `UserManagementProfileService` constructor requires `IUserProfileAdmin`, `IU
 If a module's services are not available in the service provider (for example, in testing scenarios with a partial setup):
 
 * **Profiles not available** (no `IUserProfileAdmin`): The profile service falls back to passing through the claims from the authentication session's subject principal. `IsActiveAsync` treats the user as always active. This matches the behavior of IdentityServer's built-in `DefaultProfileService`.
-* **Authenticators not available** (no `IUserAuthenticatorsAdmin`): The active-user check skips the authenticator requirement and only verifies that the profile exists.
+* **Authenticators not available** (no `IUserAuthenticatorsAdmin`): <Version until="8.1" inline>The active-user check skips the authenticator requirement and only verifies that the profile exists.</Version><Version since="8.1" inline>The profile service doesn't use authenticators, so nothing changes.</Version>
 * **Membership not available** (no `IMembershipAdmin`): Role claim resolution is skipped entirely. No `role` claims are emitted.
 
 ## Subject ID Requirements
@@ -117,7 +117,17 @@ The `sub` claim in the token must be a non-empty string (up to 200 characters) t
 The `UserManagementProfileService` converts it using `UserSubjectId.TryCreate`. If parsing fails, no claims are issued and a warning
 is logged.
 
+<Version until="8.1">
+
 `IsActiveAsync` returns `true` when the user profile exists **and** the user has at least one registered authenticator (password, passkey, external login, or OTP address). A user whose profile exists but has no authenticators is treated as inactive, which causes IdentityServer to reject tokens for that user. Users who have been deleted or never existed also return `false`.
+
+</Version>
+
+<Version since="8.1">
+
+`IsActiveAsync` returns the user's active state, which you read and change with `IUserAdmin.TryGetIsActiveAsync` and `IUserAdmin.TrySetIsActiveAsync`. SCIM `active` maps to the same state. Authenticators don't affect it: a user without authenticators is still active. An inactive user can't sign in with any User Management authenticator, and IdentityServer rejects tokens for that user. Marking a user inactive doesn't end existing sessions. Users who have been deleted or never existed return `false`.
+
+</Version>
 
 <Version since="8.1">
 
