@@ -233,7 +233,7 @@ This is why SCIM provisioning and OIDC claims don't line up automatically. A SCI
 
 | Schema                                                       | SCIM provisioning with the provider defaults                                                                 | `email` / `name` OIDC claims                                  |
 |----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
-| Default User Management profile (`BuiltInSchemas.UserProfile`) alone | Fails. It has no `userName` attribute, which SCIM User resources require, so requests are rejected with errors such as `Attribute 'active' is not defined in the schema`. | Not applicable: provisioning never succeeds.                   |
+| Default User Management profile (`BuiltInSchemas.UserProfile`) alone | Fails. It has no `userName` attribute, which SCIM User resources require, so requests are rejected with the error `userName is not defined in the schema.`. | Not applicable: provisioning never succeeds.                   |
 | `DefaultScimUserSchema` alone                                 | Works. `userName` and the other SCIM attributes it defines are present.                                        | None issued: the schema has no `email`, `given_name`, or `family_name` attribute for `UserManagementProfileService` to read. |
 | `DefaultScimUserSchema` plus scalar `email`, `given_name`, `family_name` | Works, same as above.                                                                                           | Issued, but only once the provider mappings below copy values from `emails` and `name` into these scalar attributes. |
 
@@ -245,7 +245,7 @@ If you'd rather not add provider-side mappings, a custom `IProfileService` can d
 
 * Use `https://<host>/scim` as the SCIM base URL, or the route you configured with `ScimEndpointOptions`.
 * Create a `client_credentials` client with the `scim` scope, as shown in [Authorization](#authorization). The provider uses the token endpoint of your IdentityServer.
-* Define the SCIM User attributes in the profile schema with `DefaultScimUserSchema`, as shown in [Profile Schema](#profile-schema). Without them, provisioning fails with errors such as `Attribute 'active' is not defined in the schema`.
+* Define the SCIM User attributes in the profile schema with `DefaultScimUserSchema`, as shown in [Profile Schema](#profile-schema). Without them, provisioning fails with the error `userName is not defined in the schema.`.
 * Add the single-valued attributes `email`, `given_name`, and `family_name` to the profile schema. They are the source of the OIDC claims described in [Profile Schema And Claims](#profile-schema-and-claims) above.
 
 Both providers send the email in the SCIM `emails` collection and the names in the `name` object. User Management does not copy these values into `email`, `given_name`, and `family_name`. Without the attribute mappings below, users are created with these attributes empty.
