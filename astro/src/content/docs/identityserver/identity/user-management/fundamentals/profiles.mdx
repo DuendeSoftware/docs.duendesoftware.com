@@ -214,7 +214,7 @@ public class SchemaSetup(ISchemaAdmin schemaAdmin)
     {
         var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
         var schema = getResult.Found
-            ? getResult.Item!
+            ? getResult.Item
             : BuiltInSchemas.UserProfile;
 
         if (schema.AttributeDefinitions.All(a => a.Code != AttributeCode.Create("department")))
@@ -228,7 +228,7 @@ public class SchemaSetup(ISchemaAdmin schemaAdmin)
         }
 
         var result = getResult.Found
-            ? await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version!, ct)
+            ? await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, ct)
             : await schemaAdmin.CreateAsync(schema, ct);
 
         if (!result.IsSuccess)
@@ -544,7 +544,7 @@ if (getResult.Found)
     var toRemove = schema.AttributeDefinitions.Single(a => a.Code == AttributeCode.Create("department"));
     schema.AttributeDefinitions.Remove(toRemove);
 
-    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version!, ct);
+    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, ct);
 }
 ```
 
@@ -1040,7 +1040,7 @@ var result = await provisioningService.ProvisionAsync(subjectId, email, employee
 
 if (!result.IsSuccess)
 {
-    throw new InvalidOperationException(string.Join("; ", result.Errors!));
+    throw new InvalidOperationException(string.Join("; ", result.Errors));
 }
 ```
 
@@ -1074,7 +1074,7 @@ var result = await profileAdmin.GetByAttributeAsync(
 
 if (result.Found)
 {
-    Console.WriteLine($"Found profile for subject {result.Item!.SubjectId}");
+    Console.WriteLine($"Found profile for subject {result.Item.SubjectId}");
 }
 ```
 

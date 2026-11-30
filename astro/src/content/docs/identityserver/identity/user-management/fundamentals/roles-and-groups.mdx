@@ -350,10 +350,10 @@ var existing = await roleAdmin.GetAsync(roleId, ct);
 
 if (existing.Found)
 {
-    var updated = existing.Item!.ToUpdate();
+    var updated = existing.Item.ToUpdate();
     updated.Description = "Updated description.";
 
-    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version!, ct);
+    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version, ct);
 }
 ```
 
