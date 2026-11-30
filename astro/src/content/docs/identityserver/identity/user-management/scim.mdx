@@ -170,10 +170,6 @@ When using built-in bearer authentication outside the IdentityServer integration
 
 ### IdentityServer Integration And Spaces
 
-With in-process validation, the token's `typ` must match `IdentityServerOptions.AccessTokenJwtType`. The type check is
-skipped when you set an explicit `Authority` or when `AccessTokenJwtType` is empty. In-process validation does not fetch
-discovery metadata, and the usual audience check still applies.
-
 With path-based Spaces, call `UseSpaceResolution()` before `UseRouting()`, authentication, and SCIM endpoint handling so
 the rewritten path is used for routing and the space is available to token validation. An unknown space path is rejected
 with `404` before authentication. If a request reaches SCIM authentication without a resolved space, IdentityServer logs
