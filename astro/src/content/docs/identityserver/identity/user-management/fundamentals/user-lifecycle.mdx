@@ -1,13 +1,15 @@
 ---
 title: User Management Operations
 description: Programmatic interfaces for managing user accounts in Duende User Management, including IUserSelfService, IUserAdmin, UserAuthenticators, and value objects.
-date: 2026-11-18
+date: 2026-11-30
 sidebar:
   label: User Management Operations
   order: 6
 redirect_from:
   - /identityserver/usermanagement/fundamentals/user-lifecycle/
 ---
+
+import Version from "~/components/Version.astro";
 
 User Management exposes two service interfaces for managing user accounts: `IUserSelfService` for operations users perform on their own accounts, and `IUserAdmin` for administrative operations. Both interfaces work with strongly-typed value objects and return `bool` results to indicate success or failure.
 
@@ -48,6 +50,8 @@ var authenticators = await userSelfService.Authenticators.TryGetAsync(subjectId,
 
 `IUserAdmin` is the administrative counterpart. Inject it into admin interfaces or background jobs that manage users on their behalf.
 
+<Version until="8.1">
+
 ```csharp
 public interface IUserAdmin
 {
@@ -57,6 +61,27 @@ public interface IUserAdmin
     IUserAuthenticatorsAdmin Authenticators { get; }
 }
 ```
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IUserAdmin
+{
+    Task<bool> TryRemoveAsync(UserSubjectId subjectId, Ct ct);
+    Task<bool> TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, Ct ct);
+    Task<bool?> TryGetIsActiveAsync(UserSubjectId subjectId, Ct ct);
+    IMembershipAdmin Membership { get; }
+    IUserProfileAdmin Profiles { get; }
+    IUserAuthenticatorsAdmin Authenticators { get; }
+}
+```
+
+`TrySetIsActiveAsync` and `TryGetIsActiveAsync` are new in 8.1; see
+[Deactivating A User](#deactivating-a-user) below.
+
+</Version>
 
 ### Methods
 
@@ -71,6 +96,39 @@ public interface IUserAdmin
 ### Difference from `IUserSelfService`
 
 `IUserAdmin` and `IUserSelfService` expose similar capabilities. The difference is who the actor is: admin code managing users on their behalf vs. users managing their own accounts. Apply appropriate authorization to each in your application.
+
+<Version since="8.1">
+
+## Deactivating A User
+
+Whether a user is active is a property of the user itself, stored alongside the user record. Every user is active
+unless explicitly marked inactive; new users are active.
+
+* **`IUserAdmin.TryGetIsActiveAsync(UserSubjectId subjectId, Ct ct)`** returns `true` or `false` for an existing user,
+  or `null` when the user doesn't exist.
+* **`IUserAdmin.TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, Ct ct)`** sets the state. It returns
+  `false` when the user doesn't exist, or when the user record changed concurrently; it does not retry, so retry it
+  yourself if you need to.
+
+An inactive user can't sign in with any User Management authenticator (password, passkey, TOTP, recovery code,
+one-time password, or external login): sign-in refuses the attempt after verifying the credential, with the same
+result as a wrong credential, and logs the refusal at `Information`. IdentityServer's default
+`UserManagementProfileService.IsActiveAsync` reports an inactive user as inactive, the same way it reports a user
+that doesn't exist. Marking a user inactive doesn't end that user's existing sessions. SCIM's `active` attribute maps
+to the same state; see [SCIM](/identityserver/identity/user-management/scim.mdx).
+
+```csharp
+// subjectId is the UserSubjectId of the user to deactivate
+if (!await userAdmin.TrySetIsActiveAsync(subjectId, isActive: false, ct))
+{
+    // The user doesn't exist, or was changed at the same time; read it again and retry if needed.
+}
+```
+
+See [User Active State Is Stored On The User](/identityserver/upgrades/v8_0-to-v8_1.md#user-active-state-is-stored-on-the-user)
+for what changed from User Management 1.0.
+
+</Version>
 
 ## `UserAuthenticators` Record
 
@@ -223,7 +281,7 @@ Knowing what Duende maintains versus what you can customize helps you build inte
 These are implemented and maintained by Duende and updated with each release. You call these interfaces but don't implement them:
 
 * **`IUserSelfService`**: lifecycle operations users perform on their own accounts (`TryDeleteAsync`), with sub-services for profiles (`Profiles`) and authenticators (`Authenticators`)
-* **`IUserAdmin`**: administrative lifecycle operations (`TryRemoveAsync`), with sub-services for membership (`Membership`), profiles (`Profiles`), and authenticators (`Authenticators`)
+* **`IUserAdmin`**: administrative lifecycle operations (`TryRemoveAsync`), <Version until="8.1" inline>with sub-services for membership (`Membership`), profiles (`Profiles`), and authenticators (`Authenticators`)</Version><Version since="8.1" inline>active-state operations (`TryGetIsActiveAsync`, `TrySetIsActiveAsync`), with sub-services for membership (`Membership`), profiles (`Profiles`), and authenticators (`Authenticators`)</Version>
 * **`IUserAuthenticatorsSelfService` / `IUserAuthenticatorsAdmin`**: authenticator management (OTP addresses, TOTP, passkeys, recovery codes), accessible directly or via the parent interfaces
 * **Core storage**: the underlying user store, credential storage, and session state are internal to Duende and not designed for replacement or override
 * **Authentication logic and lifecycle state machine**: the rules governing registration, login, MFA enrollment, and deregistration are managed internally and are not extensible
