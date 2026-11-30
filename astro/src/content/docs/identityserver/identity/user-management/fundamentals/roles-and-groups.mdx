@@ -1,7 +1,7 @@
 ---
 title: Roles and Groups
 description: How to manage roles and groups in Duende User Management, including direct and transitive role assignment, CRUD operations, and membership queries.
-date: 2026-11-23
+date: 2026-11-30
 sidebar:
   label: Roles and Groups
   order: 2
@@ -407,6 +407,9 @@ foreach (var role in effectiveRoles)
 }
 ```
 
+Passing `range: null` returns only the first page (the default is 200 entries per page). For users who hold more roles
+than that, page through both `directRoles` and `transitiveRoles` using the [paging section](/identityserver/data/providers/duende-storage/admin-apis.md#cursor-paging).
+
 </Version>
 
 <Version since="8.1">
@@ -427,6 +430,9 @@ foreach (var role in effectiveRoles)
     Console.WriteLine(role.Name);
 }
 ```
+
+Passing `range: null` returns only the first page (the default is 200 entries per page). For users who hold more roles
+than that, page through both `directRoles` and `transitiveRoles` using the [paging section](/identityserver/data/providers/duende-storage/admin-apis.md#cursor-paging).
 
 </Version>
 
