@@ -115,7 +115,7 @@ if (!existing.Results.Any(space =>
     string.Equals(space.Name, "Acme", StringComparison.Ordinal)))
 {
     var result = await spaces.CreateAsync(
-        new CreateSpaceConfiguration
+        new CreateSpace
         {
             Name = "Acme",
             MatchPatterns =

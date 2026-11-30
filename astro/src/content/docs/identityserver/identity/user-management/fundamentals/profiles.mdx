@@ -1,7 +1,7 @@
 ---
 title: User Profiles and Attributes
 description: "Store, retrieve, and manage user profile attributes in Duende User Management."
-date: 2026-11-23
+date: 2026-11-30
 sidebar:
   label: User Profiles and Attributes
   order: 1
@@ -913,6 +913,8 @@ var updated = await profileService.TryUpdateAsync(
 
 ### `IUserProfileAdmin`
 
+<Version until="8.1">
+
 ```csharp
 public interface IUserProfileAdmin
 {
@@ -930,6 +932,44 @@ public interface IUserProfileAdmin
 * `TryAddAsync`: Creates a new profile for the given subject. Returns the created `UserProfile` on success, or `null` if a profile already exists.
 * `TryGetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier.
 * `TryGetAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`, because the lookup relies on the unique index for efficient matching. Returns `null` when no matching profile is found.
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IUserProfileAdmin
+{
+    Task<SaveResult<UserSubjectId>> CreateAsync(UserSubjectId subjectId, AttributeValueCollection attributes, Ct ct);
+
+    Task<GetResult<UserProfile>> GetAsync(UserSubjectId subjectId, Ct ct);
+
+    Task<GetResult<UserProfile>> GetByAttributeAsync(AttributeCode code, object value, Ct ct);
+
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(Ct ct);
+
+    Task<QueryResult<UserProfile>> QueryAsync(QueryRequest<UserProfileFilter, UserProfileSortField> request, Ct ct);
+
+    Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
+        QueryRequest<UserProfileFilter, UserProfileSortField> request,
+        HashSet<AttributeCode> attributes,
+        Ct ct);
+
+    Task<SaveResult<UserSubjectId>> UpdateAsync(
+        UserSubjectId subjectId,
+        AttributeValueCollection attributes,
+        DataVersion expectedVersion,
+        Ct ct);
+}
+```
+
+* `GetSchemaAsync`: Returns the current attribute schema, identical to the self-service variant.
+* `CreateAsync`: Creates a new profile for the given subject. Returns a `SaveResult<UserSubjectId>`; check `IsSuccess` and inspect `Errors` (a list of `StorageError`, for example `StorageErrorCodes.AlreadyExists`) instead of a `null` return.
+* `GetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier, returning a `GetResult<UserProfile>` with `Found`, `Item`, and `Version`.
+* `GetByAttributeAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`. Returns a `GetResult<UserProfile>` with `Found: false` when no matching profile exists.
+* `UpdateAsync`: Replaces a profile's attributes. Requires `DataVersion expectedVersion` from a prior `GetAsync` for optimistic concurrency, and returns `SaveResult<UserSubjectId>` with a `StorageErrorCodes.VersionConflict` error when the version no longer matches.
+
+</Version>
 
 ### Creating a Profile (Admin)
 
@@ -968,12 +1008,13 @@ public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
 
 ```csharp
 using Duende.IdentityServer.DataExtensions;
+using Duende.IdentityServer.Models;
 using Duende.UserManagement;
 using Duende.UserManagement.Profiles;
 
 public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
 {
-    public async Task<UserProfile?> ProvisionAsync(
+    public async Task<SaveResult<UserSubjectId>> ProvisionAsync(
         string subjectId,
         string email,
         int employeeId,
@@ -985,15 +1026,28 @@ public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
         attributes.Set(AttributeCode.Create("email"), email);
         attributes.Set(AttributeCode.Create("employee_id"), employeeId);
 
-        return await profileAdmin.TryAddAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+        return await profileAdmin.CreateAsync(
+            UserSubjectId.Create(subjectId), attributes, ct);
     }
+}
+```
+
+Check `IsSuccess` instead of a `null` return:
+
+```csharp
+var result = await profileAdmin.ProvisionAsync(subjectId, email, employeeId, ct);
+
+if (!result.IsSuccess)
+{
+    throw new InvalidOperationException(string.Join("; ", result.Errors!));
 }
 ```
 
 </Version>
 
 ### Looking Up a Profile by Attribute Value
+
+<Version until="8.1">
 
 ```csharp
 var profile = await profileAdmin.TryGetAsync(
@@ -1007,27 +1061,69 @@ if (profile is not null)
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+var result = await profileAdmin.GetByAttributeAsync(
+    AttributeCode.Create("employee_id"),
+    42,
+    ct);
+
+if (result.Found)
+{
+    Console.WriteLine($"Found profile for subject {result.Item!.SubjectId}");
+}
+```
+
+</Version>
+
 ## Querying Profiles
 
 `IUserProfileAdmin` provides query methods for searching and filtering user profiles. This is useful for admin operations such as finding all profiles with a specific attribute value, exporting profile data, or generating reports.
 
 ### QueryAsync Methods
 
+<Version until="8.1">
+
 ```csharp
 public interface IUserProfileAdmin
 {
     // ... other methods ...
-    
+
     Task<QueryResult<UserProfile>> QueryAsync(
         QueryRequest request,
         CancellationToken ct);
-    
+
     Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
         QueryRequest request,
         HashSet<AttributeCode> attributes,
         CancellationToken ct);
 }
 ```
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IUserProfileAdmin
+{
+    // ... other methods ...
+
+    Task<QueryResult<UserProfile>> QueryAsync(
+        QueryRequest<UserProfileFilter, UserProfileSortField> request,
+        CancellationToken ct);
+
+    Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
+        QueryRequest<UserProfileFilter, UserProfileSortField> request,
+        HashSet<AttributeCode> attributes,
+        CancellationToken ct);
+}
+```
+
+</Version>
 
 <Version until="8.1">
 
@@ -1037,9 +1133,7 @@ Filtering and sorting are not supported for profile queries; only pagination via
 
 <Version since="8.1">
 
-In `8.1.0-preview.7`, use `FilterBy.FromSearchExpression(...)` to filter profile queries and `SortBy.Attribute(...)`
-to sort by a supported profile attribute. Continuation-token paging requires a valid attribute sort; otherwise
-`QueryAsync` throws `NotSupportedException`. The offset-based examples below do not require a sort.
+Filter with `UserProfileFilter.Active` or a `SearchExpression`, and sort by `UserProfileSortField` (`Active`, `Created`, `LastUpdated`) via `SortBy.Field(...)`, or by a specific attribute via `SortBy.Attribute(AttributeCode, direction)`. The offset-based examples below do not require a filter or sort.
 
 </Version>
 
@@ -1069,10 +1163,7 @@ foreach (var profile in result.Items)
 
 <Version since="8.1">
 
-:::caution[IdentityServer 8.1 preview API]
 The 8.1 examples use the public paging models in `Duende.IdentityServer.Models` and read rows through `Results`.
-These APIs are available in preview.7 and are subject to change before general release.
-:::
 
 ```csharp
 using Duende.IdentityServer.Models;
