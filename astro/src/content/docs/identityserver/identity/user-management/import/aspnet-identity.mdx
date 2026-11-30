@@ -1,7 +1,7 @@
 ---
 title: "Migrating from ASP.NET Identity"
 description: Step-by-step guide to migrating users from an ASP.NET Identity database into Duende User Management using a hosted service and the IUserImporter API.
-date: 2026-11-23
+date: 2026-11-30
 sidebar:
   label: "From ASP.NET Identity"
   order: 2
@@ -234,6 +234,9 @@ Add a helper that takes an `IdentityUser`, its claims, passkeys, and the target 
 The 8.1 default profile requires an email address. Users without one must be corrected in the source or handled using a
 different schema before import. In 8.0, use the requirements of your configured profile schema.
 
+Only import an email address as an email one-time password sign-in method when `user.EmailConfirmed` is true. A
+mailbox the user has not proven ownership of should not be usable to sign in.
+
 <Version until="8.1">
 
 ```csharp
@@ -325,9 +328,10 @@ public static UserImportRecord MapUser(
             AspNetIdentityPasswordHashAlgorithm.CreateImportData(user.PasswordHash));
     }
 
-    // OTP email address (for email-based one-time passwords)
+    // OTP email address (for email-based one-time passwords, only when confirmed)
     var otpAddresses = new List<OtpAddress>();
-    if (!string.IsNullOrEmpty(user.Email) &&
+    if (user.EmailConfirmed &&
+        !string.IsNullOrEmpty(user.Email) &&
         EmailAddress.TryCreate(user.Email, out var emailAddress))
     {
         otpAddresses.Add(new OtpAddress(OtpChannel.Email, emailAddress));
@@ -512,9 +516,10 @@ public static UserImportRecord MapUser(
             AspNetIdentityPasswordHashAlgorithm.CreateImportData(user.PasswordHash));
     }
 
-    // OTP email address (for email-based one-time passwords)
+    // OTP email address (for email-based one-time passwords, only when confirmed)
     var otpAddresses = new List<OtpAddress>();
-    if (!string.IsNullOrEmpty(user.Email) &&
+    if (user.EmailConfirmed &&
+        !string.IsNullOrEmpty(user.Email) &&
         EmailAddress.TryCreate(user.Email, out var emailAddress))
     {
         otpAddresses.Add(new OtpAddress(OtpChannel.Email, emailAddress));
