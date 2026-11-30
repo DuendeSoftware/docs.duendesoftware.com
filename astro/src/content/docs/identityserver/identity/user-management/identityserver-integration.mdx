@@ -150,17 +150,33 @@ admission checks if a space should only admit specific users.
 `UserManagementProfileService` is a public class with virtual methods you can override by subclassing it and registering your
 subclass with the service provider:
 
-* `FindUserAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user profile is loaded.
+<Version until="8.1">
+
+* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
 * `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile user, CancellationToken ct)` - override to customize how claims are built from the profile.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken ct)` - override to customize how claims are built from the profile.
+* `IsActiveAsync(IsActiveContext context, CancellationToken ct)` - the public `IProfileService` entry point for the active-user check; override to intercept before the subject ID is parsed.
+* `IsUserActiveAsync(UserSubjectId subjectId, UserAuthenticators authenticators, CancellationToken ct)` - override to customize the active-user check. The default implementation returns `true` unconditionally; `IsActiveAsync` itself already requires `TryFindUserAuthenticatorsAsync` to find a `UserAuthenticators` record before calling this method, and reports the user inactive otherwise.
+* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user profile is loaded.
+* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user's authenticators are loaded.
 * `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to customize how role claims are collected.
-* `IsUserActiveAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize the active-user check. The default implementation verifies that the user's profile exists and that at least one authenticator is registered. Return `false` to force IdentityServer to reject tokens for the user.
 
-The `Logger` property is available to subclasses as a protected property:
+</Version>
 
-```csharp
-protected ILogger<UserManagementProfileService> Logger { get; }
-```
+<Version since="8.1">
+
+* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken ct)` - override to customize how claims are built from the profile.
+* `IsActiveAsync(IsActiveContext context, CancellationToken ct)` - override to customize the active-user check. The default implementation reports the user's stored active state (`IUserAdmin.TryGetIsActiveAsync`); authenticators play no part. Return `context.IsActive = false` to force IdentityServer to reject tokens for the user.
+* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user profile is loaded.
+* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user's authenticators are loaded.
+* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to customize how role claims are collected.
+
+There is no `IsUserActiveAsync` hook in 8.1; see
+[`UserManagementProfileService.IsUserActiveAsync` Removed](/identityserver/upgrades/v8_0-to-v8_1.md#usermanagementprofileserviceisuseractiveasync-removed).
+
+</Version>
 
 Register your subclass after calling `AddUserManagement(...)`:
 
