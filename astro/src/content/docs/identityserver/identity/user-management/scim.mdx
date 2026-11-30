@@ -61,6 +61,8 @@ _ = identityServer.AddUserManagement(users => users.EnableScim(
 
 The Users endpoints are enabled when `IUserProfileAdmin` is registered, and the Groups endpoints when `IGroupAdmin` is registered. `ServiceProviderConfig` advertises these capabilities, along with list and Bulk limits, to SCIM clients.
 
+SCIM clients that page with cursors receive cursors protected with ASP.NET Core Data Protection. If you run more than one instance, share a persistent Data Protection key ring between them, or a cursor issued by one instance fails on another.
+
 ## Installation
 
 Install IdentityServer and a Storage provider:
@@ -206,22 +208,6 @@ Configure the identity provider or directory with:
 Follow the client's own documentation for how it maps its attributes to SCIM attributes, and make sure each attribute it sends is defined in your profile schema.
 
 If you implement your own SCIM client, do not automatically retry `POST` requests, including Bulk requests. The original request may have succeeded before its response was lost, so a retry can create duplicate users or repeat part of a Bulk request.
-
-## Casing
-
-`GET /scim/Schemas` reports whether each attribute is case-exact as `caseExact`, taken from the attribute's `Casing` (`ScalarAttributeType.Casing`, an `AttributeCasing` of `Insensitive` or `Sensitive`). Filters and sorting compare a case-exact attribute case-sensitively, and other attributes case-insensitively.
-
-Two attributes are case-exact by default: group `externalId` and, for custom profile schemas, any attribute you declare as `Sensitive`. User `externalId` and `userName` stay case-insensitive. See [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide for how `Casing` affects unique attribute values and existing stored data.
-
-## Paging
-
-By default, `GET /scim/Users`, `GET /scim/Groups`, and their `.search` equivalents page results with `startIndex` and `count`, as RFC 7644 section 3.4.2 describes. `ServiceProviderConfig` also advertises support for cursor-based paging, defined by [RFC 9865](https://www.rfc-editor.org/rfc/rfc9865.html).
-
-To page with a cursor instead, include the `cursor` query parameter (or `cursor` in a `.search` request body), with or without a value. A request can't combine `cursor` with `startIndex`; doing so returns `400` with `scimType: invalidValue`. In cursor mode, the response omits `totalResults` and `startIndex` and instead includes `nextCursor` and `previousCursor`, which you pass back as `cursor` to continue forward or backward. A request with `count=0` is the one case that still returns a total, with no resources, per RFC 9865 section 2.
-
-A cursor is opaque, protected, and bound to the authenticated caller, the resource type, and the request's `filter`, `sortBy`, `sortOrder`, `attributes`, and `excludedAttributes`. Continuing a cursor with different filter, sort, or attribute parameters than the request that issued it, or as a different caller, is rejected with `400` and `scimType: invalidCursor`. Cursors expire after `ScimOptions.CursorTimeout` (default one hour); an expired cursor is rejected with `scimType: expiredCursor`. Because cursors are protected with ASP.NET Core Data Protection, deployments with more than one instance need a shared, persistent Data Protection key ring, or a cursor issued by one instance fails on another.
-
-`sortOrder` must be `ascending` or `descending` (in any letter case) on both list and search, whether or not you also pass `sortBy`. Any other value, including an empty one, returns `400` with `scimType: invalidValue`. A missing `sortOrder` still sorts ascending.
 
 ## PATCH Semantics
 
