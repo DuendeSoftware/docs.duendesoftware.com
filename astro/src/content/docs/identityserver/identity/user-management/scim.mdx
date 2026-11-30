@@ -265,10 +265,6 @@ To check that provisioning works, look at the stored profile attributes or the i
      filtered PATCH path.
 1. Disable group provisioning unless you need groups. If you enable it, keep Entra's default `externalId` mapping on the group: User Management supports group `externalId`, including the `Add externalId` / `Replace displayName` PATCH that Entra sends when an administrator renames a group.
 
-:::note
-The `givenName` to `given_name` and `surname` to `family_name` mappings haven't been tested end to end. Check the stored profile attributes after the first provisioning cycle.
-:::
-
 The `email` mapping reads the Entra `mail` attribute, which can be empty even when the user principal name is set. Users without a `mail` value are created without an email. When `mail` is filled in later, Entra sends an `Add` operation on the filtered path (`emails[type eq "work"].value`), which creates the work email entry.
 
 ### Okta
