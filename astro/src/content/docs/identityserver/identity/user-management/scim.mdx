@@ -1,7 +1,7 @@
 ---
 title: "SCIM Provisioning"
 description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-11-30
+date: 2026-12-01
 versions:
   since: "8.1"
 sidebar:
@@ -28,6 +28,8 @@ A SCIM client manages two resource types, which map to User Management concepts:
 * **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`. Groups also have an optional SCIM `externalId`, a client-supplied identifier for the group, exposed through `IGroupAdmin` as `GroupConfiguration.ExternalId` and `GroupListItem.ExternalId`. A value set through either SCIM or `IGroupAdmin` shows up in the other. Unlike `displayName`, group `externalId` is case-exact: filters and comparisons on it are case-sensitive. See [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide.
 
 Deleting a SCIM user removes the User Management user. SCIM's `active` attribute maps to the user's native active state, the same state `IUserAdmin.TryGetIsActiveAsync` and `TrySetIsActiveAsync` read and write. An inactive user cannot sign in with any User Management authenticator. Marking a user inactive does not end existing sessions.
+
+A user is active by default. A `PUT` that omits `active`, and a `PATCH` `remove` or a `PATCH` `replace`/`add` with a `null` value targeting `active`, all fall back to `active: true` rather than leaving the state unchanged: either form reactivates a user that was previously deactivated. Treat removing `active` from a deprovisioning payload as re-enabling the user, not as leaving them deactivated; send an explicit `active: false` to deactivate.
 
 User `groups` is read-only, as RFC 7643 defines it: group membership changes go through the Groups endpoints. User create and replace requests ignore `groups`, so clients such as Okta that send `"groups": []` work with their default settings. A PATCH operation on `groups` returns `400` with `scimType: mutability`. If your profile schema defines its own attribute named `groups`, SCIM doesn't write it.
 
@@ -125,6 +127,8 @@ _ = identityServer.AddUserManagement(users => users.EnableScim(options =>
 
 `EnableUsers`, `EnableGroups`, and `ChangePassword` default to detecting the registered services. For example, `ChangePassword` is reported as supported when a password authenticator is registered. Set them explicitly to override what `ServiceProviderConfig` reports. See the [SCIM configuration reference](/identityserver/identity/user-management/reference/configuration.md#scim) for all options.
 
+`ChangePassword` only changes what discovery advertises: `changePassword.supported` in `/ServiceProviderConfig`, and the `password` attribute in the User schema. It doesn't stop SCIM clients from setting or removing passwords. While user authentication is enabled, any client with the `scim` scope can still set or remove a password through SCIM, whatever `ChangePassword` is set to, so grant that scope only to clients you trust with your users' passwords.
+
 ## Authorization
 
 The SCIM data endpoints require an access token. By default, they use a JWT bearer scheme that validates tokens issued by your IdentityServer for the audience `urn:duende:scim`, with two scopes:
@@ -192,6 +196,11 @@ register an ASP.NET Core authorization policy and set `AuthorizationPolicyName` 
 to SCIM data endpoints unless you configure `ReadAuthorizationPolicyName` or `WriteAuthorizationPolicyName` for that
 operation. Metadata endpoints remain anonymous.
 
+When writing a custom read or write policy, note that `POST /scim/Users/.search` and `POST /scim/Groups/.search` are
+authorized as **read** operations (they only query, so they use `ReadAuthorizationPolicyName`), and `POST /scim/Bulk`
+is authorized as a **write** operation (`WriteAuthorizationPolicyName`), even though a bulk request can contain `GET`
+operations alongside writes.
+
 :::caution[Custom policies and token validation]
 A custom policy replaces the built-in policy for the relevant operations, including its authentication-scheme selection
 and scope requirements. The selected authentication scheme, or the default scheme if the policy does not specify one,
@@ -199,6 +208,30 @@ determines how credentials are validated. If the policy uses the SCIM bearer sch
 checks still apply. Make sure the scheme validates credentials and the policy enforces appropriate scopes and
 read-versus-write access.
 :::
+
+A custom policy can restrict a provisioning client to its own space, for example when several tenants each run a
+SCIM provisioning client with a fixed `Authority` (see [IdentityServer Integration And Spaces](#identityserver-integration-and-spaces)):
+
+```csharp title="Program.cs"
+_ = services.AddAuthorization(options =>
+{
+    options.AddPolicy("ScimReadForClient", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireClaim("scope", "scim", "scim.read")
+        .RequireAssertion(ctx => ClientMatchesSpace(ctx)));
+    options.AddPolicy("ScimWriteForClient", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireClaim("scope", "scim")
+        .RequireAssertion(ctx => ClientMatchesSpace(ctx)));
+});
+
+_ = identityServer.AddUserManagement(users => users
+    .EnableScim(options =>
+    {
+        options.ReadAuthorizationPolicyName = "ScimReadForClient";
+        options.WriteAuthorizationPolicyName = "ScimWriteForClient";
+    }));
+```
 
 ## Connecting A SCIM Client
 
@@ -317,6 +350,9 @@ The `Duende.UserManagement.Scim` category tree logs most provisioning failures:
 * A rejected filter, on list, search, or PATCH, logs the parser's message at `Information`; the filter itself is logged at `Trace`.
 * Each failed operation inside a `/scim/Bulk` request logs its operation index, method, path, `bulkId`, SCIM error type, and detail, at `Warning`.
 * `Microsoft.AspNetCore.Authentication` logs token validation failures, such as an expired token, at `Information`.
+* A request authorized but rejected for missing scopes logs the required scopes and the token's scopes at `Debug`; this explains a `403` that the `4xx` response log alone doesn't.
+* A request whose body names an attribute the schema doesn't define logs the undefined attribute names at `Information`.
+* A request ASP.NET Core itself rejects before it reaches SCIM, such as malformed JSON raising `BadHttpRequestException`, logs the status code and exception type at `Debug`.
 
 If your minimum log level is `Warning` or higher, set both categories to `Information` (or `Trace` for `Duende.UserManagement.Scim`, to also see request and response values):
 
