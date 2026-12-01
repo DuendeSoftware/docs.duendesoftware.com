@@ -189,7 +189,7 @@ Redis or DynamoDB, or when you're not using the EF operational store.
 
 Expired logout sessions are removed automatically by `TokenCleanupService`. The lifetime of each
 session is controlled by `LogoutSessionLifetime` in `SamlOptions` (see
-[configuration](/identityserver/saml/configuration.md)).
+[configuration](/identityserver/saml/configuration.mdx)).
 
 If you implement `IOperationalStoreNotification`, the new `SamlLogoutSessionsRemovedAsync()`
 callback is invoked each time `TokenCleanupService` removes a batch of expired logout sessions.

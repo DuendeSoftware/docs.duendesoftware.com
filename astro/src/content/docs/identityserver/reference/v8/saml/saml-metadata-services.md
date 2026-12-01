@@ -68,7 +68,7 @@ public interface ISaml2IssuerNameService
 
 ### Default behavior
 
-The default implementation derives the entity ID from the issuer and `SamlOptions.EntityIdPath` (default `/Saml2`). When `SamlOptions.EntityId` is set, it overrides the derived value. See [SAML configuration](/identityserver/saml/configuration.md).
+The default implementation derives the entity ID from the issuer and `SamlOptions.EntityIdPath` (default `/Saml2`). When `SamlOptions.EntityId` is set, it overrides the derived value. See [SAML configuration](/identityserver/saml/configuration.mdx).
 
 ### Registration
 

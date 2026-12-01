@@ -12,6 +12,8 @@ redirect_from:
   - /identityserver/reference/endpoints/end-session/
 ---
 
+import Version from "~/components/Version.astro";
+
 The end session endpoint can be used to trigger single sign-out in the browser (
 see [spec](https://openid.net/specs/openid-connect-rpinitiated-1_0.html)).
 
@@ -61,6 +63,35 @@ There are three possible outcomes from this validation:
 
 You can customize this validation logic by subclassing `EndSessionRequestValidator`.
 See the [End Session Request Validator reference](/identityserver/reference/v8/validators/end-session-request-validator.md) for details.
+
+<Version since="8.1">
+
+## `id_token_hint` Shape Checks (IdentityServer 8.1 and later)
+
+Before the session-matching checks above run, IdentityServer checks that an `id_token_hint` has the
+shape of an identity token it issued, rather than some other kind of token it also issues (an access
+token, a back-channel logout token, or a token-introspection response):
+
+* The hint must have a `sub` claim.
+* The hint's `typ` header, if present, must be one of `IdentityServerOptions.IdentityTokenJwtTypes`
+  (default: only `JWT`). A hint with no `typ` header always passes this check.
+* When the `typ` header is missing or the generic `JWT` value, the hint must not have the shape of a
+  logout token (an `events` claim containing the back-channel logout event) or an access token (both
+  a `client_id` and a `scope` claim).
+
+A hint that fails any of these checks is treated the same as an unparseable or otherwise invalid
+`id_token_hint`: the end session request as a whole is not rejected, but the hint is ignored, so the
+user does not get the client-specific behavior a valid hint enables (bypassing the sign-out prompt,
+and the client context used to validate `post_logout_redirect_uri`).
+
+If your clients request identity tokens with a `typ` other than `JWT` (for example, through a custom
+`ITokenCreationService` or profile service), add that value to `IdentityServerOptions.IdentityTokenJwtTypes`
+so `id_token_hint`s carrying it are still accepted. A value equal to `AccessTokenJwtType` or
+`LogoutTokenJwtType` is never accepted as an identity token type and is ignored with a one-time
+warning if listed, except for the generic `JWT` value, which stays accepted even if one of those
+options is also set to `JWT`.
+
+</Version>
 
 ## .NET Client Library
 

@@ -99,7 +99,7 @@ Models the request for user claims and is the vehicle to return those claims. It
   Use this when you need full control over the SAML attribute name, format, or values.
   
   Any claims added to `IssuedClaims` are also carried over to the assertion by running through the
-  [claim mapping](/identityserver/saml/configuration.md#default-claim-mappings) translation layer.
+  [claim mapping](/identityserver/saml/configuration.mdx#default-claim-mappings) translation layer.
 
 * **`AddRequestedClaims`**
 

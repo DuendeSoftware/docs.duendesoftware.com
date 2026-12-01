@@ -74,7 +74,7 @@ var client = new Client
 ```
 
 :::note
-See the [reference](/identityserver/reference/v8/models/client.md) section for more information on the `Client` class.
+See the [reference](/identityserver/reference/v8/models/client.mdx) section for more information on the `Client` class.
 :::
 
 The client can then request the resource using the scope parameter (other parameters omitted):

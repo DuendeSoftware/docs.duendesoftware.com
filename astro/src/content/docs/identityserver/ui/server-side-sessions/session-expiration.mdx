@@ -69,10 +69,10 @@ This is different from the behavior without server-side sessions, where the cook
 and does not change when the user signs into additional clients.
 
 If you need to enforce an absolute session duration regardless of client sign-in activity, you can configure
-[`UserSsoLifetime`](/identityserver/reference/v8/models/client.md#authentication--session-management) on the client.
+[`UserSsoLifetime`](/identityserver/reference/v8/models/client.mdx#authentication--session-management) on the client.
 This setting forces the user to re-authenticate interactively after the specified number of seconds, even if they
 have an active IdentityServer session. Combined with
-[`AbsoluteRefreshTokenLifetime`](/identityserver/reference/v8/models/client.md#refresh-token) and setting
+[`AbsoluteRefreshTokenLifetime`](/identityserver/reference/v8/models/client.mdx#refresh-token) and setting
 `RefreshTokenExpiration` to `TokenExpiration.Absolute`, you can align the refresh token expiration with the session
 duration.
 

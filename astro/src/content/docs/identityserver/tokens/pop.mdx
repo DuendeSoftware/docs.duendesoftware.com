@@ -58,7 +58,7 @@ IdentityServer supports two styles of proof of possession tokens: **Mutual TLS**
 }
 ```
 
-This is done automatically if you [authenticate](/identityserver/tokens/client-authentication.md#mutual-tls-client-certificates) the client using a TLS client certificate.
+This is done automatically if you [authenticate](/identityserver/tokens/client-authentication.mdx#mutual-tls-client-certificates) the client using a TLS client certificate.
 
 The client must then use the same client certificate to call the APIs, and your APIs can [validate](/identityserver/apis/aspnetcore/confirmation.md) the `cnf` claim by comparing it to the thumbprint of the client certificate on the TLS channel.
 
@@ -225,7 +225,7 @@ This means a proof token with an `htu` of `https://example.com/api/resource` wil
 
 DPoP is something a client can use dynamically with no configuration in IdentityServer, but you can configure it as
 required.
-This is a per-client [setting](/identityserver/reference/v8/models/client.md#dpop) in your IdentityServer.
+This is a per-client [setting](/identityserver/reference/v8/models/client.mdx#dpop) in your IdentityServer.
 There are additional client and [global](/identityserver/reference/v8/options.mdx#dpop) DPoP settings to control the
 behavior.
 

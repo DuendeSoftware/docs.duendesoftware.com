@@ -129,10 +129,10 @@ Grants that expire set their `Expiration` when they are created as well. Consent
 records only expire if the `ConsentLifetime` property of the `Client` is set. By
 default, `ConsentLifetime` is not set and consent lasts until it is revoked.
 Authorization code records always include an `Expiration`. They expire after the
-[`AuthorizationCodeLifetime`](/identityserver/reference/v8/models/client.md#token) has
+[`AuthorizationCodeLifetime`](/identityserver/reference/v8/models/client.mdx#token) has
 elapsed, so they are initialized with their `Expiration` set that far into the
 future. Reference token records expire in the same way, with their `Expiration`
-controlled by the [`AccessTokenLifetime`](/identityserver/reference/v8/models/client.md#token). Refresh token records also
+controlled by the [`AccessTokenLifetime`](/identityserver/reference/v8/models/client.mdx#token). Refresh token records also
 always include
 `Expiration`, controlled by the `AbsoluteRefreshTokenLifetime` and
 `SlidingRefreshTokenLifetime` [client settings](/identityserver/tokens/refresh.md#sliding-expiration). Custom grant

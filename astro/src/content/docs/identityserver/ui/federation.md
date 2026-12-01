@@ -84,7 +84,7 @@ the login workflow. Such hint can come in many forms:
   [Selecting An Identity Provider From The Client](#selecting-an-identity-provider-from-the-client-idp-acr_values) below
   for details.
 * You restrict the available authentication methods per client in the client configuration using the
-  `IdentityProviderRestrictions` property (see [here](/identityserver/reference/v8/models/client.md#authentication--session-management)).
+  `IdentityProviderRestrictions` property (see [here](/identityserver/reference/v8/models/client.mdx#authentication--session-management)).
 
 Every system has unique requirements. Always start by designing the desired user experience, then select and combine
 the appropriate HRD strategies to implement your required flow.
