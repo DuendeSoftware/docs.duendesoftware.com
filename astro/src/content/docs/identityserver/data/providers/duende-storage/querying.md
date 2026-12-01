@@ -311,10 +311,45 @@ if (!result.IsSuccess)
 
 ## Paging
 
-See [Cursor Paging](#cursor-paging) below for the full walkthrough: `ResultsToken`/`HasNextResults`, deterministic
-ordering, and the string-length limit on cursor-sorted fields. `IClientAdmin.QueryAsync` and every other admin
-`QueryAsync` share the same `DataRange`/`QueryResult` shape, so the same paging code works for every entity type in
-the table below.
+Every admin `QueryAsync` takes a `DataRange` that selects which part of the results to return, and returns a
+`QueryResult<T>`. There are three kinds of range:
+
+| Range                                     | Use it for                                                              | Totals                       |
+|-------------------------------------------|-------------------------------------------------------------------------|------------------------------|
+| `DataRange.FromPage(page, pageSize)`      | Page numbers in a UI ("page 3 of 12")                                   | `TotalCount`, `TotalPages` |
+| `DataRange.FromOffset(skip, take)`        | Skipping a known number of rows                                         | `TotalCount`, `TotalPages` |
+| `DataRange.FromContinuationToken(...)`    | Walking through every row, for example in a background job              | Not returned                 |
+
+The same code works for every admin in the [table below](#all-admins).
+
+### Page Numbers
+
+Page numbers start at `1`. The page size defaults to `DataRangeSize.Default` and can be at most
+`DataRangeSize.MaxValue` (1000). With a page or offset range, the result includes `TotalCount` and `TotalPages`,
+so you can render a pager:
+
+```csharp
+using Duende.IdentityServer.Admin.Clients;
+using Duende.IdentityServer.Models;
+
+var request = new QueryRequest<ClientFilter, ClientSortField>
+{
+    Sort = SortBy.Ascending(ClientSortField.ClientName),
+    Range = DataRange.FromPage(3, 25) // page 3, 25 clients per page
+};
+
+var page = await clientAdmin.QueryAsync(request, ct);
+
+foreach (var client in page.Results)
+{
+    Console.WriteLine(client.ClientId);
+}
+
+Console.WriteLine($"Page 3 of {page.TotalPages} ({page.TotalCount} clients)");
+```
+
+Use a sort with page numbers, so rows stay on the same page from one request to the next. Rows added or deleted
+between requests shift the rows on later pages; to walk through every row, use a cursor instead.
 
 ### Cursor Paging
 
