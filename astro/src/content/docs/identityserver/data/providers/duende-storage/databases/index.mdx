@@ -136,6 +136,21 @@ On every provider, a migration that fails because another process migrated at th
 consistent state, and running the migration again completes it. The cost is a failed startup, not a damaged database,
 but it is still a failed deployment, which the single CLI step above avoids.
 
+### Upgrades That Change The Stored Data Format
+
+Some upgrades change how Duende Storage or a feature built on it stores its records, for example by adding a new
+version of a stored record or a new schema version. After such an upgrade, instances on the previous version can't
+read records written by the new version, or can't run against the migrated schema at all, so a rolling upgrade, with
+old and new instances serving traffic against the same database at once, isn't possible. For those upgrades:
+
+1. Back up the database.
+2. Stop every instance that uses it.
+3. Run the migrations.
+4. Start the instances on the new version.
+
+The upgrade guide for each release says whether it changes the stored data format. Upgrading to IdentityServer 8.1
+does; see [No Rolling Upgrade With Duende Storage](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade-with-duende-storage).
+
 ## Keep Connection Strings Secret
 
 Don't commit connection strings or store them in plain configuration files. Options that keep secrets out of source
