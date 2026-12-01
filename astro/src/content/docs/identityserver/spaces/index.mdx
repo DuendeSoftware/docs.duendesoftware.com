@@ -105,8 +105,10 @@ changes to a security boundary, and reserve deletion for deliberate deprovisioni
 2. `UndeleteAsync(SpaceId id, CancellationToken ct)` restores a deleted space to active, along with its matching
    rules. Calling it on a space that is already active succeeds without changing anything.
 3. `PurgeAsync(SpaceId id, CancellationToken ct)` permanently removes the space. It purges all data in the space's
-   storage pool and then deletes the space record. A purge can't be undone. It's also the only step that releases the
-   space's match patterns and pool ID for reuse.
+   storage pool and then deletes the space record. A purge can't be undone. It releases the space's match patterns so
+   another space can claim them. A purged pool ID is never handed out by automatic assignment; it only becomes
+   available if a caller explicitly chooses it on a later `CreateAsync`, which is a deliberate opt-in that can expose
+   residual data if the purge missed rows.
 
 `PurgeAsync` is only valid for a space that you already deleted with `DeleteAsync`. Otherwise it returns a failed
 result and doesn't throw:
@@ -139,6 +141,35 @@ An undelete never partially restores a space. It either fully succeeds or leaves
 
 Deleting a space releases its unique extended property values so other spaces can claim them. That's why a later
 `UndeleteAsync` can fail with `eav_conflict`.
+
+### Update a Space
+
+Use `ISpaceAdmin` to change a space's name, enabled state, match patterns or extended properties. Call
+`GetAsync(SpaceId id, CancellationToken ct)` to get the current `SpaceConfiguration`, call its `ToUpdate()` method to
+get a mutable `UpdateSpace`, change what you need, then call `UpdateAsync(SpaceId id, UpdateSpace space, DataVersion
+expectedVersion, CancellationToken ct)` with the `DataVersion` from the `SpaceConfiguration` you read:
+
+```csharp
+var current = await spaceAdmin.GetAsync(spaceId, ct);
+if (!current.Found)
+{
+    // handle not found
+}
+
+var update = current.Item.ToUpdate();
+update.Enabled = false;
+
+var result = await spaceAdmin.UpdateAsync(spaceId, update, current.Version, ct);
+if (!result.IsSuccess)
+{
+    // handle the failure, for example version_conflict
+}
+```
+
+`UpdateAsync` fails with `version_conflict` when the space was modified since you read it. `SpaceConfiguration.PoolId`
+is immutable: `UpdateSpace` doesn't expose a `PoolId` property, so a pool can never change after the space is created.
+`CreateSpace`, which `CreateAsync` takes, has the same `Name`, `Enabled`, `MatchPatterns` and `ExtendedProperties`
+properties as `UpdateSpace`, plus an optional `PoolId` you can set when creating a space.
 
 ## How Spaces Resolve Incoming Requests
 
@@ -321,7 +352,7 @@ To inject the Spaces cache into an application service, use its service key:
 
 ```csharp
 // CachedService.cs
-using Duende.IdentityServer.Spaces;
+using Duende.Spaces;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 
