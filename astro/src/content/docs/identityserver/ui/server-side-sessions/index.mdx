@@ -106,10 +106,6 @@ implementations. You can also implement the
 
 <a id="concurrent-session-updates-in-identityserver-81"></a>
 
-:::caution[IdentityServer 8.1 preview]
-This concurrency contract is available in the 8.1 preview. It is subject to change before general release.
-:::
-
 IdentityServer 8.1 uses optimistic concurrency when updating a server-side session. The store compares the session's
 `Version` with the stored version and saves the update only if they match. A stale update is not written, and
 `UpdateSessionAsync` returns `false` if the version changed or the session was removed after it was read. A `Version`

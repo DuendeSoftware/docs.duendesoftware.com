@@ -218,11 +218,11 @@ _ = services.AddAuthorization(options =>
     options.AddPolicy("ScimReadForClient", policy => policy
         .RequireAuthenticatedUser()
         .RequireClaim("scope", "scim", "scim.read")
-        .RequireAssertion(ctx => ClientMatchesSpace(ctx)));
+        .RequireAssertion(ctx => ClientMatchesSpace(ctx))); // your own check
     options.AddPolicy("ScimWriteForClient", policy => policy
         .RequireAuthenticatedUser()
         .RequireClaim("scope", "scim")
-        .RequireAssertion(ctx => ClientMatchesSpace(ctx)));
+        .RequireAssertion(ctx => ClientMatchesSpace(ctx))); // your own check
 });
 
 _ = identityServer.AddUserManagement(users => users
@@ -232,6 +232,9 @@ _ = identityServer.AddUserManagement(users => users
         options.WriteAuthorizationPolicyName = "ScimWriteForClient";
     }));
 ```
+
+`ClientMatchesSpace` stands for your own check, for example comparing the token's `client_id` with the client you
+registered for the current space.
 
 ## Connecting A SCIM Client
 
