@@ -98,8 +98,8 @@ changes to a security boundary, and reserve deletion for deliberate deprovisioni
 `ISpaceAdmin` manages the end of a space's life, through delete, undelete, and purge operations. Each method returns a
 `SaveResult<SpaceId>`. Check its success state instead of assuming the call worked.
 
-1. `DeleteAsync(SpaceId id, CancellationToken ct)` soft deletes the space. Its pool data is blocked from reads and
-   writes but retained. The space's match patterns and pool ID stay reserved, so no other space can claim them.
+1. `DeleteAsync(SpaceId id, CancellationToken ct)` soft deletes the space. Its pool data is retained, but blocked from reads and writes.
+   The space's match patterns and pool ID stay reserved, so no other space can claim them.
    Deleting a space that is already deleted succeeds without changing anything. It fails with `not_found` for an
    unknown space and with `version_conflict` when the space was modified concurrently.
 2. `UndeleteAsync(SpaceId id, CancellationToken ct)` restores a deleted space to active, along with its matching
