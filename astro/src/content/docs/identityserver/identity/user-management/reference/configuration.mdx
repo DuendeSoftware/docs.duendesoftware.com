@@ -164,7 +164,7 @@ Controls WebAuthn/passkey registration and authentication behavior. Accessed via
 | `RelyingPartyName`                | `string`                 | Assembly name | Human-readable display name of the relying party shown to the user during registration. Does not affect security.                                                                           |
 | `ServerDomain`                    | `string?`                | `null`        | The effective domain used as the WebAuthn Relying Party ID. Set explicitly to share passkeys across subdomains (e.g. `"example.com"` for `auth.example.com` and `app.example.com`).         |
 | `AllowedOrigins`                  | `IReadOnlyList<string>?` | `null`        | Required. One or more fully-qualified origins (scheme + host + optional port) permitted to use passkeys. The `clientDataJSON.origin` from the authenticator is validated against this list. |
-| `ChallengeSize`                   | `int`                    | `32`          | Size of the WebAuthn challenge in bytes (256 bits). Must be at least 16 bytes; smaller values throw `ArgumentOutOfRangeException`.                                                         |
+| `ChallengeSize`                   | `int`                    | `32`          | Size of the WebAuthn challenge in bytes (256 bits).                                                                                                                                         |
 | `ChallengeTimeout`                | `TimeSpan`               | `00:05:00`    | Maximum lifetime of a passkey challenge. Challenges are single-use and rejected after this duration.                                                                                        |
 | `UserVerificationRequirement`     | `string`                 | `"preferred"` | User verification requirement for authentication. See [User Verification Values](#user-verification-values).                                                                                |
 | `AttestationConveyancePreference` | `string`                 | `"none"`      | Attestation conveyance preference for credential creation. See [Attestation Conveyance Values](#attestation-conveyance-values).                                                             |
@@ -414,10 +414,10 @@ The membership module provides administrative services for managing users, roles
 
 The following services are registered automatically with the service provider:
 
-| Service            | Description                                                                                                 |
-|--------------------|-------------------------------------------------------------------------------------------------------------|
-| `IMembershipAdmin` | Provides administrative operations for user accounts: creating, updating, deleting, and querying users.     |
-| `IRoleAdmin`       | Provides administrative operations for roles: creating, updating, deleting, and assigning roles to users.   |
-| `IGroupAdmin`      | Provides administrative operations for groups: creating, updating, deleting, and managing group membership. |
+| Service            | Description                                                                                                        |
+|--------------------|---------------------------------------------------------------------------------------------------------------------|
+| `IMembershipAdmin` | Assigns and removes roles and group memberships for users, and queries a user's direct and transitive roles and groups. |
+| `IRoleAdmin`       | Provides administrative operations for roles: creating, updating, deleting, and querying roles.                    |
+| `IGroupAdmin`      | Provides administrative operations for groups: creating, updating, deleting, and querying groups.                  |
 
 All three services are registered with scoped lifetime and can be injected wherever you need to perform administrative operations on the user store.
