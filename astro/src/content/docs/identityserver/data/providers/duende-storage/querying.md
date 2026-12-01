@@ -394,7 +394,7 @@ Keep these rules in mind when traversing pages:
 
 Cursor queries use a deterministic order:
 
-* Null sort values come last.
+* Missing sort values come last when sorting ascending, and first when sorting descending (per RFC 7644 §3.4.2.3).
 * The entity ID breaks ties.
 * Without an explicit sort, the entity ID determines the order.
 
@@ -420,6 +420,15 @@ when there is one:
 | `NotSupported`         | The entity, or this query, doesn't support filtering or sorting on extended attributes at all.    |
 | `InvalidExpression`    | The filter expression is malformed, uses unsupported syntax, or compares a field with a value of the wrong type. |
 | `SchemaTypeRequired`   | An extended attribute name can't be resolved without first stating the entity's schema type (dynamic identity providers; see the table below). |
+
+A malformed or incompatible continuation token throws `InvalidContinuationTokenException` instead of silently
+restarting at the first page. `Reason` tells you why:
+
+| `InvalidContinuationTokenReason` | Meaning                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `Malformed`                       | The token isn't valid Base64Url, its length doesn't match any known layout, it has reserved flag bits set, or a value it carries is out of range. |
+| `UnsupportedVersion`               | The token's format version isn't understood by this version of Duende IdentityServer.     |
+| `SortMismatch`                      | The token's sort fingerprint (entity type, field, field kind and direction) doesn't match the query it was supplied with. |
 
 ## Reserved Names
 

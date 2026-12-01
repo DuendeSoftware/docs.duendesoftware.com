@@ -382,12 +382,12 @@ Each service returns its own list item type. These carry the typed ID and a few 
 
 | List item                     | Notable properties                                                                                                     |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `ApiScopeListItem`            | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`                                                                  |
-| `ApiResourceListItem`         | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `ScopeCount`                                                    |
-| `IdentityResourceListItem`    | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`                                                                  |
-| `ClientListItem`              | `Id`, `ClientId`, `ClientName`, `Enabled`, `Description`, `AllowedGrantTypes`, `AllowedScopeCount`, `RedirectUriCount` |
-| `IdentityProviderListItem`    | `Id`, `Scheme`, `DisplayName`, `Enabled`, `Type`                                                                       |
-| `SamlServiceProviderListItem` | `Id`, `EntityId`, `DisplayName`, `Enabled`, `Description`, `CertificateCount`, `AllowedScopeCount`                     |
+| `ApiScopeListItem`            | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `Created`, `LastUpdated`                                                                  |
+| `ApiResourceListItem`         | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `ScopeCount`, `Created`, `LastUpdated`                                                    |
+| `IdentityResourceListItem`    | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `Created`, `LastUpdated`                                                                  |
+| `ClientListItem`              | `Id`, `ClientId`, `ClientName`, `Enabled`, `Description`, `AllowedGrantTypes`, `AllowedScopeCount`, `RedirectUriCount`, `Created`, `LastUpdated` |
+| `IdentityProviderListItem`    | `Id`, `Scheme`, `DisplayName`, `Enabled`, `Type`, `Created`, `LastUpdated`                                                                       |
+| `SamlServiceProviderListItem` | `Id`, `EntityId`, `DisplayName`, `Enabled`, `Description`, `CertificateCount`, `AllowedScopeCount`, `Created`, `LastUpdated`                     |
 
 Call `GetAsync`, or the matching get-by-identifier method, when you need the full configuration.
 
