@@ -58,9 +58,12 @@ has already been consumed, the default service will call the
 to be used to produce new tokens. The default implementation of
 `AcceptConsumedTokenAsync` rejects all consumed tokens, causing the protocol
 request to fail with the "invalid_grant" error. Your customized implementation
-could instead add a grace period to allow recovery after network failures or
-could treat this as a replay attack and take steps to notify the user and/or
-revoke their access.
+could instead add a grace period to allow recovery after network failures.
+
+`AcceptConsumedTokenAsync` runs before the token request validator checks the refresh token's DPoP or mTLS binding,
+so don't revoke access from it: a request that doesn't hold the bound key would trigger the revocation too. To
+revoke access when a consumed token is replayed, do it in an `ICustomTokenRequestValidator`, after the binding has
+been validated.
 
 If you use DPoP or mTLS, `AcceptConsumedTokenAsync` runs before IdentityServer
 checks the key the refresh token is bound to. Use it to decide whether to accept

@@ -1,7 +1,7 @@
 ---
 title: "Refreshing a Token"
 description: "Documentation for refresh token management in IdentityServer, including requesting, using and securing refresh tokens for long-lived access to resources"
-date: 2020-09-10T08:22:12+02:00
+date: 2026-12-01
 sidebar:
   label: Refreshes
   order: 20
@@ -194,10 +194,10 @@ On the server, you'll need a robust synchronization across instances (e.g. using
 On the client, refresh operations will have to be coordinated to not end up with invalid refresh tokens
 (e.g. when multiple client instances refresh in an uncontrolled way).
 
-Implementing replay detection can be done in a similar way to [accepting consumed tokens](#accepting-consumed-tokens). Extending the
-`AcceptConsumedTokenAsync` method of the `DefaultRefreshTokenService`, you can add the additional revocation or alerting
-behavior that you choose. Depending on your scenario, overriding the `CreateRefreshTokenAsync`,
-`ValidateRefreshTokenAsync` and `UpdateRefreshTokenAsync` methods may also be desired.
+Implementing replay detection must not be done by extending `AcceptConsumedTokenAsync`: that method runs before the
+token request validator checks the refresh token's DPoP or mTLS binding, so a request that doesn't hold the bound key
+would trigger the revocation too. Instead, detect the replay (a consumed token being presented again) and take action
+in an `ICustomTokenRequestValidator`, which runs after the binding has been validated.
 
 :::caution[Don't revoke from AcceptConsumedTokenAsync with DPoP or mTLS]
 `AcceptConsumedTokenAsync` runs before IdentityServer checks that the request uses the key the refresh token is
@@ -216,7 +216,7 @@ after the binding check:
    issues new tokens for the old refresh token.
 
 The options that interact with accepting consumed tokens also interact with replay detection.
-The `PersistentGrantOptions.DeleteOneTimeOnlyRefreshTokensOnUse` flag needs to be disabled so that used tokens persist 
+The `PersistentGrantOptions.DeleteOneTimeOnlyRefreshTokensOnUse` flag needs to be disabled so that used tokens persist
 and can be used to detect replays. The cleanup job should also be configured to not delete consumed
 tokens.
 
