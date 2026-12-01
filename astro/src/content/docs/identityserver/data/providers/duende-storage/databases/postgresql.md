@@ -1,7 +1,7 @@
 ---
 title: "PostgreSQL"
 description: "Install, register and configure Duende Storage with PostgreSQL"
-date: 2026-10-19
+date: 2026-12-01
 sidebar:
   label: "PostgreSQL"
   order: 20
@@ -164,4 +164,4 @@ for the schema APIs behind it.
   completes the migration and the others typically fail, for example with `23505` (duplicate key) or `42701`
   (column already exists). Their changes roll back, and running the migration again completes. In production,
   migrate with the Duende CLI as a single deployment step before your app instances start, as described in
-  [Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations).
+  [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).

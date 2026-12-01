@@ -1,7 +1,7 @@
 ---
 title: "Getting Started with Duende Storage"
 description: "Configure Duende Storage for IdentityServer configuration and operational data"
-date: 2026-11-10
+date: 2026-12-01
 sidebar:
   label: "Getting Started"
   order: 10
@@ -172,10 +172,11 @@ Duende Storage.
 
 :::caution
 Calling `IStorageInstanceSchema.MigrateAsync` from the application at startup, as shown above, is intended for
-development purposes only. When several app instances start together, for example during scale-out or a rolling
-deployment, they can migrate the same database concurrently. Only the SQL Server provider serializes concurrent
-migrations; on the other providers, all but one instance can fail to start. See
-[Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations). A failed
+development purposes only. Don't call it from application startup in any shared environment: when several app
+instances start together, for example during scale-out or a rolling deployment, they can migrate the same database at
+the same time, and the migration scripts aren't guaranteed to be safe when that happens, on any provider, including
+SQL Server. See
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step). A failed
 migration also blocks application startup.
 :::
 

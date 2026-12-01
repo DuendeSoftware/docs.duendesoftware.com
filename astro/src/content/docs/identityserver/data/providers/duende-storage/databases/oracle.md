@@ -281,7 +281,7 @@ with `ORA-00054` (resource busy), `ORA-14411` (concurrent DDL) or `ORA-00001` (u
 version table). The migration scripts skip objects that already exist, so running the migration again completes it.
 In production, migrate with the Duende CLI, or a DBA-reviewed script as shown above, as a single deployment step before
 your app instances start, as described in
-[Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations).
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 
 ## Provider Notes
 

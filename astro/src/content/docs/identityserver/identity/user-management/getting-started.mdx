@@ -331,6 +331,11 @@ In our application, we can make use of the built-in SMTP dispatcher for sending 
   </TabItem>
 </Tabs>
 
+:::note
+These samples migrate at startup for local development only. Use deployment tooling to run the migration as a
+separate step before application instances start in production.
+:::
+
 </Version>
 
 <Version since="8.1">
@@ -514,6 +519,12 @@ In our application, we can make use of the built-in SMTP dispatcher for sending 
     :::
   </TabItem>
 </Tabs>
+
+:::note
+These samples migrate at startup for local development only. In production, run migrations as a separate deployment
+step; see
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+:::
 
 </Version>
 
