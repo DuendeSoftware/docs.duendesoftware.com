@@ -143,7 +143,9 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
   [Private Key JWTs](/identityserver/tokens/client-authentication.mdx#maximum-assertion-lifetime) and
   [RFC 7523 §3, item 4](https://www.rfc-editor.org/rfc/rfc7523.html#section-3).
 
-- **`IdentityTokenJwtTypes`**
+</Version>
+
+- **`IdentityTokenJwtTypes`** (IdentityServer 8.0.11 and later)
 
   The JWT `typ` header values accepted for an `id_token_hint` at the end session endpoint. Defaults
   to a collection containing only `JWT`, the value IdentityServer writes to the identity tokens it
@@ -152,8 +154,6 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
   type) are never accepted as an identity token hint, even if listed here, except for the generic
   `JWT` value, which stays accepted even when `AccessTokenJwtType` or `LogoutTokenJwtType` is set to
   it. See [`id_token_hint` shape checks](/identityserver/reference/v8/endpoints/end-session.mdx#id_token_hint-shape-checks-identityserver-81-and-later).
-
-</Version>
 
 ## Key management
 

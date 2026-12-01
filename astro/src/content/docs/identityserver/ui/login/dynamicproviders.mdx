@@ -65,10 +65,6 @@ implementation for those operations.
 
 ### Dynamic Providers With Spaces
 
-:::caution[IdentityServer 8.1 preview]
-This partitioning is available in the 8.1 preview. It is subject to change before general release.
-:::
-
 When Spaces is enabled, IdentityServer keeps dynamic provider options and change tracking in a separate in-process
 cache partition for each space. Two spaces can use the same provider scheme with different settings, and a challenge
 uses the configuration for the current space. Scheme names remain unchanged.
@@ -341,15 +337,12 @@ scheme is "corporate-idp", the ACS endpoint would be at `https://sample.duendeso
 For static SAML provider registration (when you have a small, fixed set of SAML IdPs),
 see [SAML 2.0 External Provider](/identityserver/ui/login/saml-provider.mdx) instead.
 
-<Version since="8.1">
-
-Dynamic SAML providers are subject to the same single logout session binding as static ones: your external login
-callback must copy the `https://duendesoftware.com/Saml2/Scheme`, `.../LogoutNameIdentifier` and `.../SessionIndex`
-claims into the session for an IdP-initiated `LogoutRequest` to end only the session it names. See
+Since IdentityServer 8.0.11, dynamic SAML providers are subject to the same single logout session binding as static
+ones: your external login callback must copy the `https://duendesoftware.com/Saml2/Scheme`,
+`.../LogoutNameIdentifier` and `.../SessionIndex` claims into the session for an IdP-initiated `LogoutRequest` to end
+only the session it names. See
 [Single Logout And The External Login Callback](/identityserver/ui/login/saml-provider.mdx#single-logout-and-the-external-login-callback)
 for the claim names and a callback example.
-
-</Version>
 
 ### Accessing SamlProvider Data in IConfigureNamedOptions
 
