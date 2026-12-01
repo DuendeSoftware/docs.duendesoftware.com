@@ -1,6 +1,7 @@
 ---
 title: "Managing Server-Side Sessions"
 description: "How to add custom session metadata, query and terminate server-side sessions, revoke tokens, and send back-channel logout notifications in IdentityServer."
+date: 2026-12-01
 sidebar:
   label: Session Management
   order: 2
@@ -9,6 +10,8 @@ redirect_from:
   - /identityserver/v6/ui/server_side_sessions/session_management/
   - /identityserver/v7/ui/server_side_sessions/session_management/
 ---
+
+import Version from "~/components/Version.astro";
 
 When using server-side sessions, there is a record of the user's authentication activity at IdentityServer.
 This allows administrative and management tooling to be built on top of that data to query those sessions, and terminate them.
@@ -200,3 +203,34 @@ session before writing the new one. The grants revoked are:
 
 This prevents tokens from a previous user's session from remaining valid after the session is overwritten. Without this cleanup,
 a user whose session was silently replaced could retain working tokens even though their session no longer exists in the store.
+
+<Version since="8.1">
+
+In IdentityServer 8.1, only grants of clients whose lifetime is coordinated with the user session are revoked: clients
+with `CoordinateLifetimeWithUserSession` enabled, either on the client or through the global
+`Authentication.CoordinateClientLifetimesWithUserSession` option. Grants of other clients, for example a
+third-party client with `offline_access` that sets `CoordinateLifetimeWithUserSession = false`, survive the
+replacement. Grants of a client that no longer exists are revoked.
+
+### Customizing Session Replacement
+
+The cleanup runs in `ISessionReplacementService`, which `ServerSideTicketStore` calls when a session is replaced.
+Replacing a session isn't a logout, so `ISessionCoordinationService` and back-channel logout aren't involved.
+
+```csharp
+public interface ISessionReplacementService
+{
+    Task ProcessReplacementAsync(SessionReplacementContext context, CancellationToken ct);
+}
+```
+
+`SessionReplacementContext` has `PreviousSubjectId`, `PreviousSessionId`, `NewSubjectId` and `NewSessionId`,
+and `PreviousSession` (a `UserSession`, or `null` when the previous ticket couldn't be read). The default
+implementation, `DefaultSessionReplacementService`, revokes the grants described above. Register your own
+implementation to change which grants are revoked or to clean up your own state for the previous session:
+
+```csharp title="Program.cs"
+builder.Services.AddTransient<ISessionReplacementService, MySessionReplacementService>();
+```
+
+</Version>

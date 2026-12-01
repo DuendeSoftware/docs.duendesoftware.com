@@ -59,7 +59,7 @@ By default, it performs the following steps:
 - Revokes consents
 
 You can turn off each step individually. See
-[Terminating sessions](/identityserver/ui/server-side-sessions/session-management.md#terminating-sessions) and the
+[Terminating sessions](/identityserver/ui/server-side-sessions/session-management.mdx#terminating-sessions) and the
 [Session management service reference](/identityserver/reference/v8/services/session-management-service.md).
 
 ## Client-Side Revocation
