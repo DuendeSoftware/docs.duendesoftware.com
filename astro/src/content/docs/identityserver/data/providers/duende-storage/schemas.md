@@ -35,11 +35,16 @@ to SAML protocol processing.
 | In-memory      | Schema definitions live with application code, change through deployments and must be identical on every node. |
 | Storage-backed | An administration system must create or change schemas at runtime without redeploying IdentityServer.           |
 
-In-memory schemas are often the safer starting point. They keep schema changes in source control and release review, while
-configuration values can still be managed dynamically through the
-[admin APIs](/identityserver/data/providers/duende-storage/admin-apis.md).
+In-memory schemas are the right choice for most applications. You usually add extended properties because your own
+code uses them: an IdentityServer extension such as a profile service, a token request validator or your sign-in
+pages reads them to make a decision. That code is compiled and deployed with IdentityServer, so the properties it
+depends on belong in the same release. Defining them in an in-memory schema keeps schema changes in source control and
+release review, next to the code that uses them, while configuration values can still be managed dynamically through
+the [admin APIs](/identityserver/data/providers/duende-storage/admin-apis.md).
 
-Storage-backed schemas register `ISchemaAdmin` as well as `ISchemaStore`. They are more dynamic, but your administration
+Storage-backed schemas register `ISchemaAdmin` as well as `ISchemaStore`. They fit when properties are defined at
+runtime and no compiled code depends on them, for example fields an administration UI lets operators add and only
+displays or searches. They are more dynamic, but your administration
 system must coordinate schema compatibility with all running application versions. Use
 `AddDynamicSchemas()` when you intentionally need that model. Pass a `StorageInstanceId` to
 `AddDynamicSchemas(storageInstanceId)` to store schemas in a non-default instance; see
