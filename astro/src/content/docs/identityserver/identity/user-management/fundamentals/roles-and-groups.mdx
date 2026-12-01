@@ -482,7 +482,7 @@ var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null,
 using Duende.UserManagement.Membership;
 using Duende.IdentityServer.Models;
 
-SearchExpression filter = SearchExpression.Create("displayName eq \"editors\"");
+SearchExpression filter = SearchExpression.Create($"{GroupQueryFields.DisplayName} eq \"editors\"");
 FilterBy<GroupFilter> filterBy = filter;
 
 var groups = await groupAdmin.QueryAsync(QueryRequest.Create<GroupFilter, GroupSortField>(filterBy), ct);

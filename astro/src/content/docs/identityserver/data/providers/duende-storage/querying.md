@@ -253,7 +253,7 @@ using Duende.IdentityServer.Models;
 
 var cutoff = DateTimeOffset.UtcNow.AddDays(-7).ToString("O");
 
-SearchExpression recentClients = SearchExpression.Create($"created_at gt \"{cutoff}\"");
+SearchExpression recentClients = SearchExpression.Create($"{ClientQueryFields.Created} gt \"{cutoff}\"");
 FilterBy<ClientFilter> filterBy = recentClients;
 
 var request = new QueryRequest<ClientFilter, ClientSortField>
