@@ -1,7 +1,7 @@
 ---
 title: "Data Extension Schemas"
 description: "Define and validate custom properties on IdentityServer clients, resources and identity providers using Duende Storage data extension schemas"
-date: 2026-11-23
+date: 2026-12-01
 sidebar:
   label: "Schemas"
   order: 40
@@ -282,3 +282,20 @@ queryable fields require additional database indexing and storage.
 
 Treat schema changes like contract changes. Adding an optional property is usually compatible. Renaming or removing a
 property, changing its type or making it required can invalidate existing entities and older application versions.
+
+## Validation on save and after a schema change
+
+Saving an entity validates every extended attribute value against the schema, including nested properties, list
+elements and explicit nulls, not only the top-level value. A property the schema doesn't define, or a value of the
+wrong type at any nesting depth, fails the save with a `validation_failed` storage error naming the attribute and the
+offending property, element index or type. Nothing is stored when validation fails.
+
+When a schema change makes an attribute, a nested property or a list element type stricter or removes it, stored
+entities aren't rewritten. Reading an entity leaves out the values that no longer fit its current schema, at any
+nesting depth; saving the entity afterwards stores only what the read returned, so the left-out values are
+permanently removed. For user profiles, this also logs one warning per affected attribute, naming the attribute
+code, the subject ID and the number of values left out. The warning never logs the stored values or the names of
+undefined nested properties.
+
+If the value left out was for a required attribute, the entity reads back without it, and saving it unchanged then
+fails with `validation_failed` until you supply a value for that attribute.
