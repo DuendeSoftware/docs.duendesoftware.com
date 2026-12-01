@@ -179,6 +179,29 @@ public static class ClientDataExtensions
 and `SchemaId.SamlIdentityProvider` (or, for a custom provider type, `SchemaId.BuildIdentityProviderId(type)`) — see
 [Built-in Schemas](#built-in-schemas) below. Only register one schema for each ID.
 
+### Case Sensitivity
+
+Each string attribute declares whether its values are compared with or without regard to case, through
+`ScalarAttributeType.Casing`. The default is `AttributeCasing.Insensitive`:
+
+```csharp
+public static readonly AttributeDefinition ExternalCode = new()
+{
+    Code = AttributeCode.Create("external_code"),
+    AttributeType = new ScalarAttributeType(ScalarDataType.String, AttributeCasing.Sensitive),
+    IsUnique = true
+};
+```
+
+The casing applies to:
+
+* **Unique values:** for an `Insensitive` attribute, `Alice` and `alice` are the same value, so a second entity
+  can't use either one. For a `Sensitive` attribute, they are different values.
+* **Searches and lookups:** filter expressions and `GetByAttributeAsync` compare an `Insensitive` attribute without
+  regard to case, and a `Sensitive` attribute exactly.
+
+Only `String` attributes can be `Sensitive`; declaring it on another data type throws `ArgumentException`.
+
 ## Register an In-Memory Schema
 
 Register the schema when configuring IdentityServer:

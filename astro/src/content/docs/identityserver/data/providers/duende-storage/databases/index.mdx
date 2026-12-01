@@ -1,7 +1,7 @@
 ---
 title: "Databases Supported by Duende Storage"
 description: "Compare the databases Duende Storage supports and learn how registration, schema deployment and connection strings work across all of them"
-date: 2026-11-02
+date: 2026-12-01
 sidebar:
   label: "Overview"
   order: 1
@@ -169,6 +169,18 @@ Duende Storage logs under categories that start with `Duende.Storage`. Log filte
 | SQL Server   | `Duende.Storage.MsSql`        |
 | PostgreSQL   | `Duende.Storage.PostgreSql`   |
 | Oracle       | `Duende.Storage.Oracle`       |
+
+Each database provider logs under the category of its storage engine:
+
+| Provider   | Log category                                         | Duende Storage 1.x category                    |
+|------------|------------------------------------------------------|------------------------------------------------|
+| SQL Server | `Duende.Storage.MsSql.Internal.MsSqlStorageEngine`           | `Duende.Storage.MsSql.Internal.MsSqlStore`           |
+| PostgreSQL | `Duende.Storage.PostgreSql.Internal.PostgreSqlStorageEngine` | `Duende.Storage.PostgreSql.Internal.PostgreSqlStore` |
+| Oracle     | `Duende.Storage.Oracle.Internal.OracleStorageEngine`         | (new in 2.0)                                       |
+| SQLite     | `Duende.Storage.Sqlite.Internal.SqliteStorageEngine`         | `Duende.Storage.Sqlite.Internal.SqliteStore`         |
+
+If you filter on a full category name from Duende Storage 1.x, update it to the new name. Filters on a prefix such as
+`Duende.Storage.MsSql` keep working.
 
 ```json title="appsettings.json"
 {
