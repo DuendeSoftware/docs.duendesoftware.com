@@ -9,6 +9,8 @@ versions:
   since: "8.0"
 ---
 
+import Version from "~/components/Version.astro";
+
 IdentityServer includes a built-in SAML 2.0 Service Provider (SP) authentication handler that lets you authenticate users against an external SAML 2.0 Identity Provider (IdP). This is useful when you need to federate with enterprise identity systems such as ADFS, Shibboleth, or other SAML-compliant providers.
 
 :::note
@@ -93,6 +95,13 @@ The `SamlServiceProviderOptions` class controls how the SP handler communicates 
 
 * **`MaxRelayStateLength`**
   Maximum length (in bytes) of the SAML RelayState value that will be persisted in authentication properties. RelayState values exceeding this limit are silently dropped to prevent cookie bloat. Defaults to `1024`.
+
+<Version since="8.1">
+
+* **`MaxXmlNestingDepth`**
+  Maximum element nesting depth of an inbound SAML message from this provider. The root is depth 0; text, comments and attributes don't add element depth. Messages nested deeper than this are rejected. Defaults to 32.
+
+</Version>
 
 * **`WantAssertionsSigned`**
   Whether assertions from the IdP must be signed. Defaults to `true`.

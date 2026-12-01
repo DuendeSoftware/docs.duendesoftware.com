@@ -29,7 +29,7 @@ remove it.
 
 Refresh tokens and reference access tokens are not tied to the user's session at IdentityServer, and stay valid
 after logout until they expire. To revoke a client's tokens when the user's session ends, set
-`CoordinateLifetimeWithUserSession` on the [client configuration](/identityserver/reference/v8/models/client.md#authentication--session-management),
+`CoordinateLifetimeWithUserSession` on the [client configuration](/identityserver/reference/v8/models/client.mdx#authentication--session-management),
 or enable `CoordinateClientLifetimesWithUserSession` in
 the [IdentityServer authentication options](/identityserver/reference/v8/options.mdx#authentication). See
 [Revoking client tokens at logout](/identityserver/ui/logout/session-cleanup.md#revoking-client-tokens-at-logout) for

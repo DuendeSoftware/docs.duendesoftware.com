@@ -55,7 +55,7 @@ IdentityServer will automatically use this service when your logout page removes
 call to `HttpContext.SignOutAsync`.
 
 Clients that wish to be notified must have
-the [BackChannelLogoutUri](/identityserver/reference/v8/models/client.md#authentication--session-management) configuration
+the [BackChannelLogoutUri](/identityserver/reference/v8/models/client.mdx#authentication--session-management) configuration
 value set.
 
 #### Implementing Back-channel Logout In .NET Applications

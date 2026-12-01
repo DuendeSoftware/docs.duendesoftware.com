@@ -85,7 +85,7 @@ In the case of JWTs, all claims are embedded into the token itself, e.g.:
 A reference token does not contain any data, but is a pointer to the token data stored in the token service. Reference tokens allow for immediate revocation (by deleting the token data from your IdentityServer data store), whereas a JWT can only be invalidated via expiration.
 
 :::note
-You can control the access token format on a per-client basis using the [AccessTokenType](/identityserver/reference/v8/models/client.md#token) setting.
+You can control the access token format on a per-client basis using the [AccessTokenType](/identityserver/reference/v8/models/client.mdx#token) setting.
 :::
 
 See the [OAuth specification](https://tools.ietf.org/html/rfc6749#section-1.4) for more information on access tokens.

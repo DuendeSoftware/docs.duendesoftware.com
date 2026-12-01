@@ -7,7 +7,7 @@ sidebar:
   order: 5
 ---
 
-SAML 2.0 is an XML-based federation protocol widely used in enterprise, government, healthcare, and education environments. It predates OpenID Connect and is often found in legacy applications and organizations that adopted federated identity early. This page covers the core concepts you need when working with SAML 2.0 federation. Where relevant, each section links to the corresponding IdentityServer [configuration](/identityserver/saml/configuration.md) so you can put these concepts into practice.
+SAML 2.0 is an XML-based federation protocol widely used in enterprise, government, healthcare, and education environments. It predates OpenID Connect and is often found in legacy applications and organizations that adopted federated identity early. This page covers the core concepts you need when working with SAML 2.0 federation. Where relevant, each section links to the corresponding IdentityServer [configuration](/identityserver/saml/configuration.mdx) so you can put these concepts into practice.
 
 ## Assertions
 
@@ -27,8 +27,8 @@ In IdentityServer, you control what attributes appear in assertions through a ch
 
 * `AllowedScopes` determines which identity resources (and their claim types) are available
 * `RequestedClaimTypes` narrows that set to specific claims the SP expects
-* [Claim mappings](/identityserver/saml/configuration.md#default-claim-mappings) control how those claim types are translated to SAML attribute names
-* You configure signing via [`SamlSigningBehavior`](/identityserver/saml/configuration.md#samlsigningbehavior)
+* [Claim mappings](/identityserver/saml/configuration.mdx#default-claim-mappings) control how those claim types are translated to SAML attribute names
+* You configure signing via [`SamlSigningBehavior`](/identityserver/saml/configuration.mdx#samlsigningbehavior)
 
 ## Identity Provider
 
@@ -61,7 +61,7 @@ sequenceDiagram
     SP->>User: Grant access (session created)
 ```
 
-In IdentityServer, you register each SP using a `SamlServiceProvider` configuration object (see [SAML Service Provider Store](/identityserver/reference/v8/saml/saml-service-provider-store.md)). This tells IdentityServer the SP's entity identifier, where to deliver assertions (the Assertion Consumer Service URL) and how to communicate. See the [Service Provider Store](/identityserver/saml/service-providers.md) and the [`SamlServiceProvider` model](/identityserver/saml/configuration.md#samlserviceprovider-model) for details.
+In IdentityServer, you register each SP using a `SamlServiceProvider` configuration object (see [SAML Service Provider Store](/identityserver/reference/v8/saml/saml-service-provider-store.md)). This tells IdentityServer the SP's entity identifier, where to deliver assertions (the Assertion Consumer Service URL) and how to communicate. See the [Service Provider Store](/identityserver/saml/service-providers.md) and the [`SamlServiceProvider` model](/identityserver/saml/configuration.mdx#samlserviceprovider-model) for details.
 
 Duende IdentityServer can also act as a SAML Service Provider itself, consuming assertions from an external SAML IdP. See [SAML 2.0](/identityserver/saml/index.mdx) for an overview of both roles.
 
@@ -91,7 +91,7 @@ IdentityServer supports two bindings:
 
 The SAML specification also defines **HTTP Artifact** binding, which sends a short reference token through the browser and resolves the full assertion via a back-channel SOAP call. IdentityServer doesn't currently support Artifact binding.
 
-You configure the binding per SP via the `Binding` property on each [`IndexedEndpoint`](/identityserver/saml/configuration.md#indexedendpoint) in `AssertionConsumerServiceUrls`:
+You configure the binding per SP via the `Binding` property on each [`IndexedEndpoint`](/identityserver/saml/configuration.mdx#indexedendpoint) in `AssertionConsumerServiceUrls`:
 
 ```csharp
 AssertionConsumerServiceUrls =
@@ -106,7 +106,7 @@ AssertionConsumerServiceUrls =
 ]
 ```
 
-The [`SamlBinding` enum](/identityserver/saml/configuration.md#samlbinding) defines the available binding values.
+The [`SamlBinding` enum](/identityserver/saml/configuration.mdx#samlbinding) defines the available binding values.
 
 ## Profiles
 
@@ -134,7 +134,7 @@ Inbound `AuthnRequest` messages are validated against the formats configured in 
 
 RelayState is an opaque string parameter that an SP may include in its `AuthnRequest`. IdentityServer echoes it back unchanged together with the SAML response after authentication completes. SPs typically use it to keep state across the redirect to the IdP. The RelayState corresponds to the state parameter in OIDC.
 
-IdentityServer preserves RelayState automatically through the authentication flow. The maximum permitted length is controlled by `SamlOptions.MaxRelayStateLength` (default: `80` bytes, which is the limit set by the SAML specification). See [SamlOptions](/identityserver/saml/configuration.md#samloptions).
+IdentityServer preserves RelayState automatically through the authentication flow. The maximum permitted length is controlled by `SamlOptions.MaxRelayStateLength` (default: `80` bytes, which is the limit set by the SAML specification). See [SamlOptions](/identityserver/saml/configuration.mdx#samloptions).
 
 ## Single Logout (SLO)
 

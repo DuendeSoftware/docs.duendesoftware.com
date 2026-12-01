@@ -109,7 +109,7 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
 
 - **`StrictClientAssertionAudienceValidation`**
 
-  Controls audience and `typ` validation for [private key JWT](/identityserver/tokens/client-authentication.md#private-key-jwts)
+  Controls audience and `typ` validation for [private key JWT](/identityserver/tokens/client-authentication.mdx#private-key-jwts)
   client assertions, as described in
   [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html). Defaults to `false`.
 
@@ -125,7 +125,35 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
 
   Update your clients to send the issuer as the audience, with the `typ` header, before you enable
   this option. For details, see
-  [Strict Audience Validation](/identityserver/tokens/client-authentication.md#strict-audience-validation).
+  [Strict Audience Validation](/identityserver/tokens/client-authentication.mdx#strict-audience-validation).
+
+<Version since="8.1">
+
+- **`MaxPrivateKeyJwtLifetime`**
+
+  The maximum lifetime, in seconds, for `private_key_jwt` client assertions and for API resource
+  assertions authenticating at the introspection endpoint. Defaults to `null`, which means no limit.
+
+  When set, an assertion is rejected with `invalid_client` if its `exp` claim is more than this many
+  seconds after the server's current time. `JwtValidationClockSkew` is not added to this check, and
+  the `iat` and `nbf` claims are not used. `Client.MaxPrivateKeyJwtLifetime` overrides this value for
+  a specific client, in both directions (it can be tighter or looser than the global value); API
+  resources authenticating at introspection always use this global value. A value less than or equal
+  to `0` is invalid and causes IdentityServer's options to throw when they are first resolved. See
+  [Private Key JWTs](/identityserver/tokens/client-authentication.mdx#maximum-assertion-lifetime) and
+  [RFC 7523 §3, item 4](https://www.rfc-editor.org/rfc/rfc7523.html#section-3).
+
+- **`IdentityTokenJwtTypes`**
+
+  The JWT `typ` header values accepted for an `id_token_hint` at the end session endpoint. Defaults
+  to a collection containing only `JWT`, the value IdentityServer writes to the identity tokens it
+  issues. A hint with no `typ` header is always accepted. The values IdentityServer uses for other
+  kinds of tokens (`AccessTokenJwtType`, `LogoutTokenJwtType`, and the token-introspection response
+  type) are never accepted as an identity token hint, even if listed here, except for the generic
+  `JWT` value, which stays accepted even when `AccessTokenJwtType` or `LogoutTokenJwtType` is set to
+  it. See [`id_token_hint` shape checks](/identityserver/reference/v8/endpoints/end-session.mdx#id_token_hint-shape-checks-identityserver-81-and-later).
+
+</Version>
 
 ## Key management
 
@@ -486,6 +514,17 @@ Settings that control the allowed length of various protocol parameters, such as
 
   Max length for acr_values. Defaults to 300.
 
+<Version since="8.1">
+
+- **`Prompt`**
+
+  Max length for the `prompt` parameter. Defaults to 100. The longest combination of the built-in
+  prompt modes is `login consent select_account`, at 28 characters (`none` and `create` must be used
+  on their own); the default leaves room for custom values configured through
+  `UserInteractionOptions.PromptValuesSupported`.
+
+</Version>
+
 - **`GrantType`**
 
   Max length for grant_type. Defaults to 100.
@@ -708,7 +747,7 @@ OAuth device flow settings. Available on the `DeviceFlow` property of the `Ident
 
 ## Mutual TLS
 
-[Mutual TLS](/identityserver/tokens/client-authentication.md) settings. Available on the `MutualTls` property of the `IdentityServerOptions` object.
+[Mutual TLS](/identityserver/tokens/client-authentication.mdx) settings. Available on the `MutualTls` property of the `IdentityServerOptions` object.
 
 ```csharp
 // Program.cs
@@ -771,6 +810,22 @@ Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.mdx).
 - **`SignOutScheme`**
   Scheme for signout. Defaults to the constant `IdentityServerConstants.DefaultCookieAuthenticationScheme`, which has the value "idsrv".
 
+<Version since="8.1">
+
+- **`CacheIdleTimeout`**
+
+  How long cached authentication handler options and identity provider records for a dynamic
+  provider in a given space may go unused before they are released. Defaults to 1 hour. An entry for
+  a `(space, scheme)` combination not used again within this time is removed from the dynamic
+  provider caches and rebuilt from the store the next time it is needed, bounding the memory the
+  caches use across many spaces, including deleted or idle ones. Reclamation runs during request
+  processing, at most once per quarter of this timeout, on every request handled by
+  `IdentityServerMiddleware`, not only ones that resolve a dynamic scheme. Set to
+  `Timeout.InfiniteTimeSpan` to disable expiry and keep every entry indefinitely. Must be a positive
+  value or `Timeout.InfiniteTimeSpan`.
+
+</Version>
+
 ## CIBA
 
 [CIBA](/identityserver/ui/ciba.md) settings. Available on the `Ciba` property of the `IdentityServerOptions` object.
@@ -807,7 +862,7 @@ Settings for [server-side sessions](/identityserver/ui/server-side-sessions/inde
   If enabled, when server-side sessions are removed due to expiration, back-channel logout notifications will be sent
   to all clients that participated in the session.
   This will, in effect, tie a user's session lifetime at a client to their session lifetime at IdentityServer. Defaults to false.
-  Clients with a [coordinated token lifetime](/identityserver/reference/v8/models/client.md#authentication--session-management)
+  Clients with a [coordinated token lifetime](/identityserver/reference/v8/models/client.mdx#authentication--session-management)
   are always sent a back-channel logout notification when the session expires, regardless of this setting.
 
 - **`FuzzExpiredSessionRemovalStart`**

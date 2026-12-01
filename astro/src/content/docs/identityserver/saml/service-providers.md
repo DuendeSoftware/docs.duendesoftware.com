@@ -257,6 +257,6 @@ new SamlServiceProvider
 }
 ```
 
-`Certificates` holds the SP's public certificates. IdentityServer uses them to verify the signatures on messages the SP sends, such as signed authentication requests. See [`ServiceProviderCertificate`](/identityserver/saml/configuration.md#serviceprovidercertificate) for the details.
+`Certificates` holds the SP's public certificates. IdentityServer uses them to verify the signatures on messages the SP sends, such as signed authentication requests. See [`ServiceProviderCertificate`](/identityserver/saml/configuration.mdx#serviceprovidercertificate) for the details.
 
-See [SAML Configuration](/identityserver/saml/configuration.md) for full property documentation.
+See [SAML Configuration](/identityserver/saml/configuration.mdx) for full property documentation.

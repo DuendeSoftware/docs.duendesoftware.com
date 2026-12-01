@@ -119,7 +119,7 @@ builder.Services.AddIdentityServer()
     });
 ```
 
-See [`SamlEndpointOptions`](/identityserver/saml/configuration.md#samlendpointoptions) for the full property reference.
+See [`SamlEndpointOptions`](/identityserver/saml/configuration.mdx#samlendpointoptions) for the full property reference.
 
 ## Observability
 
