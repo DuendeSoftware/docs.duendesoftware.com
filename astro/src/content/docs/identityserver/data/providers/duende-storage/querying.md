@@ -240,6 +240,44 @@ var page = await clientAdmin.QueryAsync(request, ct);
 An attribute sort requires the attribute to be queryable and single-valued; sorting by a multi-valued attribute throws
 `InvalidQueryException` with `InvalidQueryReason.AttributeNotSortable`.
 
+## Filter And Sort By Creation And Update Time
+
+Every admin interface in the table below accepts `created_at` and `last_updated_at` in a filter expression, and has
+`Created`/`LastUpdated` members on its typed sort enum (for clients, `ClientSortField.Created`/`.LastUpdated`). There
+are no typed filter properties for these two fields; use a `SearchExpression` to filter by them.
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Admin.Clients;
+using Duende.IdentityServer.Models;
+
+var cutoff = DateTimeOffset.UtcNow.AddDays(-7).ToString("O");
+
+SearchExpression recentClients = SearchExpression.Create($"created_at gt \"{cutoff}\"");
+FilterBy<ClientFilter> filterBy = recentClients;
+
+var request = new QueryRequest<ClientFilter, ClientSortField>
+{
+    Filter = filterBy,
+    Sort = SortBy.Descending(ClientSortField.LastUpdated)
+};
+
+var page = await clientAdmin.QueryAsync(request, ct);
+```
+
+The value a filter expression compares `created_at`/`last_updated_at` against is a string, parsed the same way
+regardless of entity type: `DateTimeOffset.TryParse` with invariant culture and `DateTimeStyles.AssumeUniversal`, so
+a round-trip ISO 8601 string (`DateTimeOffset.ToString("O")`) always works, and a date-only string (`"2024-01-01"`) is
+read as UTC midnight. All comparison operators apply (`eq`, `ne`, `gt`, `ge`, `lt`, `le`); `pr` is also valid, since
+both fields always have a value.
+
+`Created` is when the entity was first saved; `LastUpdated` is the time of the last successful save, whether or not
+any value changed, including a save that doesn't change the configuration (for example client and API resource
+secret changes, or a user's active state change, which rewrites the profile). Both names are reserved in every
+entity's schema, so a custom attribute can't be named `created_at` or `last_updated_at`, and both are required
+`DateTimeOffset` properties on every list item and `GetAsync`/`QueryAsync` result model, so you don't need a
+separate read to show them.
+
 ## Lookup By A Unique Attribute
 
 `GetByAttributeAsync` reads the one entity, if any, that holds a given value for a unique extended attribute:
@@ -366,9 +404,11 @@ own built-in field names.
 | `IIdentityProviderAdmin`     | `IdentityProviderFilter`        | `IdentityProviderSortField`       | `IdentityProviderQueryFields`           | Extended attributes depend on the provider's schema (`SchemaId.OidcIdentityProvider`, `SchemaId.SamlIdentityProvider`, or a custom type's `SchemaId.BuildIdentityProviderId(type)`); to filter or sort by one, call the `QueryAsync(SchemaId, QueryRequest, Ct)` overload that states which schema applies. The plain `QueryAsync(QueryRequest, Ct)` overload throws `InvalidQueryException` with `SchemaTypeRequired` for an unknown name. |
 | `ISamlServiceProviderAdmin`  | `SamlServiceProviderFilter`     | `SamlServiceProviderSortField`    | `SamlServiceProviderQueryFields`        | Extended properties are admin-only; see [SAML Service Provider Extensions Are Admin-Only](/identityserver/data/providers/duende-storage/schemas.md#in-memory-or-storage-backed-schemas). |
 | `IUserProfileAdmin`          | `UserProfileFilter`             | `UserProfileSortField`            | `UserProfileQueryFields`                | The only built-in filter property is `Active` (the user's active state, not a schema attribute). The built-in field name `active` is reserved; a profile schema can't define its own `active` attribute. Every other field name is an extended attribute of the current profile schema. |
-| `IRoleAdmin`                 | `RoleFilter`                    | `RoleSortField`                   | `RoleQueryFields`                       | Roles have no extended attributes: only `name`, `description`, `created_at`, `last_updated_at` can be used. |
-| `IGroupAdmin`                | `GroupFilter`                   | `GroupSortField`                  | `GroupQueryFields`                      | Groups have no extended attributes: only `displayName`, `externalId`, `created_at`, `last_updated_at` can be used. |
-| `ISpaceAdmin`                | `SpaceFilter`                   | `SpaceSortField`                 | `SpaceQueryFields`                      | Adds `isDeleted` (logical deletion) alongside `name`, `enabled`, `created_at`, `last_updated_at`. |
+| `IRoleAdmin`                 | `RoleFilter`                    | `RoleSortField`                   | `RoleQueryFields`                       | Roles have no extended attributes: only `name` and `description` are entity-specific fields. |
+| `IGroupAdmin`                | `GroupFilter`                   | `GroupSortField`                  | `GroupQueryFields`                      | Groups have no extended attributes: only `displayName` and `externalId` are entity-specific fields. |
+| `ISpaceAdmin`                | `SpaceFilter`                   | `SpaceSortField`                 | `SpaceQueryFields`                      | Adds `isDeleted` (logical deletion) alongside `name` and `enabled`. |
 
 See [Data Extension Schemas](/identityserver/data/providers/duende-storage/schemas.md) for how to define, register and
-extend the schema behind each of these entity types' extended attributes.
+extend the schema behind each of these entity types' extended attributes. Every admin below also accepts `created_at`
+and `last_updated_at` in a filter expression and has `Created`/`LastUpdated` on its typed sort enum; see
+[Filter And Sort By Creation And Update Time](#filter-and-sort-by-creation-and-update-time) above.

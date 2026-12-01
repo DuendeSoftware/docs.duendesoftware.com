@@ -1410,6 +1410,9 @@ other extended attribute, use a `SearchExpression` as shown above. See
 syntax (it follows the SCIM filter syntax, RFC 7644 section 3.4.2.2), the other admin interfaces that share it, and
 cursor paging as an alternative to the offset-based `DataRange.FromOffset` shown here.
 
+Profiles also support filtering and sorting by when they were created or last saved, the same as every other admin:
+`SearchExpression.Create("created_at gt \"2026-01-01T00:00:00Z\"")`, or `UserProfileSortField.LastUpdated`.
+
 </Version>
 
 ## End-To-End Example
