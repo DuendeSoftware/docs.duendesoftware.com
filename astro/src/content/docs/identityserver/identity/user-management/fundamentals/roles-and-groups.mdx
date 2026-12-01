@@ -637,7 +637,9 @@ foreach (var role in effectiveRoles)
 ```
 
 Passing `range: null` returns only the first page (the default is 200 entries per page). For users who hold more roles
-than that, page through both `directRoles` and `transitiveRoles` using the [paging section](/identityserver/data/providers/duende-storage/querying.md#cursor-paging).
+than that, fetch every page of the direct and transitive results separately before merging them. For each result, while
+`HasNextResults` is `true`, pass its `ResultsToken` to the next call with
+`DataRange.FromContinuationToken(...)`. See the [cursor paging section](/identityserver/data/providers/duende-storage/querying.md#cursor-paging).
 
 </Version>
 

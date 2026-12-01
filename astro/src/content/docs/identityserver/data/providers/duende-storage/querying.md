@@ -348,8 +348,8 @@ foreach (var client in page.Results)
 Console.WriteLine($"Page 3 of {page.TotalPages} ({page.TotalCount} clients)");
 ```
 
-Use a sort with page numbers, so rows stay on the same page from one request to the next. Rows added or deleted
-between requests shift the rows on later pages; to walk through every row, use a cursor instead.
+Use a sort with page numbers to keep the result order deterministic. Rows added or deleted between requests can still
+shift rows between pages. To walk through every row, use a cursor instead.
 
 ### Cursor Paging
 
