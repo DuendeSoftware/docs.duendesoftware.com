@@ -1,7 +1,7 @@
 ---
 title: Authentication Flows Overview
 description: "Explore authentication flows supported by Duende User Management, including OTP, TOTP, passkeys, passwords, external login, and recovery codes."
-date: 2026-04-29
+date: 2026-12-01
 sidebar:
   label: Overview
   order: 1
@@ -10,9 +10,20 @@ redirect_from:
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Version from "~/components/Version.astro";
 
 Duende User Management supports multiple authentication flows, each suited to different use cases and security requirements. This page summarizes all available flows and helps you pick the right one.
 
+<Version since="8.1">
+
+:::note[Only active users can sign in]
+Every authentication flow on this page only signs in **active** users. A user that has been marked inactive, with
+`IUserAdmin.TrySetIsActiveAsync` or through SCIM `active`, can't sign in with any User Management authenticator,
+even with a valid credential: the attempt fails with the same result as a wrong credential. New users are active. See
+[Deactivating A User](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user).
+:::
+
+</Version>
 ## Available Flows
 
 ### OTP (One-Time Password)
