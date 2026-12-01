@@ -84,18 +84,18 @@ The first run against a fresh file creates the schema:
 ```text
 Connecting to sqlite database...
 Current schema version: 0
-Required schema version: 2
-Migrating from version 0 to version 2...
-Migration complete. Schema is now at version 2.
+Required schema version: 4
+Migrating from version 0 to version 4...
+Migration complete. Schema is now at version 4.
 ```
 
 Running the same command again is a no-op:
 
 ```text
 Connecting to sqlite database...
-Current schema version: 2
-Required schema version: 2
-Schema is already up to date (version 2).
+Current schema version: 4
+Required schema version: 4
+Schema is already up to date (version 4).
 ```
 
 SQLite doesn't support schemas, so the CLI rejects `--schema` for the `sqlite` provider. See

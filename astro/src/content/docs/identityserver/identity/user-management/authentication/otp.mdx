@@ -198,7 +198,7 @@ public interface IUserAuthenticatorsSelfService
 }
 ```
 
-`TryAddOtpAddressAsync` verifies the OTP before persisting the address. The caller must first send an OTP using `IOtpSender.SendOtpAsync`, then pass the OTP code and token back for verification. This ensures the user actually controls the address being added.
+`TryAddOtpAddressAsync` verifies the OTP before persisting the address. The caller must first send an OTP using `IOtpSender.TrySendOtpAsync`, then pass the OTP code and token back for verification. This ensures the user actually controls the address being added.
 
 ## Configuration
 
@@ -287,7 +287,7 @@ The following example shows a two-step OTP login using Razor Pages. Inject `IOtp
 
        var address = new OtpAddress(OtpChannel.Email, emailAddress);
 
-       var result = await otpAuthenticator.SendOtpAsync(
+       var result = await otpSender.TrySendOtpAsync(
             address,
             HttpContext.RequestAborted);
 
@@ -389,10 +389,10 @@ To replace an address (e.g., after an email change), remove the old address and 
 
 ### Handling Rate Limiting
 
-User Management enforces a minimum interval between OTP sends. When sending is blocked, `SendOtpAsync` returns a `SendOtpResult.Blocked` that indicates when the user may request a new code:
+User Management enforces a minimum interval between OTP sends. When sending is blocked, `TrySendOtpAsync` returns a `SendOtpResult.Blocked` that indicates when the user may request a new code:
 
 ```csharp
-var result = await otpAuthenticator.SendOtpAsync(address, HttpContext.RequestAborted);
+var result = await otpSender.TrySendOtpAsync(address, HttpContext.RequestAborted);
 
 switch (result)
 {

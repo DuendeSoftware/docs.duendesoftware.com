@@ -140,7 +140,7 @@ public record PlainTextRecoveryCode
 The `User` object exposes the count of remaining unused recovery codes:
 
 ```csharp
-var user = await userSelfService.TryGetUserAsync(subjectId, ct);
+var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
 
 // Number of unused recovery codes remaining
 int remaining = user.RecoveryCodeCount;
@@ -223,7 +223,7 @@ public async Task<IActionResult> OnPostLoginWithRecoveryCodeAsync(string recover
 
     ClearAuthState();
 
-    var user = await userSelfService.TryGetUserAsync(authState.UserId, ct);
+    var user = await userAuthenticatorsSelfService.TryGetAsync(authState.UserId, ct);
     await SignInWithMfaAsync(user, authState.RememberMe);
 
     // Warn the user if they are running low on codes
@@ -246,7 +246,7 @@ Users can regenerate codes at any time from their account settings. Regeneration
 public async Task<IActionResult> OnPostRegenerateCodesAsync()
 {
     var subjectId = GetCurrentUserId();
-    var user = await userSelfService.TryGetUserAsync(subjectId, ct);
+    var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
 
     // Verify 2FA is enabled before generating codes
     if (user.TotpDeviceNames.Count == 0)
@@ -282,7 +282,7 @@ Show the user how many codes they have remaining and prompt them to regenerate w
 public async Task<IActionResult> OnGetAsync()
 {
     var subjectId = GetCurrentUserId();
-    var user = await userSelfService.TryGetUserAsync(subjectId, ct);
+    var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
 
     if (user.TotpDeviceNames.Count == 0)
     {

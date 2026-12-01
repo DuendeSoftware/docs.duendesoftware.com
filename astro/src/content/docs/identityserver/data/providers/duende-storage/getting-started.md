@@ -109,8 +109,8 @@ It also registers the
 [configuration administration APIs](/identityserver/data/providers/duende-storage/admin-apis.md). These admin services
 are only available with Duende Storage. Resolving them throws a `NotSupportedException` when you use the in-memory or
 Entity Framework stores. The exception message says that admin services are only available when configuration is
-registered via `AddStorage()`. `AddStorage(...)` registers the database, and `AddConfigurationStorage()` registers the
-admin services.
+stored with Duende Storage, and names the two calls to make: `AddStorage(...)` to register the database, and
+`AddConfigurationStorage()` to register the configuration stores and admin services.
 
 ### Operational Stores
 

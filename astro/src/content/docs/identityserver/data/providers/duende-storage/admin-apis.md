@@ -40,7 +40,9 @@ The admin interfaces `IClientAdmin`, `IApiScopeAdmin`, `IApiResourceAdmin`, `IId
 `IIdentityProviderAdmin` and `ISamlServiceProviderAdmin` only work when you store configuration with Duende Storage. If you
 use the in-memory stores or the Entity Framework stores, resolving one of these services throws a `NotSupportedException`.
 The message names the interface and the store you use, for example `IClientAdmin is not supported when using in-memory
-stores.` It ends with `Admin services are only available when configuration is registered via AddStorage().`
+stores.` It ends with `Admin services are only available when configuration is stored with Duende Storage: call
+AddStorage(...) to register the database and AddConfigurationStorage() to register the configuration stores and
+admin services.`
 
 `AddStorage(...)` registers the database. The call that registers the admin services is
 [`AddConfigurationStorage()`](/identityserver/data/providers/duende-storage/getting-started.md#configuration-stores), so
