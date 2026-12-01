@@ -173,10 +173,6 @@ var idsvrBuilder = builder.Services.AddIdentityServer(options =>
 
 <a id="key-creation-across-nodes-identityserver-81-and-later"></a>
 
-:::caution[IdentityServer 8.1 preview]
-This coordination is available in the 8.1 preview. It is subject to change before general release.
-:::
-
 When Duende Storage's default instance or Spaces is registered, IdentityServer uses a Storage-backed lock so only one
 node can create or rotate signing keys at a time while the distributed lease is held, per space. If a node pauses until
 its lease expires during key creation, another node can create a second key. Both keys may persist, leaving nodes with

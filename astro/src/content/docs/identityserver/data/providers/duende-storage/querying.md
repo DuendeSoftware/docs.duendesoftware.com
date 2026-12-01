@@ -388,6 +388,8 @@ while (true)
 
 Keep these rules in mind when traversing pages:
 
+* User profile cursor queries require a sort, for example `UserProfileSortField.Created`; without one,
+  `IUserProfileAdmin.QueryAsync` throws `NotSupportedException`. The other admins fall back to a default order.
 * Check `HasNextResults`, not whether `ResultsToken` is null. A token can be present even on the last page.
 * Use `HasPreviousResults` and `PreviousToken` to go back. Keep the same sort; don't reverse the sort or the returned
   rows.

@@ -62,12 +62,8 @@ Available options:
 * **`MaxMessageSize`**
   Maximum size (in characters) of inbound SAML messages that IdentityServer will accept. Messages exceeding this limit are rejected. Defaults to 1,048,576 (1 MB).
 
-<Version since="8.1">
-
-* **`MaxXmlNestingDepth`**
+* **`MaxXmlNestingDepth`** (IdentityServer 8.0.11 and later)
   Maximum element nesting depth of an inbound SAML message. The root is depth 0; text, comments and attributes don't add element depth. Messages nested deeper than this are rejected. Defaults to 32.
-
-</Version>
 
 * **`Endpoints`**
   Configures the URL paths and supported bindings for SAML endpoints. See [`SamlEndpointOptions`](#samlendpointoptions) below.
