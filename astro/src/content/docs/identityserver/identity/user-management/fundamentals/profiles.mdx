@@ -1382,7 +1382,7 @@ filter on it with the built-in `active` field, sort by it, and page through the 
 using Duende.IdentityServer.Models;
 using Duende.UserManagement.Profiles;
 
-SearchExpression filter = SearchExpression.Create("department eq \"engineering\" and active eq true");
+SearchExpression filter = SearchExpression.Create($"department eq \"engineering\" and {UserProfileQueryFields.Active} eq true");
 FilterBy<UserProfileFilter> filterBy = filter;
 
 var sort = SortBy.Attribute(AttributeCode.Create("department"));
@@ -1411,7 +1411,7 @@ syntax (it follows the SCIM filter syntax, RFC 7644 section 3.4.2.2), the other 
 cursor paging as an alternative to the offset-based `DataRange.FromOffset` shown here.
 
 Profiles also support filtering and sorting by when they were created or last saved, the same as every other admin:
-`SearchExpression.Create("created_at gt \"2026-01-01T00:00:00Z\"")`, or `UserProfileSortField.LastUpdated`.
+`SearchExpression.Create($"{UserProfileQueryFields.Created} gt \"2026-01-01T00:00:00Z\"")`, or `UserProfileSortField.LastUpdated`.
 
 </Version>
 
