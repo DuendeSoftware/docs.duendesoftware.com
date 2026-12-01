@@ -1,7 +1,7 @@
 ---
 title: "SAML 2.0 External Provider"
 description: "Register a SAML 2.0 identity provider as an external authentication scheme in IdentityServer using AddSamlServiceProvider(), with static or dynamic setup."
-date: 2026-05-15
+date: 2026-12-01
 sidebar:
   label: "SAML 2.0 Provider"
   order: 65
@@ -221,3 +221,78 @@ RelayState values larger than `MaxRelayStateLength` (default: 1024 bytes) are no
 :::caution[Security consideration]
 Always validate RelayState values before using them for redirects. Treat RelayState as untrusted input from the IdP and ensure any URLs derived from it are safe (e.g., local to your application).
 :::
+
+<Version since="8.1">
+
+On the HTTP-Redirect binding, IdentityServer now rejects a SAML message whose query string signature doesn't cover
+every parameter it then uses:
+
+- A `RelayState` with a raw `=` character that the IdP signed is now accepted. Before 8.1, that text was dropped
+  from the signature check, and IdentityServer returned the altered `RelayState` to the IdP in its signed
+  `LogoutResponse`.
+- A `LogoutRequest` over HTTP-Redirect that carries a `RelayState` is now rejected unless the query string signature
+  (`SigAlg` and `Signature`) covers it. An XML signature inside the message does not cover `RelayState`, and
+  [SAML 2.0 Bindings](https://docs.oasis-open.org/security/saml/v2.0/saml-bindings-2.0-os.pdf) section 3.4.4.1
+  requires the IdP to remove `RelayState` on this binding before signing. An IdP that keeps its XML signature on
+  HTTP-Redirect and still sends a `RelayState` now fails logout after upgrading to 8.1.
+- A message with a duplicate `SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg` or `Signature` query string
+  parameter, or with `SigAlg` but no `Signature`, now fails with a SAML exception instead of a framework exception.
+
+This only affects the HTTP-Redirect binding. On HTTP-POST the IdP does not sign `RelayState`
+(SAML 2.0 Bindings section 3.5.3), so this change does not affect it.
+
+</Version>
+
+## Single Logout And The External Login Callback
+
+<Version since="8.1">
+
+When the IdP sends an IdP-initiated `LogoutRequest`, IdentityServer now only ends the session that request names,
+instead of ending whichever session the request's scheme and sign-out cookie happen to point to. To make that
+comparison, the session must carry three claims that identify the SAML sign-in: the authentication scheme, the
+original `NameID`, and the `SessionIndex` the IdP issued at sign-in. The SAML handler adds these claims to the
+external authentication result, but **your external login callback must copy them into the user's session**, the
+same way it already copies `sid` for an OpenID Connect provider:
+
+```csharp
+// ExternalLoginController.cs or Callback.cshtml.cs
+public async Task<IActionResult> Callback()
+{
+    var result = await HttpContext.AuthenticateAsync(
+        IdentityServerConstants.ExternalCookieAuthenticationScheme);
+
+    if (result?.Succeeded != true)
+    {
+        throw new Exception("External authentication failed");
+    }
+
+    var externalClaims = result.Principal.Claims.ToList();
+
+    // Copy the SAML claims needed for IdP-initiated single logout
+    var sessionClaims = new List<Claim>();
+    foreach (var claimType in new[]
+             {
+                 "https://duendesoftware.com/Saml2/Scheme",
+                 "https://duendesoftware.com/Saml2/LogoutNameIdentifier",
+                 "https://duendesoftware.com/Saml2/SessionIndex",
+             })
+    {
+        if (externalClaims.FirstOrDefault(c => c.Type == claimType) is { } claim)
+        {
+            sessionClaims.Add(claim);
+        }
+    }
+
+    // Sign in the user with sessionClaims included alongside your own claims
+    // ...
+}
+```
+
+A session whose user doesn't carry all three claims (a callback that doesn't copy them, a session created before
+the upgrade, a sign-in without a `SessionIndex`, or a session that didn't come from SAML) can't be compared and is
+still ended by any IdP-initiated `LogoutRequest`, as in 8.0. A `LogoutRequest` that doesn't name the session's user
+is refused: the session is left alone, and IdentityServer answers the IdP with a `LogoutResponse` whose status is
+`Requester` instead of `Success`. A `LogoutRequest` that arrives without a session no longer signs out, so it no
+longer deletes the browser's session cookie either.
+
+</Version>
