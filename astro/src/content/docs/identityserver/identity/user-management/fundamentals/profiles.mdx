@@ -790,7 +790,7 @@ public sealed class AttributeValueCollection : IEnumerable<AttributeValue>
 
 ### `ValidatedAttributeValueCollection`
 
-`ValidatedAttributeValueCollection` is an immutable collection that guarantees all required attributes are present and all values conform to the schema. Persist methods (`TryAddAsync`, `TryUpdateAsync`, `TryCreateAsync`) accept only this type, enforcing correctness at compile time.
+`ValidatedAttributeValueCollection` is an immutable collection that guarantees all required attributes are present and all values conform to the schema. Persist methods that accept attribute values (`TryCreateAsync`, `TryUpdateAsync`, and, before 8.1, `IUserProfileAdmin.TryAddAsync`) accept only this type, enforcing correctness at compile time.
 
 Obtain an instance by calling `Validate()` or `TryValidate()` on an `AttributeValueCollection`. Use `ValidatedAttributeValueCollection.Empty` when no attributes are needed.
 
@@ -993,7 +993,7 @@ public interface IUserProfileAdmin
 * `CreateAsync`: Creates a new profile for the given subject. Returns a `SaveResult<UserSubjectId>`; check `IsSuccess` and inspect `Errors` (a list of `StorageError`, for example `StorageErrorCodes.AlreadyExists`) instead of a `null` return.
 * `GetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier, returning a `GetResult<UserProfile>` with `Found`, `Item`, and `Version`.
 * `GetByAttributeAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`. Returns a `GetResult<UserProfile>` with `Found: false` when no matching profile exists.
-* `UpdateAsync`: Replaces a profile's attributes. Requires `DataVersion expectedVersion` from a prior `GetAsync` for optimistic concurrency, and returns `SaveResult<UserSubjectId>` with a `StorageErrorCodes.VersionConflict` error when the version no longer matches.
+* `UpdateAsync`: Replaces a profile's attributes. Requires `DataVersion expectedVersion` from a prior `GetAsync` for optimistic concurrency, and returns `SaveResult<UserSubjectId>` with a `StorageErrorCodes.VersionConflict` error when the version no longer matches, or a `StorageErrorCodes.NotFound` error when the subject has no profile.
 
 <Version since="8.1">
 
