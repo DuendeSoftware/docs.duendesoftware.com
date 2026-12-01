@@ -1,7 +1,7 @@
 ---
 title: User Profiles and Attributes
 description: "Store, retrieve, and manage user profile attributes in Duende User Management."
-date: 2026-11-30
+date: 2026-12-01
 sidebar:
   label: User Profiles and Attributes
   order: 1
@@ -24,6 +24,12 @@ public sealed record UserProfile
 ```
 
 All extensibility happens through the `Attributes` dictionary. You define which attributes exist in a schema; the system then validates values against that schema at write time.
+
+<Version since="8.1">
+
+Validation on save checks nested properties and list elements too, and reading a profile after a schema change leaves out values that no longer fit. See [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas/#validation-on-save-and-after-a-schema-change).
+
+</Version>
 
 The system exposes two interfaces covering different access levels: self-service operations performed by the authenticated user, and administrative operations performed by back-end code. Schema management — defining which attributes exist — is a separate concern, covered in [Schema management](#schema-management) below.
 
@@ -776,6 +782,12 @@ public sealed class AttributeValueCollection : IEnumerable<AttributeValue>
 }
 ```
 
+<Version since="8.1">
+
+`Set` also validates nested properties and list elements against the schema, not only the top-level value. See [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas/#validation-on-save-and-after-a-schema-change).
+
+</Version>
+
 ### `ValidatedAttributeValueCollection`
 
 `ValidatedAttributeValueCollection` is an immutable collection that guarantees all required attributes are present and all values conform to the schema. Persist methods (`TryAddAsync`, `TryUpdateAsync`, `TryCreateAsync`) accept only this type, enforcing correctness at compile time.
@@ -982,6 +994,12 @@ public interface IUserProfileAdmin
 * `GetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier, returning a `GetResult<UserProfile>` with `Found`, `Item`, and `Version`.
 * `GetByAttributeAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`. Returns a `GetResult<UserProfile>` with `Found: false` when no matching profile exists.
 * `UpdateAsync`: Replaces a profile's attributes. Requires `DataVersion expectedVersion` from a prior `GetAsync` for optimistic concurrency, and returns `SaveResult<UserSubjectId>` with a `StorageErrorCodes.VersionConflict` error when the version no longer matches.
+
+<Version since="8.1">
+
+`UpdateAsync` also returns a `StorageErrorCodes.ValidationFailed` error for a nested property or list element that doesn't fit the schema, or when the profile was read with a required attribute's values left out and that attribute still has no value. See [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas/#validation-on-save-and-after-a-schema-change).
+
+</Version>
 
 </Version>
 
