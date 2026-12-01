@@ -210,7 +210,7 @@ A complex-attribute bracket filter (`emails[type eq "work"]`) is supported by th
 attributes that have nested properties; the built-in admin fields and the `region`/`external_code` attributes in this
 example are scalar, so they don't use it. Inside a bracket filter, conditions on the same nested item can be combined
 with `and`, `or` and `not`; `not` matches an item that doesn't have the sub-attribute at all. Brackets can't be
-nested inside a bracket filter; a nested bracket throws `FilterParseException`.
+nested inside a bracket filter; a nested bracket throws `InvalidQueryException` with reason `InvalidExpression`.
 
 Two implementation limits go beyond the RFC: an expression can nest parentheses or brackets at most 100 levels deep,
 and combine at most 30 conditions. Both throw `InvalidQueryException` with `InvalidQueryReason.InvalidExpression` when
