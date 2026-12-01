@@ -1,7 +1,7 @@
 ---
 title: "Migrating from ASP.NET Identity"
 description: Step-by-step guide to migrating users from an ASP.NET Identity database into Duende User Management using a hosted service and the IUserImporter API.
-date: 2026-11-30
+date: 2026-12-01
 sidebar:
   label: "From ASP.NET Identity"
   order: 2
@@ -820,6 +820,12 @@ public class AspNetIdentityMigrationService : IHostedService
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 ```
+
+:::note
+This sample migrates when the import tool starts. Run this import tool once, as a one-off job, not as part of a
+long-running application's startup; see
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+:::
 
 </Version>
 

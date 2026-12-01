@@ -1,7 +1,7 @@
 ---
 title: "SQLite"
 description: "Use SQLite with Duende Storage for local development and automated tests"
-date: 2026-10-19
+date: 2026-12-01
 sidebar:
   label: "SQLite"
   order: 40
@@ -70,6 +70,12 @@ if (app.Environment.IsDevelopment())
         .MigrateAsync(CancellationToken.None);
 }
 ```
+
+:::note
+This sample migrates at startup for local development only. In production, run migrations as a separate deployment
+step; see
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+:::
 
 Or run the schema deployment step with the
 [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate):

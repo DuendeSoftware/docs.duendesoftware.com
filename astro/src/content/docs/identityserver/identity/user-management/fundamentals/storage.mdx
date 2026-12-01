@@ -233,20 +233,22 @@ await schema.MigrateAsync(CancellationToken.None);
 
 </Version>
 
-Calling `MigrateAsync()` at application startup, as shown above, is convenient for development, but production
-deployments should run migrations as a separate step.
+Calling `MigrateAsync()` at application startup, as shown above, is acceptable only for local development and tests
+with a single process. Don't call it from application startup in production or any shared environment: the migration
+scripts aren't guaranteed to be safe when several processes run them at the same time, on any provider. Run migrations
+as a separate deployment step, before application instances start.
 <Version since="8.1">
 For SQL Server, PostgreSQL, and Oracle, run migrations as a deployment step with the
 [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate), once per connection
 string.
 </Version>
 <Version until="8.1">
-In production, use deployment tooling to run `MigrateAsync` as a single step before application instances start, once
-per connection string.
+Use deployment tooling to run `MigrateAsync` as a single step before application instances start, once per connection
+string.
 </Version>
 Run only one migration process at a time against a given database.
 <Version since="8.1">
 Running startup migration and the CLI concurrently against the same connection string is not supported. See
-[Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations) for
-what happens on each provider.
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step)
+for details.
 </Version>
