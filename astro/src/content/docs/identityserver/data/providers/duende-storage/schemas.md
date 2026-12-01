@@ -278,7 +278,10 @@ var result = await clientAdmin.CreateAsync(client, ct);
 
 The admin API rejects unknown properties, values of the wrong type, missing required properties and duplicate values for
 attributes marked as unique. Set `IsQueryable` only for values that your administration experience must filter or sort;
-queryable fields require additional database indexing and storage.
+queryable fields require additional database indexing and storage. See
+[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) for what queryable, sortable and
+unique mean in practice: filter expressions, typed sorting, lookup by a unique attribute, and the errors raised for a
+non-queryable or non-sortable field.
 
 Treat schema changes like contract changes. Adding an optional property is usually compatible. Renaming or removing a
 property, changing its type or making it required can invalidate existing entities and older application versions.

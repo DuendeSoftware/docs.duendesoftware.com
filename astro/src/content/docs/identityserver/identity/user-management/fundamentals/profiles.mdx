@@ -1112,6 +1112,60 @@ if (result.Found)
 
 </Version>
 
+<Version since="8.1">
+
+### Unique Login Attributes
+
+Password sign-in and OTP both look a user up by a single attribute value before checking credentials, not by
+subject ID. `IPasswordAuthenticator.TryAuthenticateAsync` takes the `AttributeCode` and value your login page collects
+(see [Key Interfaces](/identityserver/identity/user-management/authentication/passwords.mdx#key-interfaces)), and
+looks the profile up the same way `GetByAttributeAsync` does. OTP looks a user up by `OtpAddress`, a channel and
+delivery address pair that is verified and stored separately from profile attributes, not by a profile attribute at
+all; see [OTP Authentication](/identityserver/identity/user-management/authentication/otp.mdx).
+
+The attribute you pass to `TryAuthenticateAsync` must be marked `IsUnique` in the profile schema, the same requirement
+`GetByAttributeAsync` has: the lookup uses the unique index, and an attribute that isn't unique can't be looked up by
+value this way. The built-in profile schema already marks `email` unique and required:
+
+```csharp
+OidcStandardAttributes.Email with { IsUnique = true, IsRequired = true }
+```
+
+To let users sign in by a separate username instead of (or in addition to) their email address, add your own unique
+attribute, for example `userName`:
+
+```csharp
+// ProfileSchema.cs
+using Duende.IdentityServer.DataExtensions;
+using Duende.UserManagement.Profiles;
+
+public static class ProfileSchema
+{
+    public static readonly AttributeDefinition UserName = new()
+    {
+        Code = AttributeCode.Create("userName"),
+        AttributeType = new ScalarAttributeType(ScalarDataType.String),
+        IsUnique = true,
+        IsRequired = true
+    };
+
+    public static readonly SchemaConfiguration Schema = BuiltInSchemas.UserProfile.Extend(UserName);
+}
+```
+
+Then pass `AttributeCode.Create("userName")` (not `"email"`) to `TryAuthenticateAsync` in your login page, and set the
+`userName` value when provisioning each profile.
+
+`ScalarAttributeType`'s default casing, `AttributeCasing.Insensitive`, applies to `userName` and `email` alike: two
+values that only differ by case are treated as the same value for both the uniqueness check and lookup by attribute.
+Set `Casing: AttributeCasing.Sensitive` (valid only for `ScalarDataType.String`) if you need case-exact matching
+instead. Changing `Casing` on an attribute that already has stored values changes how existing values compare without
+rewriting them; see the upgrade guide's
+[Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values)
+section if you're migrating stored data under a schema change.
+
+</Version>
+
 ## Querying Profiles
 
 `IUserProfileAdmin` provides query methods for searching and filtering user profiles. This is useful for admin operations such as finding all profiles with a specific attribute value, exporting profile data, or generating reports.
@@ -1166,7 +1220,14 @@ Filtering and sorting are not supported for profile queries; only pagination via
 
 <Version since="8.1">
 
-Filter with `UserProfileFilter.Active` or a `SearchExpression`, and sort by `UserProfileSortField` (`Active`, `Created`, `LastUpdated`) via `SortBy.Field(...)`, or by a specific attribute via `SortBy.Attribute(AttributeCode, direction)`. The offset-based examples below do not require a filter or sort.
+Filter with a typed `UserProfileFilter` (currently only `Active`) or a `SearchExpression` over the fields in
+`UserProfileQueryFields` (`active`, plus the system fields `created_at`/`last_updated_at`) and the current schema's
+queryable extended attributes. Sort by `UserProfileSortField` (`Active`, `Created`, `LastUpdated`) via
+`SortBy.Ascending`/`SortBy.Descending`, or by a queryable, single-valued extended attribute via
+`SortBy.Attribute(AttributeCode, direction)`. See
+[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) for the filter expression syntax,
+the full list of admins it covers, and [Searching Non-Unique Profile Properties](#searching-non-unique-profile-properties)
+below for a profile-specific example. The offset-based examples below do not require a filter or sort.
 
 </Version>
 
@@ -1288,6 +1349,68 @@ public interface IReadOnlyAttributeSchema
 
 * `AttributeDefinitions`: The full schema as a read-only dictionary. Each `AttributeDefinition` includes an `IsRequired` property (defaults to `false`).
 * `Groups`: The attribute groups defined in the schema.
+
+<Version since="8.1">
+
+### Searching Non-Unique Profile Properties
+
+A profile property doesn't need to be unique to be searchable. Add a plain queryable, sortable attribute such as
+`department`:
+
+```csharp
+// ProfileSchema.cs
+using Duende.IdentityServer.DataExtensions;
+using Duende.UserManagement.Profiles;
+
+public static class ProfileSchema
+{
+    public static readonly AttributeDefinition Department = new()
+    {
+        Code = AttributeCode.Create("department"),
+        AttributeType = new ScalarAttributeType(ScalarDataType.String)
+    };
+
+    public static readonly SchemaConfiguration Schema = BuiltInSchemas.UserProfile.Extend(Department);
+}
+```
+
+`IsQueryable` defaults to `true`, so `department` is searchable and sortable without setting it explicitly. Combine a
+filter on it with the built-in `active` field, sort by it, and page through the results:
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Models;
+using Duende.UserManagement.Profiles;
+
+SearchExpression filter = SearchExpression.Create("department eq \"engineering\" and active eq true");
+FilterBy<UserProfileFilter> filterBy = filter;
+
+var sort = SortBy.Attribute(AttributeCode.Create("department"));
+// Equivalent, descending:
+// var sort = SortBy.Attribute(AttributeCode.Create("department"), SortDirection.Descending);
+
+var request = new QueryRequest<UserProfileFilter, UserProfileSortField>
+{
+    Filter = filterBy,
+    Sort = sort,
+    Range = DataRange.FromOffset(0, 50)
+};
+
+var page = await userProfileAdmin.QueryAsync(request, ct);
+
+foreach (var profile in page.Results)
+{
+    Console.WriteLine($"Subject: {profile.SubjectId}");
+}
+```
+
+A plain typed filter (no search expression) only covers `UserProfileFilter.Active`; to filter on `department` or any
+other extended attribute, use a `SearchExpression` as shown above. See
+[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) for the full filter expression
+syntax (it follows the SCIM filter syntax, RFC 7644 section 3.4.2.2), the other admin interfaces that share it, and
+cursor paging as an alternative to the offset-based `DataRange.FromOffset` shown here.
+
+</Version>
 
 ## End-To-End Example
 

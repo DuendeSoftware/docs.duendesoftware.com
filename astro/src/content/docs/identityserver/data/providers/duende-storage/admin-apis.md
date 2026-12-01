@@ -1,7 +1,7 @@
 ---
 title: "Configuration Admin APIs"
 description: "Create, read, update and delete IdentityServer clients, resources and identity providers using the Duende Storage admin APIs"
-date: 2026-11-23
+date: 2026-12-01
 sidebar:
   label: "Admin APIs"
   order: 30
@@ -378,22 +378,6 @@ foreach (var scope in page.Results)
 }
 ```
 
-The filters for each service support these properties. Properties you leave `null` do not filter.
-
-| Filter                       | Properties                                                      | Sort fields                                          |
-| ---------------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
-| `ApiScopeFilter`             | `Name`, `Enabled`                                               | `ApiScopeSortField`: `Name`, `Enabled`               |
-| `ApiResourceFilter`          | `Name`, `Scope`, `Enabled`                                      | `ApiResourceSortField`: `Name`, `Enabled`            |
-| `IdentityResourceFilter`     | `Name`, `Enabled`                                               | `IdentityResourceSortField`: `Name`, `Enabled`       |
-| `ClientFilter`               | `ClientId`, `ClientName`, `Enabled`, `GrantType`, `AllowedScope` | `ClientSortField`: `ClientId`, `ClientName`, `Enabled` |
-| `IdentityProviderFilter`     | `Scheme`, `DisplayName`, `Enabled`, `Type`                      | `IdentityProviderSortField`: `Scheme`, `DisplayName`, `Enabled`, `Type` |
-| `SamlServiceProviderFilter`  | `EntityId`, `DisplayName`, `Enabled`                            | `SamlServiceProviderSortField`: `EntityId`, `DisplayName`, `Enabled` |
-
-`ApiResourceFilter.Scope` returns API resources that list exactly that scope name. `ClientFilter.GrantType` returns
-clients that list exactly that grant type, and `ClientFilter.AllowedScope` returns clients that list exactly that scope.
-These three comparisons ignore case. The other string properties match any value that contains the text you provide,
-ignoring case. `Enabled` matches exactly. Multiple properties combine with AND.
-
 Each service returns its own list item type. These carry the typed ID and a few summary values, not the full configuration:
 
 | List item                     | Notable properties                                                                                                     |
@@ -407,63 +391,9 @@ Each service returns its own list item type. These carry the typed ID and a few 
 
 Call `GetAsync`, or the matching get-by-identifier method, when you need the full configuration.
 
-Because text properties match substrings, compare a returned business identifier exactly when you need one specific
-entity.
-
-### Cursor Paging
-
-Use `ResultsToken` to continue a cursor query and `HasNextResults` to decide when to stop:
-
-```csharp
-// ConfigurationAdmin.cs
-using Duende.IdentityServer.Admin.ApiScopes;
-using Duende.IdentityServer.Models;
-
-var filter = new ApiScopeFilter { Name = "inventory" };
-var range = DataRange.FromContinuationToken((ContinuationToken?)null);
-
-while (true)
-{
-    var request = QueryRequest.Create<ApiScopeFilter, ApiScopeSortField>(filter, range);
-    var page = await apiScopes.QueryAsync(request, ct);
-
-    foreach (var scope in page.Results)
-    {
-        Console.WriteLine($"{scope.Id}: {scope.Name}");
-    }
-
-    if (!page.HasNextResults)
-    {
-        break;
-    }
-
-    range = DataRange.FromContinuationToken(page.ResultsToken);
-}
-```
-
-Keep these rules in mind when traversing pages:
-
-* Check `HasNextResults`, not whether `ResultsToken` is null. A token can be present even on the last page.
-* Use `HasPreviousResults` and `PreviousToken` to go back. Keep the same sort; don't reverse the sort or the returned
-  rows.
-* Keep the same filter and search value throughout a traversal. Tokens are bound to the entity type and sort, not the
-  filter or search value. Changing a filter applies the new filter from the old cursor position.
-* Tokens from the earlier format are rejected with `InvalidContinuationTokenException` rather than silently restarting
-  at the first page. The same exception identifies malformed tokens and sort mismatches.
-
-Cursor queries use a deterministic order:
-
-* Null sort values come last.
-* The entity ID breaks ties.
-* Without an explicit sort, the entity ID determines the order.
-
-The flag for the direction queried is exact; the flag for the other direction is inferred from the cursor position.
-If rows on that side have since been deleted, an inferred `true` can lead to an empty page.
-
-String values used by cursor-sorted fields are limited to 500 characters and cannot contain the null character
-`U+0000`. When a save builds indexed fields, it validates their values and throws `ArgumentException` for an invalid
-string. A value longer than 500 characters saved before this limit was enforced can fail when the cursor token is
-created.
+For the typed filter and sort types of each service, filter expressions in the SCIM filter syntax, sorting (including
+by extended attribute), cursor paging, lookup by a unique attribute, and the errors a query can throw, see
+[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md).
 
 ### Delete Configuration
 
