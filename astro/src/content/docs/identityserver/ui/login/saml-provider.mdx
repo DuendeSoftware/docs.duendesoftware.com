@@ -9,8 +9,6 @@ versions:
   since: "8.0"
 ---
 
-import Version from "~/components/Version.astro";
-
 IdentityServer includes a built-in SAML 2.0 Service Provider (SP) authentication handler that lets you authenticate users against an external SAML 2.0 Identity Provider (IdP). This is useful when you need to federate with enterprise identity systems such as ADFS, Shibboleth, or other SAML-compliant providers.
 
 :::note
@@ -96,12 +94,8 @@ The `SamlServiceProviderOptions` class controls how the SP handler communicates 
 * **`MaxRelayStateLength`**
   Maximum length (in bytes) of the SAML RelayState value that will be persisted in authentication properties. RelayState values exceeding this limit are silently dropped to prevent cookie bloat. Defaults to `1024`.
 
-<Version since="8.1">
-
-* **`MaxXmlNestingDepth`**
+* **`MaxXmlNestingDepth`** (IdentityServer 8.0.11 and later)
   Maximum element nesting depth of an inbound SAML message from this provider. The root is depth 0; text, comments and attributes don't add element depth. Messages nested deeper than this are rejected. Defaults to 32.
-
-</Version>
 
 * **`WantAssertionsSigned`**
   Whether assertions from the IdP must be signed. Defaults to `true`.
@@ -222,36 +216,32 @@ RelayState values larger than `MaxRelayStateLength` (default: 1024 bytes) are no
 Always validate RelayState values before using them for redirects. Treat RelayState as untrusted input from the IdP and ensure any URLs derived from it are safe (e.g., local to your application).
 :::
 
-<Version since="8.1">
+<a id="relaystate-handling-identityserver-81-and-later"></a>
 
-On the HTTP-Redirect binding, IdentityServer now rejects a SAML message whose query string signature doesn't cover
-every parameter it then uses:
+On the HTTP-Redirect binding, since IdentityServer 8.0.11, IdentityServer rejects a SAML message whose query string
+signature doesn't cover every parameter it then uses:
 
-- A `RelayState` with a raw `=` character that the IdP signed is now accepted. Before 8.1, that text was dropped
+- A `RelayState` with a raw `=` character that the IdP signed is now accepted. Before 8.0.11, that text was dropped
   from the signature check, and IdentityServer returned the altered `RelayState` to the IdP in its signed
   `LogoutResponse`.
 - A `LogoutRequest` over HTTP-Redirect that carries a `RelayState` is now rejected unless the query string signature
   (`SigAlg` and `Signature`) covers it. An XML signature inside the message does not cover `RelayState`, and
   [SAML 2.0 Bindings](https://docs.oasis-open.org/security/saml/v2.0/saml-bindings-2.0-os.pdf) section 3.4.4.1
   requires the IdP to remove `RelayState` on this binding before signing. An IdP that keeps its XML signature on
-  HTTP-Redirect and still sends a `RelayState` now fails logout after upgrading to 8.1.
+  HTTP-Redirect and still sends a `RelayState` now fails logout after upgrading past 8.0.10.
 - A message with a duplicate `SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg` or `Signature` query string
   parameter, or with `SigAlg` but no `Signature`, now fails with a SAML exception instead of a framework exception.
 
 This only affects the HTTP-Redirect binding. On HTTP-POST the IdP does not sign `RelayState`
 (SAML 2.0 Bindings section 3.5.3), so this change does not affect it.
 
-</Version>
-
 ## Single Logout And The External Login Callback
 
-<Version since="8.1">
-
-When the IdP sends an IdP-initiated `LogoutRequest`, IdentityServer now only ends the session that request names,
-instead of ending whichever session the request's scheme and sign-out cookie happen to point to. To make that
-comparison, the session must carry three claims that identify the SAML sign-in: the authentication scheme, the
-original `NameID`, and the `SessionIndex` the IdP issued at sign-in. The SAML handler adds these claims to the
-external authentication result, but **your external login callback must copy them into the user's session**, the
+Since IdentityServer 8.0.11, when the IdP sends an IdP-initiated `LogoutRequest`, IdentityServer only ends the session
+that request names, instead of ending whichever session the request's scheme and sign-out cookie happen to point to.
+To make that comparison, the session must carry three claims that identify the SAML sign-in: the authentication
+scheme, the original `NameID`, and the `SessionIndex` the IdP issued at sign-in. The SAML handler adds these claims to
+the external authentication result, but **your external login callback must copy them into the user's session**, the
 same way it already copies `sid` for an OpenID Connect provider:
 
 ```csharp
@@ -290,9 +280,7 @@ public async Task<IActionResult> Callback()
 
 A session whose user doesn't carry all three claims (a callback that doesn't copy them, a session created before
 the upgrade, a sign-in without a `SessionIndex`, or a session that didn't come from SAML) can't be compared and is
-still ended by any IdP-initiated `LogoutRequest`, as in 8.0. A `LogoutRequest` that doesn't name the session's user
-is refused: the session is left alone, and IdentityServer answers the IdP with a `LogoutResponse` whose status is
+still ended by any IdP-initiated `LogoutRequest`, as before 8.0.11. A `LogoutRequest` that doesn't name the session's
+user is refused: the session is left alone, and IdentityServer answers the IdP with a `LogoutResponse` whose status is
 `Requester` instead of `Success`. A `LogoutRequest` that arrives without a session no longer signs out, so it no
 longer deletes the browser's session cookie either.
-
-</Version>
