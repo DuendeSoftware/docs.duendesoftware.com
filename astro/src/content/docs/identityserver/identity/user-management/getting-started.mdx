@@ -1,7 +1,7 @@
 ---
 title: Getting Started with User Management
 description: Build a complete OTP (one-time password) login flow from scratch using Duende User Management with IdentityServer as the foundation.
-date: 2026-11-18
+date: 2026-12-01
 sidebar:
   label: Getting Started
   order: 2
@@ -82,8 +82,8 @@ Three storage adapters are available:
 
 | Package                     | Database   | Notes                                                                                                                     |
 |-----------------------------|------------|---------------------------------------------------------------------------------------------------------------------------|
-| `Duende.Storage.Postgresql` | PostgreSQL | Production database. Requires an `NpgsqlDataSource` registered in DI.                                                     |
-| `Duende.Storage.Mssql`      | SQL Server | Production database for Microsoft/Windows environments.                                                                   |
+| `Duende.Storage.PostgreSql` | PostgreSQL | Production database. Requires an `NpgsqlDataSource` registered in DI.                                                     |
+| `Duende.Storage.MsSql`      | SQL Server | Production database for Microsoft/Windows environments.                                                                   |
 | `Duende.Storage.Sqlite`     | SQLite     | File-based storage for local development; also supports in-memory mode for automated testing.                             |
 
 This tutorial uses SQLite for simplicity. For production setup, see
@@ -148,6 +148,192 @@ The key call in the code below is `.AddIdentityServer(...).AddUserManagement(...
 IdentityServer builder, not as a separate top-level service.
 
 In our application, we can make use of the built-in SMTP dispatcher for sending OTP codes, or use a console-based sender for purpose of this sample.
+
+<Version until="8.1">
+
+<Tabs syncKey="umgsOtpSender">
+  <TabItem label="Console sender (development)">
+    The console sender prints OTP codes to the terminal, useful during local development without any mail infrastructure.
+
+    User Management does not include a console-based OTP dispatcher. Implement `IOtpDispatcher` to write codes to the console. Create `ConsoleOtpDispatcher.cs`:
+
+    ```csharp title="ConsoleOtpDispatcher.cs"
+    using Duende.UserManagement.Authentication.Otp;
+
+    public class ConsoleOtpDispatcher : IOtpDispatcher
+    {
+        public bool CanDispatch(OtpAddress address) => true;
+
+        public Task DispatchAsync(OtpAddress address, PlainTextOtp otp, TimeSpan expiresAfter, CancellationToken ct)
+        {
+            Console.WriteLine($"OTP for {address}: {otp.Text}");
+            return Task.CompletedTask;
+        }
+    }
+    ```
+
+    Then open `Program.cs` and replace its contents with the following:
+
+    ```csharp title="Program.cs"
+    using Duende.IdentityServer;
+    using Duende.Storage.Schema;
+    using Duende.Storage.Sqlite;
+    using Duende.UserManagement.Authentication.Otp;
+    using Microsoft.AspNetCore.DataProtection;
+    
+    var builder = WebApplication.CreateBuilder(args);
+    
+    builder.Services.AddRazorPages();
+        
+    builder.Services
+        .AddIdentityServer(options =>
+        {
+            options.UserInteraction.LoginUrl = "/Account/Login";
+            options.UserInteraction.LogoutUrl = "/Account/Logout";
+            options.Events.RaiseErrorEvents = true;
+            options.Events.RaiseInformationEvents = true;
+            options.Events.RaiseFailureEvents = true;
+            options.Events.RaiseSuccessEvents = true;
+        })
+        .AddInMemoryIdentityResources(Config.IdentityResources)
+        .AddInMemoryApiScopes(Config.ApiScopes)
+        .AddInMemoryClients(Config.Clients)
+        .AddUserManagement(options =>
+        {
+            options.AddSqliteStore(o =>
+            {
+                o.ConnectionString = "Data Source=usermanagement.db";
+            });
+        });
+    
+    builder.Services.AddSingleton<IOtpDispatcher, ConsoleOtpDispatcher>();
+    
+    builder.Services.AddDataProtection()
+        .SetApplicationName("OtpIdentityServerGettingStarted");
+    
+    var app = builder.Build();
+    
+    using (var scope = app.Services.CreateScope())
+    {
+        var schema = scope.ServiceProvider.GetRequiredService<IDatabaseSchema>();
+        await schema.MigrateAsync(CancellationToken.None);
+    }
+    
+    // Configure the HTTP request pipeline.
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseExceptionHandler("/Error");
+        // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+        app.UseHsts();
+    }
+    
+    app.UseHttpsRedirection();
+    
+    app.UseRouting();
+    app.UseIdentityServer();
+    app.UseAuthorization();
+    
+    app.MapStaticAssets();
+    app.MapRazorPages()
+        .WithStaticAssets();
+    
+    app.Run();
+    ```
+  </TabItem>
+  <TabItem label="SMTP sender">
+    The SMTP sender delivers OTP codes by email. Bind the `Smtp` configuration section to the sender options. Replace the contents of `Program.cs`:
+
+    ```csharp title="Program.cs"
+    using Duende.IdentityServer;
+    using Duende.Storage.Schema;
+    using Duende.Storage.Sqlite;
+    using Duende.UserManagement.Authentication.Otp;
+    using Microsoft.AspNetCore.DataProtection;
+    
+    var builder = WebApplication.CreateBuilder(args);
+    
+    builder.Services.AddRazorPages();
+    
+    builder.Services
+        .AddIdentityServer(options =>
+        {
+            options.UserInteraction.LoginUrl = "/Account/Login";
+            options.UserInteraction.LogoutUrl = "/Account/Logout";
+            options.Events.RaiseErrorEvents = true;
+            options.Events.RaiseInformationEvents = true;
+            options.Events.RaiseFailureEvents = true;
+            options.Events.RaiseSuccessEvents = true;
+        })
+        .AddInMemoryIdentityResources(Config.IdentityResources)
+        .AddInMemoryApiScopes(Config.ApiScopes)
+        .AddInMemoryClients(Config.Clients)
+        .AddUserManagement(options =>
+        {
+            options.AddSqliteStore(o =>
+            {
+                o.ConnectionString = "Data Source=usermanagement.db";
+            });
+            options.Authentication(configure =>
+            {
+                configure.UseSmtpOtpDispatcher(x =>
+                    builder.Configuration.GetSection("Smtp").Bind(x));
+            });
+        });
+        
+    builder.Services.AddDataProtection()
+        .SetApplicationName("OtpIdentityServerGettingStarted");
+    
+    var app = builder.Build();
+    
+    using (var scope = app.Services.CreateScope())
+    {
+        var schema = scope.ServiceProvider.GetRequiredService<IDatabaseSchema>();
+        await schema.MigrateAsync(CancellationToken.None);
+    }
+    
+    // Configure the HTTP request pipeline.
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseExceptionHandler("/Error");
+        // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+        app.UseHsts();
+    }
+    
+    app.UseHttpsRedirection();
+    
+    app.UseRouting();
+    app.UseIdentityServer();
+    app.UseAuthorization();
+    
+    app.MapStaticAssets();
+    app.MapRazorPages()
+        .WithStaticAssets();
+    
+    app.Run();
+    ```
+
+    Add the corresponding section to `appsettings.json`:
+
+    ```json title="appsettings.json"
+    {
+      "Smtp": {
+        "Host": "localhost",
+        "Port": 1025,
+        "FromEmail": "noreply@example.com",
+        "FromName": "noreply"
+      }
+    }
+    ```
+
+    :::tip[Development SMTP server]
+    If you prefer an SMTP experience locally, [Mailpit](https://github.com/axllent/mailpit) is a lightweight local SMTP server that captures outgoing email in a web UI. No external mail account required.
+    :::
+  </TabItem>
+</Tabs>
+
+</Version>
+
+<Version since="8.1">
 
 <Tabs syncKey="umgsOtpSender">
   <TabItem label="Console sender (development)">
@@ -329,6 +515,8 @@ In our application, we can make use of the built-in SMTP dispatcher for sending 
   </TabItem>
 </Tabs>
 
+</Version>
+
 A few things to note about this setup:
 
 <Version until="8.1">
@@ -344,7 +532,12 @@ to use a separate database.
 </Version>
 
 * `app.UseIdentityServer()` replaces the standalone `app.UseAuthentication()` call. IdentityServer sets up authentication for you.
+<Version until="8.1">
+* The database migration runs at startup using `IDatabaseSchema.MigrateAsync`. This creates the SQLite file and schema on first run.
+</Version>
+<Version since="8.1">
 * The database migration runs at startup using `IStorageInstanceSchemaFactory.GetStorageInstanceSchema` and `IStorageInstanceSchema.MigrateAsync`. This creates the SQLite file and schema on first run.
+</Version>
 
 :::tip
 For production environments, configure [ASP.NET Core Data Protection](/general/data-protection.md) to persist encryption keys across restarts, for example using Azure Key Vault, Redis, or a shared file system.
