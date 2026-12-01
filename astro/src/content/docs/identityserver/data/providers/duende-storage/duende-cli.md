@@ -23,6 +23,8 @@ dotnet tool install --global Duende.Cli --prerelease
 `--prerelease` installs the current preview build. Omitting `--prerelease` also installs a working release of the
 tool, just an older one, so use `--prerelease` to get the latest commands and fixes.
 
+The Duende CLI requires the .NET 10 runtime; it starts on any .NET 10 patch version.
+
 To pin the tool to a repository instead of installing it globally, use a local tool manifest:
 
 ```bash
@@ -130,7 +132,7 @@ against a fresh database prints the schema version, then the migration SQL (trim
 ```text
 Connecting to sqlite database...
 Current schema version: 0
-Required schema version: 2
+Required schema version: 4
 -- Migration step: V0 → V1
 -- V0 → V1: initial schema creation
 ...
@@ -138,6 +140,12 @@ CREATE TABLE IF NOT EXISTS __schema_info (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+...
+-- Migration step: V1 → V2
+...
+-- Migration step: V2 → V3
+...
+-- Migration step: V3 → V4
 ...
 Dry run complete. No changes were made.
 ```
@@ -147,18 +155,18 @@ Running the same command without `--dry-run` applies the migration:
 ```text
 Connecting to sqlite database...
 Current schema version: 0
-Required schema version: 2
-Migrating from version 0 to version 2...
-Migration complete. Schema is now at version 2.
+Required schema version: 4
+Migrating from version 0 to version 4...
+Migration complete. Schema is now at version 4.
 ```
 
 Running it again once the schema is current is a no-op:
 
 ```text
 Connecting to sqlite database...
-Current schema version: 2
-Required schema version: 2
-Schema is already up to date (version 2).
+Current schema version: 4
+Required schema version: 4
+Schema is already up to date (version 4).
 ```
 
 Passing `--schema` with `--provider sqlite` is an error, because SQLite doesn't support schemas:

@@ -35,6 +35,7 @@ that read and write it:
 | `AddOperationalStorage(...)`              | `operational`        | `StorageInstanceId.Default`                   |
 | `AddDynamicSchemas(...)`                  | `dynamic-schemas`    | `StorageInstanceId.Default`                   |
 | `AddUserManagement(...)` (User Management) | `user-management`   | `StorageInstanceId.Default`                   |
+| `AddSpaces(...)` (Spaces)                 | `spaces`             | `StorageInstanceId.Default`                   |
 
 Each category can be mapped to only one instance per application. Calling the same category's registration method twice
 with different instance IDs throws an `InvalidOperationException`, including when two different products (for example

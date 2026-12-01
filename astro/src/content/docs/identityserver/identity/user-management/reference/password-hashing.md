@@ -92,7 +92,7 @@ public bool NeedsRehash(HashedPasswordData data)
 
 ## Built-in Algorithm: Pbkdf2Sha512PasswordHashAlgorithm
 
-The default implementation is `Pbkdf2Sha512PasswordHashAlgorithm`. It uses PBKDF2-HMAC-SHA-512 at 210,000 iterations with a 256-bit random salt, following the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) recommendation. Its `AlgorithmId` is `"pbkdf2-sha512"`.
+The default implementation uses PBKDF2-HMAC-SHA-512 at 210,000 iterations with a 256-bit random salt, following the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) recommendation. Its type is internal; its `AlgorithmId` is `"pbkdf2"`, the value of `Pbkdf2PasswordConstants.AlgorithmId`.
 
 The iteration count is stored in `HashedPasswordData.Parameters` under the key `"iterations"`. If you increase the iteration count in a future release, `NeedsRehash()` will detect hashes produced at the lower count and transparently upgrade them on next login.
 
@@ -138,7 +138,9 @@ public class LegacyMd5PasswordHashAlgorithm : IPasswordHashAlgorithm
 }
 ```
 
-Register the custom algorithm alongside the built-in one. The first registration is treated as the preferred algorithm for new hashes; additional registrations are used only for verification and migration:
+Register the custom algorithm with `AddPasswordHashAlgorithm<T>()`. Registering an algorithm makes it available for
+verification and migration; to also use it for new hashes, set `PasswordOptions.PreferredHashAlgorithm` to its
+`AlgorithmId`:
 
 ```csharp
 using Duende.IdentityServer;
@@ -149,17 +151,15 @@ builder.Services
     .AddUserManagement(um => um
         .Authentication(auth =>
         {
+            auth.AddPasswordHashAlgorithm<LegacyMd5PasswordHashAlgorithm>();
+
             auth.Configure(options =>
             {
-                // Preferred algorithm for all new hashes.
-                options.Passwords.PasswordHashAlgorithm =
-                    new Pbkdf2Sha512PasswordHashAlgorithm();
+                // Keep the built-in algorithm ("pbkdf2") as preferred so users who log in
+                // are transparently migrated away from the legacy algorithm.
             });
         })
     );
-
-// Register the legacy algorithm so existing hashes can still be verified.
-builder.Services.AddSingleton<IPasswordHashAlgorithm, LegacyMd5PasswordHashAlgorithm>();
 ```
 
 Once all users have logged in at least once, their hashes will have been migrated to the preferred algorithm. At that point the legacy registration can be removed.
