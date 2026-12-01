@@ -1,0 +1,374 @@
+---
+title: "Querying Admin APIs"
+description: "Filter, sort and paginate Duende Storage admin API queries using the SCIM-style filter syntax, typed filters and extended attributes"
+date: 2026-12-01
+sidebar:
+  label: "Querying Admin APIs"
+  order: 35
+---
+
+Every admin interface in [Configuration Admin APIs](/identityserver/data/providers/duende-storage/admin-apis.md) exposes
+a `QueryAsync` method that accepts a `QueryRequest<TFilter, TSort>`: a typed filter or a
+[filter expression](#filter-expressions), a sort, and a pagination range. This page walks through the full set of
+options with one end-to-end example on clients, then lists the equivalent filter, sort and field types for every other
+admin interface.
+
+## Worked Example: Querying Clients By Region And Code
+
+### Extend The Client Schema
+
+Define two attributes on the client schema: a queryable, sortable `region` string, and a unique `external_code` string
+that identifies a client in an external system:
+
+```csharp
+// ClientDataExtensions.cs
+using Duende.IdentityServer.Stores.Storage;
+using Duende.IdentityServer.DataExtensions;
+
+public static class ClientDataExtensions
+{
+    public static readonly TypedAttributeDefinition<string> Region =
+        new(
+            AttributeCode.Create("region"),
+            new ScalarAttributeType(ScalarDataType.String));
+
+    public static readonly AttributeDefinition ExternalCode = new()
+    {
+        Code = AttributeCode.Create("external_code"),
+        AttributeType = new ScalarAttributeType(ScalarDataType.String),
+        IsUnique = true
+    };
+
+    public static readonly SchemaConfiguration Schema = new()
+    {
+        SchemaId = SchemaId.Client,
+        DisplayName = "Client extensions",
+        AttributeDefinitions = [Region, ExternalCode]
+    };
+}
+```
+
+`IsQueryable` defaults to `true` on `AttributeDefinition`, so both attributes are queryable without setting it
+explicitly. See [Define a Schema](/identityserver/data/providers/duende-storage/schemas.md#define-a-schema) and
+[Set Extended Properties](/identityserver/data/providers/duende-storage/schemas.md#set-extended-properties) for the
+general mechanics; this page covers what queryable, sortable and unique mean once values exist.
+
+Register it as an in-memory schema, as shown in
+[Register an In-Memory Schema](/identityserver/data/providers/duende-storage/schemas.md#register-an-in-memory-schema):
+
+```csharp
+// Program.cs
+builder.Services
+    .AddIdentityServer()
+    .AddStorage(storage => storage.AddSqlite(/* ... */))
+    .AddInMemoryDataExtensionSchemas([ClientDataExtensions.Schema]);
+```
+
+### Create A Client With Extended Properties
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Admin;
+using Duende.IdentityServer.Admin.Clients;
+using Duende.IdentityServer.DataExtensions;
+using Duende.IdentityServer.Models;
+
+static Task<SaveResult<ClientId>> CreateRegionalClient(
+    IClientAdmin admin,
+    CancellationToken ct)
+{
+    var extensions = new AttributeValueCollection();
+    extensions.Set(ClientDataExtensions.Region, "emea");
+    extensions.Set(ClientDataExtensions.ExternalCode, "crm-0042");
+
+    return admin.CreateAsync(
+        new CreateClient
+        {
+            ClientId = "crm-worker",
+            AllowedGrantTypes = ["client_credentials"],
+            ExtendedProperties = extensions
+        },
+        ct);
+}
+```
+
+### Reading Extended Properties At Runtime
+
+The runtime `Client` model (the one `ProfileDataRequestContext.Client` exposes in a custom `IProfileService`, and the
+one `ICustomTokenRequestValidator` sees through the validated request) does not expose typed `ExtendedProperties`. It
+carries a flat `IDictionary<string, string> Properties` instead, populated only from the schema's string-typed
+attributes:
+
+```csharp
+// RegionClaimsProfileService.cs
+using Duende.IdentityServer.Models;
+using Duende.IdentityServer.Services;
+using System.Security.Claims;
+
+public class RegionClaimsProfileService : IProfileService
+{
+    public Task GetProfileDataAsync(ProfileDataRequestContext context)
+    {
+        if (context.Client.Properties.TryGetValue("region", out var region))
+        {
+            context.IssuedClaims.Add(new Claim("region", region));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task IsActiveAsync(IsActiveContext context)
+    {
+        context.IsActive = true;
+        return Task.CompletedTask;
+    }
+}
+```
+
+`region` is a `ScalarDataType.String` attribute, so it round-trips through `Properties` as-is. Non-string attribute
+types (numbers, booleans, dates, lists, complex attributes) are not projected into `Properties`; read them through the
+admin API instead:
+
+```csharp
+// ConfigurationAdmin.cs
+var result = await clientAdmin.GetByAttributeAsync(
+    ClientDataExtensions.ExternalCode.Code,
+    "crm-0042",
+    ct);
+
+if (result.Found)
+{
+    Console.WriteLine($"Client: {result.Item.ClientId}, version {result.Version}");
+}
+```
+
+## Typed Query
+
+`QueryRequest.Create<TFilter, TSort>(...)` builds a request from a typed filter object. For clients, this is
+`ClientFilter` and `ClientSortField`:
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Admin.Clients;
+using Duende.IdentityServer.Models;
+
+var request = QueryRequest.Create<ClientFilter, ClientSortField>(
+    new ClientFilter { ClientName = "worker" });
+
+var page = await clientAdmin.QueryAsync(request, ct);
+
+foreach (var client in page.Results)
+{
+    Console.WriteLine($"{client.Id}: {client.ClientId}");
+}
+```
+
+`ClientFilter` only covers the built-in client properties (`ClientId`, `ClientName`, `Enabled`, `GrantType`,
+`AllowedScope`); it has no property for extended attributes such as `region` or `external_code`. To filter or sort by
+an extended attribute, use a filter expression instead.
+
+## Filter Expressions
+
+`FilterBy<TFilter>` converts implicitly from a `SearchExpression`, so you can pass one directly wherever a
+`QueryRequest<TFilter, TSort>.Filter` is expected:
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Admin.Clients;
+using Duende.IdentityServer.Models;
+
+SearchExpression filter = SearchExpression.Create("region eq \"emea\"");
+FilterBy<ClientFilter> filterBy = filter;
+
+var page = await clientAdmin.QueryAsync(
+    QueryRequest.Create<ClientFilter, ClientSortField>(filterBy), ct);
+```
+
+A `SearchExpression` and a typed `ClientFilter` are mutually exclusive on one request: `FilterBy<TFilter>` carries
+either `SearchExpressionValue` or `FilterValue`, never both.
+
+The expression syntax follows the SCIM filter syntax,
+[RFC 7644 section 3.4.2.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2.2). A field name resolves to a
+built-in field first (for clients, the names in `ClientQueryFields`, case-insensitive); if no built-in field has that
+name, it resolves to a queryable extended attribute of the schema instead, under its bare attribute code.
+
+```
+clientName sw "worker"
+region eq "emea"
+region eq "emea" and enabled eq true
+clientName co "crm" or region eq "apac"
+external_code pr
+(region eq "emea" or region eq "apac") and enabled eq true
+```
+
+Supported comparison operators are `eq`, `ne`, `co` (contains), `sw` (starts with), `ew` (ends with), `gt`, `ge`,
+`lt`, `le` and the unary `pr` (present, i.e. has a value). `and`, `or` and `not` combine conditions, and parentheses
+group them. Keywords and operators (`eq`, `and`, `or`, `not`, `pr`, `true`, `false`, …) are case-insensitive, matching
+field name resolution. A complex-attribute bracket filter (`emails[type eq "work"]`) is supported by the parser for
+attributes that have nested properties; the built-in admin fields and the `region`/`external_code` attributes in this
+example are scalar, so they don't use it.
+
+Two implementation limits go beyond the RFC: an expression can nest parentheses or brackets at most 100 levels deep,
+and combine at most 30 conditions. Both throw `InvalidQueryException` with `InvalidQueryReason.InvalidExpression` when
+exceeded.
+
+## Sorting
+
+Sort by a typed field, or an extended attribute, but never both at once: `SortBy<TSort>` carries one or the other:
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Models;
+
+// By a typed, built-in field:
+SortBy<ClientSortField> byName = SortBy.Ascending(ClientSortField.ClientName);
+SortBy<ClientSortField> byNameDescending = SortBy.Descending(ClientSortField.ClientName);
+
+// By a queryable, single-valued extended attribute:
+SortBy<ClientSortField> byRegion = SortBy.Attribute(ClientDataExtensions.Region.Code, SortDirection.Descending);
+
+// SortBy.Attribute also accepts an AttributeDefinition, and a TypedAttributeDefinition<T>
+// converts to it implicitly, so you can pass ClientDataExtensions.Region directly:
+SortBy<ClientSortField> byRegionDirect = SortBy.Attribute(ClientDataExtensions.Region, SortDirection.Ascending);
+
+// QueryRequest.Create(...) only accepts a typed sort field; an attribute sort needs the
+// object initializer instead, since QueryRequest<TFilter, TSort>.Sort accepts both:
+var request = new QueryRequest<ClientFilter, ClientSortField> { Sort = byRegion };
+var page = await clientAdmin.QueryAsync(request, ct);
+```
+
+An attribute sort requires the attribute to be queryable and single-valued; sorting by a multi-valued attribute throws
+`InvalidQueryException` with `InvalidQueryReason.AttributeNotSortable`.
+
+## Lookup By A Unique Attribute
+
+`GetByAttributeAsync` reads the one entity, if any, that holds a given value for a unique extended attribute:
+
+```csharp
+// ConfigurationAdmin.cs
+var result = await clientAdmin.GetByAttributeAsync(
+    ClientDataExtensions.ExternalCode.Code,
+    "crm-0042",
+    ct);
+
+if (!result.Found)
+{
+    throw new InvalidOperationException("No client with that external code.");
+}
+```
+
+It returns not-found both when no entity holds the value and when the attribute isn't marked `IsUnique` in the
+current schema. Saving a second entity with a value already held by another one for a unique attribute fails instead
+of silently overwriting the first:
+
+```csharp
+var result = await clientAdmin.CreateAsync(duplicateClient, ct);
+
+if (!result.IsSuccess)
+{
+    // result.Errors contains a StorageError with Code "duplicate_value" and
+    // PropertyNames containing "ExtendedProperties.external_code".
+}
+```
+
+## Paging
+
+See [Cursor Paging](#cursor-paging) below for the full walkthrough: `ResultsToken`/`HasNextResults`, deterministic
+ordering, and the string-length limit on cursor-sorted fields. `IClientAdmin.QueryAsync` and every other admin
+`QueryAsync` share the same `DataRange`/`QueryResult` shape, so the same paging code works for every entity type in
+the table below.
+
+### Cursor Paging
+
+Use `ResultsToken` to continue a cursor query and `HasNextResults` to decide when to stop:
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.Admin.ApiScopes;
+using Duende.IdentityServer.Models;
+
+var filter = new ApiScopeFilter { Name = "inventory" };
+var range = DataRange.FromContinuationToken((ContinuationToken?)null);
+
+while (true)
+{
+    var request = QueryRequest.Create<ApiScopeFilter, ApiScopeSortField>(filter, range);
+    var page = await apiScopes.QueryAsync(request, ct);
+
+    foreach (var scope in page.Results)
+    {
+        Console.WriteLine($"{scope.Id}: {scope.Name}");
+    }
+
+    if (!page.HasNextResults)
+    {
+        break;
+    }
+
+    range = DataRange.FromContinuationToken(page.ResultsToken);
+}
+```
+
+Keep these rules in mind when traversing pages:
+
+* Check `HasNextResults`, not whether `ResultsToken` is null. A token can be present even on the last page.
+* Use `HasPreviousResults` and `PreviousToken` to go back. Keep the same sort; don't reverse the sort or the returned
+  rows.
+* Keep the same filter and search value throughout a traversal. Tokens are bound to the entity type and sort, not the
+  filter or search value. Changing a filter applies the new filter from the old cursor position.
+* Tokens from the earlier format are rejected with `InvalidContinuationTokenException` rather than silently restarting
+  at the first page. The same exception identifies malformed tokens and sort mismatches.
+
+Cursor queries use a deterministic order:
+
+* Null sort values come last.
+* The entity ID breaks ties.
+* Without an explicit sort, the entity ID determines the order.
+
+The flag for the direction queried is exact; the flag for the other direction is inferred from the cursor position.
+If rows on that side have since been deleted, an inferred `true` can lead to an empty page.
+
+String values used by cursor-sorted fields are limited to 500 characters and cannot contain the null character
+`U+0000`. When a save builds indexed fields, it validates their values and throws `ArgumentException` for an invalid
+string. A value longer than 500 characters saved before this limit was enforced can fail when the cursor token is
+created.
+
+## Errors
+
+A malformed or unsupported filter or sort throws `InvalidQueryException` (an `ArgumentException` with `ParamName`
+always `"request"`) before any data is read. `Reason` tells you why, and `Field` names the field the error is about
+when there is one:
+
+| `InvalidQueryReason`   | Meaning                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `UnknownAttribute`     | The name isn't a built-in field or a queryable extended attribute of the schema.                 |
+| `AttributeNotQueryable`| The name is an extended attribute, but the schema doesn't mark it queryable.                      |
+| `AttributeNotSortable` | The name can't be sorted on: a built-in field that isn't a typed sort field, or a multi-valued attribute. |
+| `NotSupported`         | The entity, or this query, doesn't support filtering or sorting on extended attributes at all.    |
+| `InvalidExpression`    | The filter expression is malformed, uses unsupported syntax, or compares a field with a value of the wrong type. |
+| `SchemaTypeRequired`   | An extended attribute name can't be resolved without first stating the entity's schema type (dynamic identity providers; see the table below). |
+
+## Reserved Names
+
+An attribute code equal to a built-in search field's name (for clients: `clientId`, `clientName`, `enabled`,
+`grantType`, `allowedCorsOrigin`, `created_at`, `last_updated_at`) is rejected when the schema is saved or registered,
+so an extended attribute can never shadow a built-in field. The same applies to every entity listed below, using its
+own built-in field names.
+
+## All Admins
+
+| Admin interface             | Typed filter                  | Typed sort field                | Built-in field names                 | Notes |
+| ---------------------------- | ------------------------------ | --------------------------------- | -------------------------------------- | ----- |
+| `IClientAdmin`               | `ClientFilter`                 | `ClientSortField`                 | `ClientQueryFields`                     | `ClientFilter.AllowedScope` (exact scope match) is only available through the typed filter, not through an expression. |
+| `IApiResourceAdmin`          | `ApiResourceFilter`             | `ApiResourceSortField`            | `ApiResourceQueryFields`                | `ApiResourceFilter.Scope` (exact scope match) is only available through the typed filter. |
+| `IApiScopeAdmin`             | `ApiScopeFilter`                | `ApiScopeSortField`               | `ApiScopeQueryFields`                   | — |
+| `IIdentityResourceAdmin`     | `IdentityResourceFilter`        | `IdentityResourceSortField`       | `IdentityResourceQueryFields`           | — |
+| `IIdentityProviderAdmin`     | `IdentityProviderFilter`        | `IdentityProviderSortField`       | `IdentityProviderQueryFields`           | Extended attributes depend on the provider's schema (`SchemaId.OidcIdentityProvider`, `SchemaId.SamlIdentityProvider`, or a custom type's `SchemaId.BuildIdentityProviderId(type)`); to filter or sort by one, call the `QueryAsync(SchemaId, QueryRequest, Ct)` overload that states which schema applies. The plain `QueryAsync(QueryRequest, Ct)` overload throws `InvalidQueryException` with `SchemaTypeRequired` for an unknown name. |
+| `ISamlServiceProviderAdmin`  | `SamlServiceProviderFilter`     | `SamlServiceProviderSortField`    | `SamlServiceProviderQueryFields`        | Extended properties are admin-only; see [SAML Service Provider Extensions Are Admin-Only](/identityserver/data/providers/duende-storage/schemas.md#in-memory-or-storage-backed-schemas). |
+| `IUserProfileAdmin`          | `UserProfileFilter`             | `UserProfileSortField`            | `UserProfileQueryFields`                | The only built-in filter property is `Active` (the user's active state, not a schema attribute). The built-in field name `active` is reserved; a profile schema can't define its own `active` attribute. Every other field name is an extended attribute of the current profile schema. |
+| `IRoleAdmin`                 | `RoleFilter`                    | `RoleSortField`                   | `RoleQueryFields`                       | Roles have no extended attributes: only `name`, `description`, `created_at`, `last_updated_at` can be used. |
+| `IGroupAdmin`                | `GroupFilter`                   | `GroupSortField`                  | `GroupQueryFields`                      | Groups have no extended attributes: only `displayName`, `externalId`, `created_at`, `last_updated_at` can be used. |
+| `ISpaceAdmin`                | `SpaceFilter`                   | `SpaceSortField`                 | `SpaceQueryFields`                      | Adds `isDeleted` (logical deletion) alongside `name`, `enabled`, `created_at`, `last_updated_at`. |
+
+See [Data Extension Schemas](/identityserver/data/providers/duende-storage/schemas.md) for how to define, register and
+extend the schema behind each of these entity types' extended attributes.
