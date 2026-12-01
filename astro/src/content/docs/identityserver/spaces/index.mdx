@@ -43,8 +43,9 @@ Every added domain multiplies the number of deployments, databases and upgrades 
 
 Spaces let one physical deployment, one process hosting one running copy of IdentityServer, serve multiple logical
 IdentityServers. Each space is still reached on its own URL, by host name, by path, or both, and each still gets its
-own configuration, operational data and issuer. All of that data lives in one pooled database, partitioned so that
-each space's data stays in its own pool.
+own configuration, operational data and issuer. By default, all of that data lives in one pooled database, partitioned
+so that each space's data stays in its own pool. You can also map data to separate databases with
+[multiple storage instances](/identityserver/data/providers/duende-storage/multiple-storage-instances.md).
 
 ```mermaid
 flowchart LR
@@ -67,8 +68,8 @@ flowchart LR
 ```
 
 A space is identified per request by the request's origin (host), path prefix, or both. IdentityServer resolves the
-space at the start of the request, before routing or authentication run. All data for every space lives in the same
-pooled database; Duende Storage scopes every store operation to the resolved space's pool, so a query issued for one
+space at the start of the request, before routing or authentication run. Whichever database holds a space's data,
+Duende Storage scopes every store operation to the resolved space's pool, so a query issued for one
 space cannot read or write another space's data.
 
 ## How Spaces Isolate Data
