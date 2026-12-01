@@ -1,9 +1,7 @@
 ---
 title: "Enabling User Management in IdentityServer"
 description: "How to add User Management to IdentityServer, including user storage, authentication flows, claims mapping, and role-based authorization."
-date: 2026-11-30
-sidebar:
-  label: IdentityServer Integration
+date: 2026-12-01
   order: 3
 redirect_from:
   - /identityserver/usermanagement/identityserver-integration/
@@ -42,6 +40,44 @@ Once you have IdentityServer set up, adding User Management takes a single call 
     The configure delegate is where you enable features and configure storage. This registers both the User Management
     services and the `UserManagementProfileService` implementation of `IProfileService`.
 
+    <Version until="8.1">
+
+    ```csharp
+    // Program.cs
+    using Duende.IdentityServer;
+    using Duende.Storage.PostgreSql;
+    using Npgsql;
+
+    builder.Services
+        .AddSingleton(new NpgsqlDataSourceBuilder(
+            builder.Configuration.GetConnectionString("pgsql")!).Build());
+
+    builder.Services
+        .AddIdentityServer(options =>
+        {
+            options.UserInteraction.LoginUrl = "/Account/Login";
+            options.UserInteraction.LogoutUrl = "/Account/Logout";
+        })
+        .AddInMemoryIdentityResources(Config.IdentityResources)
+        .AddInMemoryApiScopes(Config.ApiScopes)
+        .AddInMemoryClients(Config.Clients)
+        .AddUserManagement(options =>
+        {
+            options.AddPostgreSqlStore();
+            options.Authentication(configure =>
+            {
+                configure.UseSmtpOtpDispatcher(x => builder.Configuration.GetSection("Smtp").Bind(x));
+            });
+        });
+    ```
+
+    `options.AddPostgreSqlStore()` registers the database provider used by User Management. See
+    [Storage Configuration](/identityserver/identity/user-management/fundamentals/storage.mdx) for provider options.
+
+    </Version>
+
+    <Version since="8.1">
+
     ```csharp
     // Program.cs
     using Duende.IdentityServer;
@@ -72,11 +108,8 @@ Once you have IdentityServer set up, adding User Management takes a single call 
     ```
 
     `AddStorage(...)` registers the database provider used by User Management.
-    <Version until="8.1">
-    See [Storage Configuration](/identityserver/identity/user-management/fundamentals/storage.mdx) for provider options.
-    </Version>
-    <Version since="8.1">
     `AddUserManagement(...)` maps its data to the default storage instance. See [Storage Configuration](/identityserver/identity/user-management/fundamentals/storage.mdx#using-a-dedicated-database-for-user-management) to use a separate database.
+
     </Version>
 
     :::tip
