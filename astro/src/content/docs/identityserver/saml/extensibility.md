@@ -1,7 +1,7 @@
 ---
 title: "SAML Extensibility"
 description: "Extensibility interfaces for SAML 2.0 IdP in IdentityServer, covering NameID generation, SSO response creation, metadata, and AuthnRequest validation."
-date: 2026-11-16
+date: 2026-12-01
 sidebar:
   label: Extensibility
   order: 32
@@ -618,7 +618,8 @@ For the full interface and the `SamlAuthenticationState` model, see [SAML Sign-i
 
 ### Registration
 
-To use the EF Core store, call `AddOperationalStore()` as part of your IdentityServer setup:
+To use the EF Core store, call `AddOperationalStore()` (named `AddEntityFrameworkOperationalStore()` since
+IdentityServer 8.1; `AddOperationalStore()` still works but is marked obsolete) as part of your IdentityServer setup:
 
 ```csharp
 // Program.cs
