@@ -1,7 +1,7 @@
 ---
 title: "Oracle"
 description: "Install, register and configure Duende Storage with Oracle Database"
-date: 2026-10-23
+date: 2026-12-01
 sidebar:
   label: "Oracle"
   order: 30
@@ -286,8 +286,6 @@ your app instances start, as described in
 ## Provider Notes
 
 * Duende Storage requires Oracle Database 12c or later.
-* Every connection runs `ALTER SESSION SET NLS_COMP=LINGUISTIC NLS_SORT=BINARY_CI`, so text comparisons (including
-  lookups by key) are case-insensitive.
 * GUIDs are stored as `RAW(16)`, in canonical big-endian byte order. This differs from ODP.NET's default
   `Guid.ToByteArray()` layout, which is mixed-endian. It matters only if you query the Oracle tables directly with
   raw SQL instead of through Duende Storage's stores.
