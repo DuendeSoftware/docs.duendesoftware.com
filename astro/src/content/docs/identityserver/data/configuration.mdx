@@ -1,7 +1,7 @@
 ---
 title: Configuration Data
 description: "Documentation about configuration data models and stores in Duende IdentityServer, including client, resource, and identity provider stores"
-date: 2026-09-01
+date: 2026-12-01
 sidebar:
   order: 10
 redirect_from:
@@ -80,6 +80,9 @@ builder.Services.AddIdentityServer()
     .AddConfigurationStore(...)
     .AddConfigurationStoreCache();
 ```
+
+`AddConfigurationStore` is named `AddEntityFrameworkConfigurationStore` since IdentityServer 8.1; `AddConfigurationStore`
+still works but is marked obsolete.
 
 The duration of the data in the default cache is configurable on
 the [`IdentityServerOptions`](/identityserver/reference/v8/options.mdx#caching).

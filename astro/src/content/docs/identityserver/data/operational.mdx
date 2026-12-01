@@ -1,7 +1,7 @@
 ---
 title: Operational Data
 description: Documentation for managing dynamic operational data in IdentityServer including grants, keys, and server-side sessions
-date: 2026-09-01
+date: 2026-12-01
 sidebar:
   order: 20
 redirect_from:
@@ -159,5 +159,8 @@ builder.Services.AddIdentityServer()
        // ...
     });
 ```
+
+`AddOperationalStore` is named `AddEntityFrameworkOperationalStore` since IdentityServer 8.1; `AddOperationalStore`
+still works but is marked obsolete.
 
 </Version>
