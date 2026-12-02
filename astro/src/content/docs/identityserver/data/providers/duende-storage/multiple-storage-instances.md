@@ -105,7 +105,7 @@ app.Run();
 
 :::note
 This sample migrates at startup for local development only. In production, run migrations as a separate deployment
-step; see
+step. See
 [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 :::
 
@@ -168,9 +168,8 @@ app.Run();
 ```
 
 :::note
-This sample migrates at startup for local development only. In production, run migrations as a separate deployment
-step; see
-[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+This sample migrates at startup for local development only. See the note above about running migrations as a
+separate deployment step.
 :::
 
 `AddUserManagement(storageInstanceId, configure)` maps the `user-management` category the same way

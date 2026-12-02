@@ -200,7 +200,7 @@ The casing applies to:
 * **Searches and lookups:** filter expressions and `GetByAttributeAsync` compare an `Insensitive` attribute without
   regard to case, and a `Sensitive` attribute exactly.
 
-Only `String` attributes can be `Sensitive`; declaring it on another data type throws `ArgumentException`.
+Only `String` attributes can be `Sensitive`. Declaring it on another data type throws `ArgumentException`.
 
 ## Register an In-Memory Schema
 
@@ -237,7 +237,7 @@ await app.Services
 
 :::note
 This sample migrates at startup for local development only. In production, run migrations as a separate deployment
-step; see
+step. See
 [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 :::
 

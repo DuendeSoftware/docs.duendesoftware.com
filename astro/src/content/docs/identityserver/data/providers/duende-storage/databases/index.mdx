@@ -102,11 +102,10 @@ complete registration and migration example.
 
 On SQL Server, PostgreSQL and SQLite, each version step runs inside a transaction, so a failed step rolls back and
 running the migration again resumes from the last completed version. On Oracle, DDL commits automatically, so a
-failed step can leave some objects already created; the migration scripts skip objects that already exist, so running
+failed step can leave some objects already created. The migration scripts skip objects that already exist, so running
 the migration again is safe there too. After migrating, Duende Storage verifies the schema and throws if verification
-finds a mismatch. This section is about retrying a single migration process after an interrupted run, such as a
-dropped connection; it isn't about running several migration processes against the same database at the same time,
-which the next section covers.
+finds a mismatch. This section covers retrying one migration after an interrupted run, such as a dropped connection.
+For several processes migrating at once, see the next section.
 
 ### Run Migrations As A Deployment Step
 
@@ -143,7 +142,7 @@ old and new instances serving traffic against the same database at once, isn't p
 3. Run the migrations.
 4. Start the instances on the new version.
 
-The upgrade guide for each release says whether it changes the stored data format. Upgrading to IdentityServer 8.1
+The [upgrade guide for each release](/identityserver/upgrades/index.md) says whether it changes the stored data format. Upgrading to IdentityServer 8.1
 does; see [No Rolling Upgrade With Duende Storage](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade-with-duende-storage).
 
 ## Keep Connection Strings Secret
@@ -182,15 +181,17 @@ Duende Storage logs under categories that start with `Duende.Storage`. Log filte
 
 Each database provider logs under the category of its storage engine:
 
-| Provider   | Log category                                         | Duende Storage 1.x category                    |
+| Provider   | Log category (Duende Storage v2+)                                         | Log category (Duende Storage v1)                    |
 |------------|------------------------------------------------------|------------------------------------------------|
 | SQL Server | `Duende.Storage.MsSql.Internal.MsSqlStorageEngine`           | `Duende.Storage.MsSql.Internal.MsSqlStore`           |
 | PostgreSQL | `Duende.Storage.PostgreSql.Internal.PostgreSqlStorageEngine` | `Duende.Storage.PostgreSql.Internal.PostgreSqlStore` |
 | Oracle     | `Duende.Storage.Oracle.Internal.OracleStorageEngine`         | (new in 2.0)                                       |
 | SQLite     | `Duende.Storage.Sqlite.Internal.SqliteStorageEngine`         | `Duende.Storage.Sqlite.Internal.SqliteStore`         |
 
-If you filter on a full category name from Duende Storage 1.x, update it to the new name. Filters on a prefix such as
-`Duende.Storage.MsSql` keep working.
+The `Internal` segment in these names means these types aren't part of the public API, not that you can't use them
+to filter logs. The table gives the full category names because that's what you type in a log filter when updating
+one from Duende Storage 1.x. For a new filter, prefer filtering on a prefix such as `Duende.Storage.MsSql`, which
+keeps working across internal renames.
 
 ```json title="appsettings.json"
 {
