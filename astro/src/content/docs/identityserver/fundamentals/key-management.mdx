@@ -171,15 +171,17 @@ var idsvrBuilder = builder.Services.AddIdentityServer(options =>
 
 ### Key Creation Across Nodes
 
-<a id="key-creation-across-nodes-identityserver-81-and-later"></a>
-
 When Duende Storage's default instance or Spaces is registered, IdentityServer uses a Storage-backed lock so only one
-node can create or rotate signing keys at a time while the distributed lease is held, per space. If a node pauses until
-its lease expires during key creation, another node can create a second key. Both keys may persist, leaving nodes with
-different published JSON Web Key Sets (JWKS); a token signed by one node may fail validation against another node's
-currently published key set. Client refresh timing is independent, so there is no guaranteed recovery window. With neither Storage
+node can create or rotate signing keys at a time while the distributed lease is held, per space. With neither Storage
 nor Spaces registered, key creation uses a process-local lock. A shared file-system or Entity Framework key store alone
 does not coordinate key creation between nodes.
+
+:::caution[Lease expiry during key creation]
+If a node pauses until its lease expires during key creation, another node can create a second key. Both keys may
+persist, leaving nodes with different published JSON Web Key Sets (JWKS). A token signed by one node may fail
+validation against another node's currently published key set. Client refresh timing is independent, so there is no
+guaranteed recovery window.
+:::
 
 `KeyManagementOptions.KeyCreationLockTimeout` controls how long a node waits for that lock. It defaults to 60 seconds
 and must be greater than zero. If the wait times out, IdentityServer reads the store again and uses an existing usable

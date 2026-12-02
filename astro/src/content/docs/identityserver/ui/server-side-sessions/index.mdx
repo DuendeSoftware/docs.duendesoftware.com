@@ -104,25 +104,27 @@ implementations. You can also implement the
 
 ### Concurrent Session Updates
 
-<a id="concurrent-session-updates-in-identityserver-81"></a>
-
 IdentityServer 8.1 uses optimistic concurrency when updating a server-side session. The store compares the session's
-`Version` with the stored version and saves the update only if they match. A stale update is not written, and
-`UpdateSessionAsync` returns `false` if the version changed or the session was removed after it was read. A `Version`
-of 0 skips the concurrency check; query results can also carry 0, so it does not indicate whether the session was read.
+`Version` with the stored version and saves the update only if they match. A `Version` of `0` disables the
+concurrency check. Because query results can also contain `0`, you can't use it to tell whether the session came from
+the store.
 
-The Entity Framework operational store requires a migration that adds the `Version` column to
-`ServerSideSessions`. Apply the migration before deploying 8.1; without it, session reads and deletes fail, and new
-sign-ins do not persist a server-side session. If the default ticket store's rejected renewal only moves the issue and
-expiry times without changing the session lifetime, it skips the renewal and logs at debug level. A rejected renewal
-with other meaningful ticket changes throws an exception instead of overwriting the newer session; the application's
-exception handling determines the response. If a token call's session extension loses a race, the token call still
-succeeds but that extension is skipped. A later token call that qualifies for an extension can try again. During a rolling
-upgrade, older nodes do not perform the version check, so the concurrency guarantee applies only after all nodes have
-been upgraded.
+* **Store comparison**: `UpdateSessionAsync` returns `false` if the version changed or the session was removed after
+  it was read. A stale update is not written.
+* **Entity Framework migration**: the Entity Framework operational store requires a migration that adds the
+  `Version` column to `ServerSideSessions`. Apply the migration before deploying 8.1. Without it, session reads and
+  deletes fail, and new sign-ins do not persist a server-side session.
+* **Ticket renewal**: if the default ticket store's rejected renewal only moves the issue and expiry times without
+  changing the session lifetime, it skips the renewal and logs at debug level. A rejected renewal with other
+  meaningful ticket changes throws an exception instead of overwriting the newer session. The application's exception
+  handling determines the response.
+* **Token-call extension**: if a token call's session extension loses a race, the token call still succeeds, but that
+  extension is skipped. A later token call that qualifies for an extension can try again.
+* **Rolling upgrade**: older nodes do not perform the version check, so the concurrency guarantee applies only after
+  all nodes have been upgraded.
 
 Custom `IServerSideSessionStore` implementations must compare and increment the version atomically when saving. See
-the [store contract](/identityserver/reference/v8/stores/server-side-sessions.mdx#concurrent-updates-in-identityserver-81).
+the [store contract](/identityserver/reference/v8/stores/server-side-sessions.mdx#concurrent-updates).
 
 </Version>
 

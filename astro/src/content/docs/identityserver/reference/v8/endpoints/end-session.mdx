@@ -64,7 +64,6 @@ See the [End Session Request Validator reference](/identityserver/reference/v8/v
 
 ## `id_token_hint` Shape Checks (IdentityServer 8.0.11 and later)
 
-<a id="id_token_hint-shape-checks-identityserver-81-and-later"></a>
 Before the session-matching checks above run, IdentityServer checks that an `id_token_hint` has the
 shape of an identity token it issued, rather than some other kind of token it also issues (an access
 token, a back-channel logout token, or a token-introspection response):

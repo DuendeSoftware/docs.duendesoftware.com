@@ -62,21 +62,20 @@ See [Operational Data](/identityserver/data/operational.md) for the full details
 
 ## In-Memory Operational Stores With Spaces
 
-<a id="in-memory-operational-stores-with-spaces-identityserver-81-and-later"></a>
-
 When you register [Spaces](/identityserver/spaces/index.mdx) with `AddSpaces()` and don't call
 `AddOperationalStorage()`, the default in-memory operational
 stores use a separate partition for each space. This applies to persisted grants, device-flow codes, pushed
 authorization requests, server-side sessions, and SAML sign-in and logout state. Requests without a resolved space use
 the Default space's partition.
 
-The built-in stores are partitioned when IdentityServer creates them through dependency injection. Stores created
-directly with their original parameterless constructors have one shared partition instead. Also, expired-session
-cleanup covers every space only when `InMemoryServerSideSessionStore` is used directly. A decorator around that store
-limits cleanup to the Default space.
+Stores that you construct yourself with the parameterless constructors share one partition. The built-in stores are
+partitioned only when IdentityServer creates them through dependency injection.
 
-The 10,000-session cap on the in-memory [SAML logout session store](/identityserver/reference/v8/saml/saml-logout-session-store.md)
-applies per partition, so with Spaces enabled each space can hold up to 10,000 sessions of its own. Server-side session
+Expired-session cleanup covers every space only when `InMemoryServerSideSessionStore` is used directly. A decorator
+around that store limits cleanup to the Default space.
+
+The 10000-session cap on the in-memory [SAML logout session store](/identityserver/reference/v8/saml/saml-logout-session-store.md)
+applies per partition, so with Spaces enabled each space can hold up to 10000 sessions of its own. Server-side session
 cleanup runs once per partition, inside that space, so back-channel logout notifications for an expired session run in
 the space the session belongs to.
 
