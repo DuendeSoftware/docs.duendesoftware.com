@@ -403,10 +403,6 @@ RFC 7643 section 2.4 allows at most one entry of a multi-valued complex attribut
 
 A PATCH `add` on the whole attribute is the exception: it merges the new entries into the stored list and, if more than one entry ends up marked primary, keeps only the last one. A PATCH on a value-path filter that matches one entry, such as `emails[type eq "work"].primary`, also clears `primary` on the other stored entries when it sets it. Don't rely on either behavior from a client that also uses `POST`, `PUT`, or a whole-attribute `replace`: make sure those payloads mark at most one entry primary yourself.
 
-### Lookup By `userName` Returns No Result
-
-`IUserProfileAdmin.GetByAttributeAsync` with the `userName` attribute does not find SCIM-provisioned profiles. Use `IUserProfileAdmin.QueryAsync` with a filter on `userName` instead, and check for exactly one exact match.
-
 ## Sample
 
 The SCIM Provisioning sample uses .NET Aspire to connect a simulated directory, acting as the SCIM client, to an IdentityServer application with SCIM enabled. It shows the configuration on this page and lets provisioned users sign in with email OTP.
