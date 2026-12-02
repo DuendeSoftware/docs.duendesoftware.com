@@ -1,7 +1,7 @@
 ---
 title: "SCIM Provisioning"
 description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-12-01
+date: 2026-12-02
 versions:
   since: "8.1"
 sidebar:
@@ -63,7 +63,7 @@ _ = identityServer.AddUserManagement(users => users.EnableScim(
 | `/scim/ServiceProviderConfig`               | Describes the features the service provider supports                   | Anonymous          |
 | `/scim/ResourceTypes`, `/scim/Schemas`      | Describe the available resource types and their schemas                | Anonymous          |
 
-The Users endpoints are enabled when `IUserProfileAdmin` is registered, and the Groups endpoints when `IGroupAdmin` is registered. `ServiceProviderConfig` advertises these capabilities, along with list and Bulk limits, to SCIM clients.
+Discovery always lists both the User and Group resource types. `ServiceProviderConfig` advertises their capabilities, along with list and Bulk limits, to SCIM clients.
 
 SCIM clients that page with cursors receive cursors protected with ASP.NET Core Data Protection. If you run more than one instance, share a persistent Data Protection key ring between them, or a cursor issued by one instance fails on another.
 
@@ -125,7 +125,9 @@ _ = identityServer.AddUserManagement(users => users.EnableScim(options =>
 }));
 ```
 
-`EnableUsers`, `EnableGroups`, and `ChangePassword` default to detecting the registered services. For example, `ChangePassword` is reported as supported when a password authenticator is registered. Set them explicitly to override what `ServiceProviderConfig` reports. See the [SCIM configuration reference](/identityserver/identity/user-management/reference/configuration.md#scim) for all options.
+`ChangePassword` defaults to detecting the registered services: it is reported as supported when a password authenticator is registered. Set it explicitly to override what `ServiceProviderConfig` reports. See the [SCIM configuration reference](/identityserver/identity/user-management/reference/configuration.md#scim) for all options.
+
+User and Group resources are always available when SCIM is enabled. To keep clients from using one of them, block its route (for example `/scim/Groups`) and `/scim/Bulk`, which carries operations for both, in middleware, an authorization policy, or a reverse proxy.
 
 `ChangePassword` only changes what discovery advertises: `changePassword.supported` in `/ServiceProviderConfig`, and the `password` attribute in the User schema. It doesn't stop SCIM clients from setting or removing passwords. While user authentication is enabled, any client with the `scim` scope can still set or remove a password through SCIM, whatever `ChangePassword` is set to, so grant that scope only to clients you trust with your users' passwords.
 
