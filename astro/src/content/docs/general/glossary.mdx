@@ -31,23 +31,6 @@ processes, etc.
   title="Documentation"
 />
 
-The below chart explains what does and does not count as a [Connected Application](#connected-application) for licensing purposes:
-
-| Component / Scenario | Counts as a Connected Application? | Description |
-|:---------------------|:--------------------|:------------|
-| **Interactive Web Application** | ✅ Yes | Web apps (e.g., ASP.NET Core MVC, Razor Pages, Blazor Server) that authenticate users and request tokens. |
-| **Single-Page Application (SPA)** | ✅ Yes | Browser-based apps (e.g., React, Angular, Vue) registered directly to obtain tokens. |
-| **Backend for Frontend (BFF)** | ✅ Yes | Server-side web applications acting as security backends for browser frontends. |
-| **Mobile or Desktop Application** | ✅ Yes | Native clients (e.g., iOS, Android, MAUI, WPF) with dedicated client registrations. |
-| **Machine-to-Machine (M2M) Service** | ✅ Yes | Background daemons, microservices, or CLI tools requesting tokens via client credentials. |
-| **API calling downstream APIs** | ✅ Yes | An API that acts as a client to request tokens to communicate with other protected APIs. |
-| **Third-Party / SaaS Consumer** | ✅ Yes | External partner or customer applications registered with their own client credentials. |
-| **SAML Service Provider** | ✅ Yes | SAML relying party applications federated with IdentityServer. |
-| **Protected API / Resource Server** | ❌ No | APIs that only validate access tokens and do not request tokens themselves. |
-| **Scaled Instances / Replicas** | ❌ No | Multiple load-balanced instances or containers sharing the same client registration. |
-| **End Users / Human Accounts** | ❌ No | Individual user logins and accounts are not Connected Applications. |
-| **External Identity Providers** | ❌ No | Upstream identity providers (e.g., Google, Microsoft Entra ID) used for federated user login. |
-
 ### Connected Application
 
 A Connected Application is the unit used to measure usage for [licensing](/general/licensing.md#connected-applications).
@@ -70,6 +53,23 @@ Each of the following counts as one Connected Application:
 Every separate registration or configuration counts as a separate Connected Application, including when the same application is
 registered under multiple protocols (for example, once with OIDC and once with SAML). A single client with multiple redirect
 URIs, grant types, or scopes is still one Connected Application.
+
+The below table has more examples of what does and does not count as a Connected Application for licensing purposes:
+
+| Component / Scenario | Counts as a Connected Application? | Description |
+|:---------------------|:--------------------|:------------|
+| **Interactive Web Application** | ✅ Yes | Web apps (e.g., ASP.NET Core MVC, Razor Pages, Blazor Server) that authenticate users and request tokens. |
+| **Single-Page Application (SPA)** | ✅ Yes | Browser-based apps (e.g., React, Angular, Vue) registered directly to obtain tokens. |
+| **Backend for Frontend (BFF)** | ✅ Yes | Server-side web applications acting as security backends for browser frontends. |
+| **Mobile or Desktop Application** | ✅ Yes | Native clients (e.g., iOS, Android, MAUI, WPF) with dedicated client registrations. |
+| **Machine-to-Machine (M2M) Service** | ✅ Yes | Background daemons, microservices, or CLI tools requesting tokens via client credentials. |
+| **API calling downstream APIs** | ✅ Yes | An API that acts as a client to request tokens to communicate with other protected APIs. |
+| **Third-Party / SaaS Consumer** | ✅ Yes | External partner or customer applications registered with their own client credentials. |
+| **SAML Service Provider** | ✅ Yes | SAML relying party applications federated with IdentityServer. |
+| **Protected API / Resource Server** | ❌ No | APIs that only validate access tokens and do not request tokens themselves. |
+| **Scaled Instances / Replicas** | ❌ No | Multiple load-balanced instances or containers sharing the same client registration. |
+| **End Users / Human Accounts** | ❌ No | Individual user logins and accounts are not Connected Applications. |
+| **External Identity Providers** | ❌ No | Upstream identity providers (e.g., Google, Microsoft Entra ID) used for federated user login. |
 
 ### Subject ID
 
