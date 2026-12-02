@@ -132,9 +132,9 @@ Inbound `AuthnRequest` messages are validated against the formats configured in 
 
 ## RelayState
 
-RelayState is an opaque string parameter that an SP may include in its `AuthnRequest`. IdentityServer echoes it back unchanged together with the SAML response after authentication completes. SPs typically use it to keep state across the redirect to the IdP. The RelayState corresponds to the state parameter in OIDC.
+`RelayState` is an opaque string parameter that an SP may include in its `AuthnRequest`. IdentityServer echoes it back unchanged together with the SAML response after authentication completes. SPs typically use it to keep state across the redirect to the IdP. `RelayState` corresponds to the state parameter in OIDC.
 
-IdentityServer preserves RelayState automatically through the authentication flow. The maximum permitted length is controlled by `SamlOptions.MaxRelayStateLength` (default: `80` bytes, which is the limit set by the SAML specification). See [SamlOptions](/identityserver/saml/configuration.mdx#samloptions).
+IdentityServer preserves `RelayState` automatically through the authentication flow. The maximum permitted length is controlled by `SamlOptions.MaxRelayStateLength` (default: `80` bytes, which is the limit set by the SAML specification). See [SamlOptions](/identityserver/saml/configuration.mdx#samloptions).
 
 ## Single Logout (SLO)
 
