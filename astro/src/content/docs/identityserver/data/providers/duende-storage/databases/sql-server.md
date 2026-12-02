@@ -11,7 +11,7 @@ sidebar:
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.MsSql --prerelease
+dotnet add package Duende.Storage.MsSql
 ```
 
 The package is available from the

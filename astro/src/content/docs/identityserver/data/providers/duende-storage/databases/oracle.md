@@ -11,7 +11,7 @@ sidebar:
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.Oracle --prerelease
+dotnet add package Duende.Storage.Oracle
 ```
 
 The package is available from the

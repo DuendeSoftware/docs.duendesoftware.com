@@ -17,11 +17,8 @@ Install the tool as a global tool:
 
 ```bash
 # Terminal
-dotnet tool install --global Duende.Cli --prerelease
+dotnet tool install --global Duende.Cli
 ```
-
-`--prerelease` installs the current preview build. Omitting `--prerelease` also installs a working release of the
-tool, just an older one, so use `--prerelease` to get the latest commands and fixes.
 
 The Duende CLI requires the .NET 10 runtime; it starts on any .NET 10 patch version.
 
@@ -30,7 +27,7 @@ To pin the tool to a repository instead of installing it globally, use a local t
 ```bash
 # Terminal
 dotnet new tool-manifest
-dotnet tool install Duende.Cli --prerelease
+dotnet tool install Duende.Cli
 ```
 
 With a local tool manifest, run the tool with `dotnet tool run duende` or `dotnet duende`.
@@ -257,7 +254,7 @@ duende version
 These options apply to every `duende` command:
 
 * `--plugin-path <plugin-path>`: load a plugin directly from a DLL path, bypassing NuGet resolution.
-* `--plugin-version <plugin-version>`: specify the plugin version to download (for example `2.0.0-preview.3`). Use it
+* `--plugin-version <plugin-version>`: specify the plugin version to download (for example `2.0.0`). Use it
   when there's no project context to detect a version from, or to pin a specific version.
 
 ## Environment Variables

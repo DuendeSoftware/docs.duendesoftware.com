@@ -11,7 +11,7 @@ sidebar:
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.PostgreSql --prerelease
+dotnet add package Duende.Storage.PostgreSql
 ```
 
 The package is available from the

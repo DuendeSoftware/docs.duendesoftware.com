@@ -20,15 +20,15 @@ categories to separate databases.
 
 ## Install Duende Storage NuGet Packages
 
-Install the IdentityServer preview and one database provider. This walkthrough uses SQLite, which is suitable for
+Install IdentityServer and one database provider. This walkthrough uses SQLite, which is suitable for
 automated tests and local development only. For production, use SQL Server, PostgreSQL or Oracle; see the
 [Databases overview](/identityserver/data/providers/duende-storage/databases/index.mdx) for the provider packages and
 registration methods.
 
 ```bash
 # Terminal
-dotnet add package Duende.IdentityServer --prerelease
-dotnet add package Duende.Storage.Sqlite --prerelease
+dotnet add package Duende.IdentityServer
+dotnet add package Duende.Storage.Sqlite
 ```
 
 The packages are available from the
@@ -184,7 +184,7 @@ For local development, you can use the SQLite CLI command:
 
 ```powershell
 # Terminal
-dotnet tool install --global Duende.Cli --prerelease
+dotnet tool install --global Duende.Cli
 
 duende storage migrate --provider sqlite --connection-string "Data Source=identityserver.db"
 ```
@@ -195,7 +195,7 @@ the CLI from a restored application project that references the matching storage
 
 ```powershell
 # Terminal
-dotnet tool install --global Duende.Cli --prerelease
+dotnet tool install --global Duende.Cli
 
 duende storage migrate --provider postgresql
 ```
