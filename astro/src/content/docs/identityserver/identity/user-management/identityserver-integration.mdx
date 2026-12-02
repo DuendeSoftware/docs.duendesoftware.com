@@ -208,7 +208,7 @@ subclass with the service provider:
 * `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user's authenticators are loaded.
 * `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to customize how role claims are collected.
 
-There is no `IsUserActiveAsync` hook in 8.1; see
+There is no `IsUserActiveAsync` hook in 8.1. See
 [`UserManagementProfileService.IsUserActiveAsync` Removed](/identityserver/upgrades/v8_0-to-v8_1.md#usermanagementprofileserviceisuseractiveasync-removed).
 
 </Version>

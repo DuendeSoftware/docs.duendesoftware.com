@@ -37,12 +37,12 @@ flowchart LR
     userC["https://login.example.com"] --> hostC
 ```
 
-Every added domain multiplies the number of deployments, databases and upgrades you operate and monitor.
+Every added domain adds another deployment, database and upgrade path to operate.
 
 ## With Spaces
 
-Spaces let one physical deployment, one process hosting one running copy of IdentityServer, serve multiple logical
-IdentityServers. Each space is still reached on its own URL, by host name, by path, or both, and each still gets its
+With Spaces, one IdentityServer process serves several logical IdentityServers. Each space is still reached on its own
+URL, by host name, by path, or both, and each still gets its
 own configuration, operational data and issuer. By default, all of that data lives in one pooled database, partitioned
 so that each space's data stays in its own pool. You can also map data to separate databases with
 [multiple storage instances](/identityserver/data/providers/duende-storage/multiple-storage-instances.md).
@@ -87,7 +87,7 @@ data pool.
 
 When you register Spaces with `AddSpaces()` without calling `AddOperationalStorage()`, the built-in in-memory
 operational stores keep separate data per space. See [In-Memory Stores](/identityserver/data/providers/in-memory.mdx#operational-data)
-for details and limitations; select IdentityServer 8.1 to see the Spaces section.
+for details and limitations.
 
 Use `ISpaceAdmin` from a protected administration path to create and manage spaces. IdentityServer assigns each new
 space its pool, and a space's pool can't be changed after it's created. Authorize and audit space administration as
@@ -106,9 +106,9 @@ changes to a security boundary, and reserve deletion for deliberate deprovisioni
    rules. Calling it on a space that is already active succeeds without changing anything.
 3. `PurgeAsync(SpaceId id, CancellationToken ct)` permanently removes the space. It purges all data in the space's
    storage pool and then deletes the space record. A purge can't be undone. It releases the space's match patterns so
-   another space can claim them. A purged pool ID is never handed out by automatic assignment; it only becomes
-   available if a caller explicitly chooses it on a later `CreateAsync`, which is a deliberate opt-in that can expose
-   residual data if the purge missed rows.
+   another space can claim them. Automatic assignment never reuses a purged pool ID. A caller can still choose it
+   explicitly on a later `CreateAsync`. Do that only if you are sure the purge removed every row, because residual
+   data would become visible to the new space.
 
 `PurgeAsync` is only valid for a space that you already deleted with `DeleteAsync`. Otherwise it returns a failed
 result and doesn't throw:

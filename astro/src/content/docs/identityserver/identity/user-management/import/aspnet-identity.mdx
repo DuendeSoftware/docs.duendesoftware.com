@@ -234,8 +234,8 @@ Add a helper that takes an `IdentityUser`, its claims, passkeys, and the target 
 The 8.1 default profile requires an email address. Users without one must be corrected in the source or handled using a
 different schema before import. In 8.0, use the requirements of your configured profile schema.
 
-Only import an email address as an email one-time password sign-in method when `user.EmailConfirmed` is true. A
-mailbox the user has not proven ownership of should not be usable to sign in.
+Only import an email address as an email one-time password sign-in method when `user.EmailConfirmed` is true: an
+unconfirmed mailbox shouldn't grant sign-in.
 
 <Version until="8.1">
 
@@ -823,7 +823,7 @@ public class AspNetIdentityMigrationService : IHostedService
 
 :::note
 This sample migrates when the import tool starts. Run this import tool once, as a one-off job, not as part of a
-long-running application's startup; see
+long-running application's startup. See
 [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 :::
 

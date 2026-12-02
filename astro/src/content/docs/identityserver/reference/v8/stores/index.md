@@ -37,16 +37,16 @@ can be replaced individually for finer-grained control.
 
 | Store | Purpose |
 |-------|---------|
-| [IPersistedGrantStore](/identityserver/reference/v8/stores/persisted-grant-store.md) | Authorization codes, refresh tokens, reference tokens, and user consent (the primary operational store) |
+| [`IPersistedGrantStore`](/identityserver/reference/v8/stores/persisted-grant-store.md) | Authorization codes, refresh tokens, reference tokens, and user consent (the primary operational store) |
 | `IAuthorizationCodeStore` | Authorization codes issued during the Authorization Code flow (backed by `IPersistedGrantStore` by default) |
 | `IRefreshTokenStore` | Refresh tokens, including rotation/update semantics (backed by `IPersistedGrantStore` by default) |
 | `IReferenceTokenStore` | Reference tokens used when clients receive opaque handles instead of JWTs (backed by `IPersistedGrantStore` by default) |
 | `IUserConsentStore` | Remembered user consent decisions per subject/client pair (backed by `IPersistedGrantStore` by default) |
-| [IDeviceFlowStore](/identityserver/reference/v8/stores/device-flow-store.md) | Device authorization grant data |
-| [IBackChannelAuthenticationRequestStore](/identityserver/reference/v8/stores/backchannel-auth-request-store.md) | CIBA authentication requests |
-| [IPushedAuthorizationRequestStore](/identityserver/reference/v8/stores/pushed-authorization-request-store.md) | Pushed Authorization Requests (PAR) |
-| [IServerSideSessionStore](/identityserver/reference/v8/stores/server-side-sessions.mdx) | Server-side user sessions |
-| [ISigningKeyStore](/identityserver/reference/v8/stores/signing-key-store.md) | Automatic key management signing keys |
+| [`IDeviceFlowStore`](/identityserver/reference/v8/stores/device-flow-store.md) | Device authorization grant data |
+| [`IBackChannelAuthenticationRequestStore`](/identityserver/reference/v8/stores/backchannel-auth-request-store.md) | CIBA authentication requests |
+| [`IPushedAuthorizationRequestStore`](/identityserver/reference/v8/stores/pushed-authorization-request-store.md) | Pushed Authorization Requests (PAR) |
+| [`IServerSideSessionStore`](/identityserver/reference/v8/stores/server-side-sessions.mdx) | Server-side user sessions |
+| [`ISigningKeyStore`](/identityserver/reference/v8/stores/signing-key-store.md) | Automatic key management signing keys |
 
 ## Key Management Stores
 

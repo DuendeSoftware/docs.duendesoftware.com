@@ -92,7 +92,7 @@ public bool NeedsRehash(HashedPasswordData data)
 
 ## Built-in Algorithm: Pbkdf2Sha512PasswordHashAlgorithm
 
-The default implementation uses PBKDF2-HMAC-SHA-512 at 210,000 iterations with a 256-bit random salt, following the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) recommendation. Its type is internal; its `AlgorithmId` is `"pbkdf2"`, the value of `Pbkdf2PasswordConstants.AlgorithmId`.
+The default implementation uses PBKDF2-HMAC-SHA-512 at 210000 iterations with a 256-bit random salt, following the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) recommendation. Its `AlgorithmId` is `"pbkdf2"`, the value of `Pbkdf2PasswordConstants.AlgorithmId`.
 
 The iteration count is stored in `HashedPasswordData.Parameters` under the key `"iterations"`. If you increase the iteration count in a future release, `NeedsRehash()` will detect hashes produced at the lower count and transparently upgrade them on next login.
 

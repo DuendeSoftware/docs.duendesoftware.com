@@ -80,17 +80,13 @@ The following example defines a `work-info` group and two attributes assigned to
 
 The example adds new attributes rather than grouping existing ones: the built-in profile already defines `email`, `name`, `given_name` and `family_name`, and `Extend(...)` throws an `InvalidOperationException` if an attribute code already exists in the schema. To put built-in attributes in a group, register a full replacement schema instead (see [Profiles](/identityserver/identity/user-management/fundamentals/profiles.mdx)).
 
+Import `Duende.IdentityServer.DataExtensions` and `Duende.UserManagement.Profiles` for the following definitions and schema registration.
+
 </Version>
 
 <Version until="8.1">
 
 Import `Duende.Storage.EntityAttributeValue` and `Duende.UserManagement.Profiles` for the following definitions and schema operations.
-
-</Version>
-
-<Version since="8.1">
-
-Import `Duende.IdentityServer.DataExtensions` and `Duende.UserManagement.Profiles` for the following definitions and schema registration.
 
 </Version>
 
@@ -143,10 +139,6 @@ These calls can fail if a code already exists or a concurrent update conflicts.
 // extend-profile-schema.cs
 var extended = BuiltInSchemas.UserProfile.Extend([jobTitle, department], [workInfo]);
 ```
-
-</Version>
-
-<Version since="8.1">
 
 ```csharp title="Program.cs"
 builder.Services

@@ -162,7 +162,7 @@ The core types in the `Duende.UserManagement.Membership` namespace are:
 * **`CreateGroup`**: Passed to `IGroupAdmin.CreateAsync`. Contains a required `Name` (plain `string`), and optional `Description` and `ExternalId`.
 * **`UpdateGroup`**: Passed to `IGroupAdmin.UpdateAsync`. Same shape as `CreateGroup`; a full replacement, so a `null` `Description` or `ExternalId` clears it.
 * **`GroupConfiguration`**: Returned by `IGroupAdmin.GetAsync`. Contains `Name`, `Description`, `ExternalId`, `Created`, and `LastUpdated`, plus `ToCreate()`/`ToUpdate()` helpers.
-* **`GroupFilter`**: Filter criteria for group queries. Supports contains-match filtering on `Name` and `Description`. No longer has a `SearchExpression` property; pass a `SearchExpression` directly where a `FilterBy<GroupFilter>` is expected, since it converts implicitly.
+* **`GroupFilter`**: Filter criteria for group queries. Supports contains-match filtering on `Name` and `Description`. No longer has a `SearchExpression` property; see [Querying Groups with a Filter Expression](#querying-groups-with-a-filter-expression).
 
 </Version>
 
@@ -358,7 +358,7 @@ if (existing.Found)
 ```
 
 `ToUpdate()` builds an `UpdateRole` from the loaded `RoleConfiguration`, pre-filled with its current values.
-`UpdateAsync` replaces the role entirely, so a `null` `Description` clears it rather than leaving it unchanged.
+`UpdateAsync` replaces the whole role, so a `null` `Description` clears it.
 
 </Version>
 
