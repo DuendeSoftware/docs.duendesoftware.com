@@ -200,7 +200,7 @@ The casing applies to:
 * **Searches and lookups:** filter expressions and `GetByAttributeAsync` compare an `Insensitive` attribute without
   regard to case, and a `Sensitive` attribute exactly.
 
-Only `String` attributes can be `Sensitive`. Declaring it on another data type throws `ArgumentException`.
+Only `String` attributes can be `Sensitive`. Declaring it on another data type throws `ArgumentException`. The casing works the same on every supported database.
 
 Changing `Casing` on an attribute that already has stored values changes how existing values compare without
 rewriting them. See the upgrade guide's
