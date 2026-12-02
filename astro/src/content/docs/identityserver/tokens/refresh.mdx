@@ -207,7 +207,7 @@ side effects such as revocation: a caller without the bound key could trigger th
 :::
 
 If you still want to revoke access when a sender-constrained refresh token is replayed, do it in an
-[`ICustomTokenRequestValidator`](/identityserver/reference/v8/validators/custom-token-request-validator/), which runs
+[`ICustomTokenRequestValidator`](/identityserver/reference/v8/validators/custom-token-request-validator.md), which runs
 after the binding check:
 
 1. Return `true` from `AcceptConsumedTokenAsync`, so the request reaches your validator.
