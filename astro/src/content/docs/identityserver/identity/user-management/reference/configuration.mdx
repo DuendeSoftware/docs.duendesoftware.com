@@ -374,7 +374,7 @@ Controls which SCIM resources and capabilities are available, along with respons
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `ChangePassword` | `bool?` | Auto-detected | Advertises SCIM change-password support (`changePassword.supported` in `/ServiceProviderConfig`, and the `password` attribute in the User schema). When `null`, detected from whether `IPasswordAuthenticator` is registered. It doesn't block password writes: a client with the `scim` scope can still set or remove a password regardless of this value. |
-| `MaxResults` | `int` | `200` | Maximum number of resources returned in one list response. The effective page size is capped at `200` regardless of this setting; raising it above `200` has no effect. |
+| `MaxResults` | `int` | `200` | Maximum number of resources returned in one list response. The effective page size is capped at `200` regardless of this setting; `MaxResults` can only lower that cap, not raise it. |
 | `CursorTimeout` | `TimeSpan` | `1 hour` | How long a SCIM pagination cursor remains valid. Fractional seconds are rounded up to whole seconds. Must be positive; validated at startup. |
 | `MaxGroupMembersInResponse` | `int` | `100` | Maximum number of group members included in one group response. Additional members are truncated and a warning is logged. |
 | `MaxBulkOperations` | `int` | `100` | Maximum operations allowed in one bulk request. Requests that exceed the limit receive HTTP `413`. |

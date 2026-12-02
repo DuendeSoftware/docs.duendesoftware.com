@@ -234,9 +234,9 @@ await schema.MigrateAsync(CancellationToken.None);
 </Version>
 
 Calling `MigrateAsync()` at application startup, as shown above, is acceptable only for local development and tests
-with a single process. Don't call it from application startup in production or any shared environment: the migration
-scripts aren't guaranteed to be safe when several processes run them at the same time, on any provider. Run migrations
-as a separate deployment step, before application instances start.
+with a single process. Don't call it at startup in production or any shared environment, because the migration
+scripts aren't guaranteed to be safe when several processes run them at once, on any provider. Run migrations as a
+separate deployment step, before application instances start.
 <Version since="8.1">
 For SQL Server, PostgreSQL, and Oracle, run migrations as a deployment step with the
 [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate), once per connection

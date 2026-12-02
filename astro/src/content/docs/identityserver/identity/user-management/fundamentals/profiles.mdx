@@ -178,11 +178,11 @@ None of the built-in attributes (`email`, `name`, `given_name`, `family_name`) a
 
 ### Reserved Attribute Names
 
-A few attribute codes are reserved on the `SchemaId.UserProfile` schema because they name a built-in field the system
-writes next to the schema-defined attributes, not an ordinary attribute:
+Some attribute codes name built-in fields that the system maintains next to your schema-defined attributes. You can't
+define them yourself:
 
-* `active`, the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user), read and set through `IUserAdmin.TryGetIsActiveAsync`/`TrySetIsActiveAsync`, not stored as a profile attribute.
-* `created_at` and `last_updated_at` — the system-maintained creation and last-update timestamps.
+* `active`: the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user), read and set through `IUserAdmin.TryGetIsActiveAsync`/`TrySetIsActiveAsync`. It isn't stored as a profile attribute.
+* `created_at` and `last_updated_at`: the system-maintained creation and last-update timestamps.
 
 Defining any of these codes on the profile schema fails: an in-memory schema (`AddInMemoryDataExtensionSchemas`)
 throws `InvalidOperationException` when the service provider is built, and `ISchemaAdmin.CreateAsync`/`UpdateAsync`
@@ -328,7 +328,7 @@ public enum ScalarDataType
 Value objects like `AttributeCode` and `AttributeGroupCode` support implicit conversion from `string`, so you can write `AttributeCode code = "department"` instead of `AttributeCode.Create("department")`. The examples in this documentation use the explicit `Create` method for clarity.
 :::
 
-The following example defines a custom `department` string attribute and a unique `employee_id` integer attribute. Import `Duende.Storage.EntityAttributeValue` in 8.0 or `Duende.IdentityServer.DataExtensions` in 8.1.
+The following example defines a custom `department` string attribute and a unique `employee_id` integer attribute.
 
 ```csharp
 // custom-attributes.cs
@@ -1116,12 +1116,12 @@ if (result.Found)
 
 ### Unique Login Attributes
 
-Password sign-in and OTP both look a user up by a single attribute value before checking credentials, not by
-subject ID. `IPasswordAuthenticator.TryAuthenticateAsync` takes the `AttributeCode` and value your login page collects
+Password sign-in looks a user up by a unique attribute value before checking credentials.
+`IPasswordAuthenticator.TryAuthenticateAsync` takes the `AttributeCode` and value your login page collects
 (see [Key Interfaces](/identityserver/identity/user-management/authentication/passwords.mdx#key-interfaces)), and
-looks the profile up the same way `GetByAttributeAsync` does. OTP looks a user up by `OtpAddress`, a channel and
-delivery address pair that is verified and stored separately from profile attributes, not by a profile attribute at
-all; see [OTP Authentication](/identityserver/identity/user-management/authentication/otp.mdx).
+looks the profile up the same way `GetByAttributeAsync` does. OTP sign-in uses `OtpAddress`, a channel and delivery
+address pair that is verified and stored separately from profile attributes. See
+[OTP Authentication](/identityserver/identity/user-management/authentication/otp.mdx).
 
 The attribute you pass to `TryAuthenticateAsync` must be marked `IsUnique` in the profile schema, the same requirement
 `GetByAttributeAsync` has: the lookup uses the unique index, and an attribute that isn't unique can't be looked up by
@@ -1160,7 +1160,7 @@ Then pass `AttributeCode.Create("userName")` (not `"email"`) to `TryAuthenticate
 values that only differ by case are treated as the same value for both the uniqueness check and lookup by attribute.
 Set `Casing: AttributeCasing.Sensitive` (valid only for `ScalarDataType.String`) if you need case-exact matching
 instead. Changing `Casing` on an attribute that already has stored values changes how existing values compare without
-rewriting them; see the upgrade guide's
+rewriting them. See the upgrade guide's
 [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values)
 section if you're migrating stored data under a schema change.
 

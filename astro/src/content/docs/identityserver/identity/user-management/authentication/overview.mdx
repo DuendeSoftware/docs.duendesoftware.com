@@ -17,9 +17,9 @@ Duende User Management supports multiple authentication flows, each suited to di
 <Version since="8.1">
 
 :::note[Only active users can sign in]
-Every authentication flow on this page only signs in **active** users. A user that has been marked inactive, with
-`IUserAdmin.TrySetIsActiveAsync` or through SCIM `active`, can't sign in with any User Management authenticator,
-even with a valid credential: the attempt fails with the same result as a wrong credential. New users are active. See
+Every authentication flow on this page signs in active users only. A user marked inactive, through
+`IUserAdmin.TrySetIsActiveAsync` or SCIM `active`, can't sign in with any User Management authenticator, even with a
+valid credential. The attempt fails the same way as a wrong credential. New users are active. See
 [Deactivating A User](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user).
 :::
 

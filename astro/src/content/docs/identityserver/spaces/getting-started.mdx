@@ -94,7 +94,7 @@ await app.Services
 
 :::note
 This sample migrates at startup for local development only. In production, run migrations as a separate deployment
-step; see
+step. See
 [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 :::
 
@@ -202,9 +202,9 @@ Match patterns must be lowercase:
 space path isn't lowercase, such as `/t/Contoso`, is rejected with `404` and a warning in the log; it isn't
 resolved to the `/t/contoso` space.
 
-Spaces requires lowercase because URL paths are often treated as case-insensitive, but cookie paths are
-case-sensitive. IdentityServer scopes its cookies to the space path, so `/t/Contoso` and `/t/contoso` would
-resolve to the same space while getting different cookies, which causes sign-in problems that are hard to diagnose.
+Cookie paths are case-sensitive, but URL paths are often treated as case-insensitive. Without a lowercase rule,
+`/t/Contoso` and `/t/contoso` would resolve to the same space and get different cookies, which causes sign-in
+problems that are hard to diagnose.
 
 ## Before Deployment
 

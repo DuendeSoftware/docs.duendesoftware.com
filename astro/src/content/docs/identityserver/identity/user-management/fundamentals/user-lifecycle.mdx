@@ -78,7 +78,7 @@ public interface IUserAdmin
 }
 ```
 
-`TrySetIsActiveAsync` and `TryGetIsActiveAsync` are new in 8.1; see
+`TrySetIsActiveAsync` and `TryGetIsActiveAsync` are new in 8.1. See
 [Deactivating A User](#deactivating-a-user) below.
 
 </Version>
@@ -114,15 +114,14 @@ unless explicitly marked inactive; new users are active.
 * **`IUserAdmin.TryGetIsActiveAsync(UserSubjectId subjectId, Ct ct)`** returns `true` or `false` for an existing user,
   or `null` when the user doesn't exist.
 * **`IUserAdmin.TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, Ct ct)`** sets the state. It returns
-  `false` when the user doesn't exist, or when the user record changed concurrently; it does not retry, so retry it
-  yourself if you need to.
+  `false` if the user doesn't exist or the record changed at the same time. It does not retry.
 
 An inactive user can't sign in with any User Management authenticator (password, passkey, TOTP, recovery code,
 one-time password, or external login): sign-in refuses the attempt after verifying the credential, with the same
 result as a wrong credential, and logs the refusal at `Information`. IdentityServer's default
 `UserManagementProfileService.IsActiveAsync` reports an inactive user as inactive, the same way it reports a user
 that doesn't exist. Marking a user inactive doesn't end that user's existing sessions. SCIM's `active` attribute maps
-to the same state; see [SCIM](/identityserver/identity/user-management/scim.mdx).
+to the same state. See [SCIM](/identityserver/identity/user-management/scim.mdx).
 
 ```csharp
 // subjectId is the UserSubjectId of the user to deactivate

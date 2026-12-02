@@ -29,7 +29,13 @@ A SCIM client manages two resource types, which map to User Management concepts:
 
 Deleting a SCIM user removes the User Management user. SCIM's `active` attribute maps to the user's native active state, the same state `IUserAdmin.TryGetIsActiveAsync` and `TrySetIsActiveAsync` read and write. An inactive user cannot sign in with any User Management authenticator. Marking a user inactive does not end existing sessions.
 
-A user is active by default. A `PUT` that omits `active`, and a `PATCH` `remove` or a `PATCH` `replace`/`add` with a `null` value targeting `active`, all fall back to `active: true` rather than leaving the state unchanged: either form reactivates a user that was previously deactivated. Treat removing `active` from a deprovisioning payload as re-enabling the user, not as leaving them deactivated; send an explicit `active: false` to deactivate.
+A user is active by default. Each of these requests sets `active: true`, which reactivates a user that was previously deactivated:
+
+* a `PUT` that omits `active`
+* a `PATCH` `remove` targeting `active`
+* a `PATCH` `replace` or `add` with a `null` value targeting `active`
+
+Send an explicit `active: false` to deactivate.
 
 User `groups` is read-only, as RFC 7643 defines it: group membership changes go through the Groups endpoints. User create and replace requests ignore `groups`, so clients such as Okta that send `"groups": []` work with their default settings. A PATCH operation on `groups` returns `400` with `scimType: mutability`. If your profile schema defines its own attribute named `groups`, SCIM doesn't write it.
 
@@ -267,7 +273,7 @@ This section walks through connecting Microsoft Entra ID and Okta to an Identity
 
 `UserManagementProfileService` issues one claim per scalar profile attribute, named after the attribute's code, from values it reads out of the user's profile. A complex attribute, such as `name` or `emails` on `DefaultScimUserSchema`, is not turned into a claim: it's skipped, with a warning logged. A list of scalar values becomes one claim per element; a list of complex values is skipped the same way a single complex attribute is.
 
-This is why SCIM provisioning and OIDC claims don't line up automatically. A SCIM client sends an email in the `emails` collection and a name in the `name` object, both complex, so by themselves they never produce `email`, `given_name`, or `family_name` claims. The steps below add scalar `email`, `given_name`, and `family_name` attributes to the schema and map the provider's values into them, so those claims get issued.
+This is why SCIM provisioning and OpenID Connect (OIDC) claims don't line up automatically. A SCIM client sends an email in the `emails` collection and a name in the `name` object, both complex, so by themselves they never produce `email`, `given_name`, or `family_name` claims. The steps below add scalar `email`, `given_name`, and `family_name` attributes to the schema and map the provider's values into them, so those claims get issued.
 
 | Schema                                                       | SCIM provisioning with the provider defaults                                                                 | `email` / `name` OIDC claims                                  |
 |----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
@@ -347,17 +353,26 @@ Use separate Okta groups for application assignment and for Group Push. When one
 
 ### Troubleshooting
 
-The `Duende.UserManagement.Scim` category tree logs most provisioning failures:
+The `Duende.UserManagement.Scim` category tree logs most provisioning failures, grouped here by level:
 
-* Every SCIM request is logged at `Debug` with its JSON structure (scalar values replaced by their JSON type, so no data is written at this level) and, at `Trace`, the same request with its actual values. Password values are always redacted as `[redacted]`, as are PATCH values the server can't rule out as a password (for example an ambiguous path-less `value` object).
-* Every SCIM response with a `4xx` status is logged at `Information`, with the method, path, client ID, space ID, status, `scimType`, and detail.
-* A failed User create or replace logs the incoming `userName` (and `externalId`, when present) at `Information`.
-* A rejected filter, on list, search, or PATCH, logs the parser's message at `Information`; the filter itself is logged at `Trace`.
-* Each failed operation inside a `/scim/Bulk` request logs its operation index, method, path, `bulkId`, SCIM error type, and detail, at `Warning`.
-* `Microsoft.AspNetCore.Authentication` logs token validation failures, such as an expired token, at `Information`.
-* A request authorized but rejected for missing scopes logs the required scopes and the token's scopes at `Debug`; this explains a `403` that the `4xx` response log alone doesn't.
-* A request whose body names an attribute the schema doesn't define logs the undefined attribute names at `Information`.
-* A request ASP.NET Core itself rejects before it reaches SCIM, such as malformed JSON raising `BadHttpRequestException`, logs the status code and exception type at `Debug`.
+**`Information`**
+
+* Every SCIM response with a `4xx` status, with the method, path, client ID, space ID, status, `scimType`, and detail.
+* A failed User create or replace, with the incoming `userName` (and `externalId`, when present).
+* A rejected filter, on list, search, or PATCH, with the parser's message.
+* Token validation failures, such as an expired token, logged by `Microsoft.AspNetCore.Authentication`.
+* A request whose body names an attribute the schema doesn't define, with the undefined attribute names.
+
+**`Warning`**
+
+* Each failed operation inside a `/scim/Bulk` request, with its operation index, method, path, `bulkId`, SCIM error type, and detail.
+
+**`Debug`/`Trace`**
+
+* Every SCIM request, at `Debug` with its JSON structure (scalar values replaced by their JSON type, so no data is written at this level) and, at `Trace`, the same request with its actual values. Password values are always redacted as `[redacted]`, as are PATCH values the server can't rule out as a password (for example an ambiguous path-less `value` object).
+* A rejected filter's full text, at `Trace`.
+* A request authorized but rejected for missing scopes, at `Debug` with the required scopes and the token's scopes; this explains a `403` that the `4xx` response log alone doesn't.
+* A request ASP.NET Core itself rejects before it reaches SCIM, such as malformed JSON raising `BadHttpRequestException`, at `Debug` with the status code and exception type.
 
 If your minimum log level is `Warning` or higher, set both categories to `Information` (or `Trace` for `Duende.UserManagement.Scim`, to also see request and response values):
 
