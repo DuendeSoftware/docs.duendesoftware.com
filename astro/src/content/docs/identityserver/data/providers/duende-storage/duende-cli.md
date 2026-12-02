@@ -188,9 +188,8 @@ Checks that a database has the expected Duende Storage schema without changing i
 the schema's structure, including nullability, keys, foreign-key delete rules, and ordered index columns.
 
 The options are the same as `storage migrate`: `--provider`, `--connection-string`, and `--schema`. The connection
-string also falls back to `DUENDE_STORAGE_CONNECTION_STRING`. SQLite verification uses
-a read-only connection, including when the connection string uses an encoded SQLite URI mode. `storage verify` is
-already read-only and has no `--dry-run` option. SQLite does not support `--schema`.
+string also falls back to `DUENDE_STORAGE_CONNECTION_STRING`. SQLite does not support `--schema`. Because
+`storage verify` never changes the database, it has no `--dry-run` option.
 
 Set `DUENDE_STORAGE_CONNECTION_STRING` to your PostgreSQL connection string before running this example:
 
@@ -211,14 +210,12 @@ Exit codes:
 
 * `0`: the schema is current and structurally valid.
 * `1`: the schema is newer than the CLI understands, is current but structurally invalid, or the check failed.
-* `2`: the schema is behind and needs a migration. Run `duende storage migrate`. Structural problems can also be
-  reported.
+* `2`: the schema is behind and needs a migration. Run `duende storage migrate`. This takes precedence over `1`: while a
+  migration is pending, the CLI returns `2` even if it also reports structural problems. Once the schema version is
+  current, structural drift returns `1`.
 
-When a migration is pending, exit code `2` takes precedence even if the CLI also reports structural problems. Once the
-schema version is current, structural drift returns exit code `1`.
-
-Do not treat a current schema version as proof that the tables and indexes are intact. Run `storage verify` during
-deployment validation when you need to detect structural drift.
+A current schema version doesn't prove the tables and indexes are intact. Run `storage verify` during deployment
+validation to detect structural drift.
 
 ### plugin list
 

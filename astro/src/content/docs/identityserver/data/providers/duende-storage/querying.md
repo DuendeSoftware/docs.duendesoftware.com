@@ -201,20 +201,29 @@ external_code pr
 (region eq "emea" or region eq "apac") and enabled eq true
 ```
 
+### Operators
+
 Supported comparison operators are `eq`, `ne`, `co` (contains), `sw` (starts with), `ew` (ends with), `gt`, `ge`,
 `lt`, `le` and the unary `pr` (present, i.e. has a value). `and`, `or` and `not` combine conditions, and parentheses
 group them. Keywords and operators (`eq`, `and`, `or`, `not`, `pr`, `true`, `false`, …) are case-insensitive, matching
-field name resolution. On a multi-valued string field (for example a client's `allowedGrantType`), `co`, `sw` and
-`ew` match when at least one element contains, starts with or ends with the value; `eq`/`ne` compare whole elements.
+field name resolution.
+
+Two implementation limits go beyond the RFC: an expression can nest parentheses or brackets at most 100 levels deep,
+and combine at most 30 conditions. Both throw `InvalidQueryException` with `InvalidQueryReason.InvalidExpression` when
+exceeded.
+
+### Multi-Valued Fields
+
+On a multi-valued string field (for example a client's `allowedGrantType`), `co`, `sw` and `ew` match when at least
+one element contains, starts with or ends with the value. `eq`/`ne` compare whole elements.
+
+### Complex Attributes
+
 A complex-attribute bracket filter (`emails[type eq "work"]`) is supported by the parser for
 attributes that have nested properties; the built-in admin fields and the `region`/`external_code` attributes in this
 example are scalar, so they don't use it. Inside a bracket filter, conditions on the same nested item can be combined
 with `and`, `or` and `not`; `not` matches an item that doesn't have the sub-attribute at all. Brackets can't be
 nested inside a bracket filter; a nested bracket throws `InvalidQueryException` with reason `InvalidExpression`.
-
-Two implementation limits go beyond the RFC: an expression can nest parentheses or brackets at most 100 levels deep,
-and combine at most 30 conditions. Both throw `InvalidQueryException` with `InvalidQueryReason.InvalidExpression` when
-exceeded.
 
 ## Sorting
 

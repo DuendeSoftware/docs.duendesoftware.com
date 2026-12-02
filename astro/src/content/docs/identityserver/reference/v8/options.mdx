@@ -133,15 +133,8 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
 
   The maximum lifetime, in seconds, for `private_key_jwt` client assertions and for API resource
   assertions authenticating at the introspection endpoint. Defaults to `null`, which means no limit.
-
-  When set, an assertion is rejected with `invalid_client` if its `exp` claim is more than this many
-  seconds after the server's current time. `JwtValidationClockSkew` is not added to this check, and
-  the `iat` and `nbf` claims are not used. `Client.MaxPrivateKeyJwtLifetime` overrides this value for
-  a specific client, in both directions (it can be tighter or looser than the global value); API
-  resources authenticating at introspection always use this global value. A value less than or equal
-  to `0` is invalid and causes IdentityServer's options to throw when they are first resolved. See
-  [Private Key JWTs](/identityserver/tokens/client-authentication.mdx#maximum-assertion-lifetime) and
-  [RFC 7523 §3, item 4](https://www.rfc-editor.org/rfc/rfc7523.html#section-3).
+  `Client.MaxPrivateKeyJwtLifetime` overrides this value for a specific client. See
+  [Maximum Assertion Lifetime](/identityserver/tokens/client-authentication.mdx#maximum-assertion-lifetime).
 
 </Version>
 
@@ -814,15 +807,8 @@ Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.mdx).
 
 - **`CacheIdleTimeout`**
 
-  How long cached authentication handler options and identity provider records for a dynamic
-  provider in a given space may go unused before they are released. Defaults to 1 hour. An entry for
-  a `(space, scheme)` combination not used again within this time is removed from the dynamic
-  provider caches and rebuilt from the store the next time it is needed, bounding the memory the
-  caches use across many spaces, including deleted or idle ones. Reclamation runs during request
-  processing, at most once per quarter of this timeout, on every request handled by
-  `IdentityServerMiddleware`, not only ones that resolve a dynamic scheme. Set to
-  `Timeout.InfiniteTimeSpan` to disable expiry and keep every entry indefinitely. Must be a positive
-  value or `Timeout.InfiniteTimeSpan`.
+  `TimeSpan`. Defaults to 1 hour. Entries unused for this long are removed and rebuilt from the store
+  when needed.
 
 </Version>
 

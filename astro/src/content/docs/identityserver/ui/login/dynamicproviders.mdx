@@ -75,12 +75,11 @@ named provider from every space.
 With Spaces, register custom dynamic provider types through `AddDynamicProvider`, rather than calling
 `DynamicProviders.AddProviderType` alone. Keep the `IOptionsMonitorCache<TOptions>` registered by IdentityServer.
 Replacing it would share a provider's options between spaces, so when Spaces is configured IdentityServer fails at
-startup with an `OptionsValidationException` that identifies the provider options type. Without Spaces, nothing fails. An external replacement cannot pass this validation, even if it partitions options by space.
+startup with an `OptionsValidationException` that identifies the provider options type. Without Spaces, nothing fails.
 
-Space-partitioned options do not change ASP.NET Core's per-request authentication-handler cache. If a handler for a
-scheme has already been created during a request, ASP.NET Core reuses it by scheme name with the options it was created
-with. Changing the current space later in that same request does not switch the existing handler to the other space's
-provider configuration.
+If a handler for a scheme was already created in the current request, ASP.NET Core reuses it by scheme name with the
+options it was created with. Changing the current space later in the same request doesn't switch the existing handler
+to the other space's provider configuration.
 
 </Version>
 
