@@ -171,20 +171,18 @@ public int Version { get; set; }
 
 #### Concurrent Updates
 
-<a id="concurrent-updates-in-identityserver-81"></a>
-
 In IdentityServer 8.1, compare `session.Version` with the stored version atomically. When they match, save the update,
 increment the stored version, and return `true`. If the version changed or the session was removed after it was read,
 do not write or recreate the session; return `false`.
 
-A `Version` of `0` skips the concurrency check. Query results can also carry a `Version` of `0`, so zero does not indicate
-whether the session was read from the store.
+A `Version` of `0` disables the concurrency check. Because query results can also contain `0`, you can't use it to
+tell whether the session came from the store.
 
 The Entity Framework operational store migration adds a non-null `Version` integer column to `ServerSideSessions`,
 with a default value of `1`.
 
 For how IdentityServer handles rejected ticket renewals and session extensions, see
-[Concurrent Session Updates](/identityserver/ui/server-side-sessions/index.mdx#concurrent-session-updates-in-identityserver-81).
+[Concurrent Session Updates](/identityserver/ui/server-side-sessions/index.mdx#concurrent-session-updates).
 
 </Version>
 
