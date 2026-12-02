@@ -390,11 +390,12 @@ Keep these rules in mind when traversing pages:
 
 * User profile cursor queries require a sort, for example `UserProfileSortField.Created`; without one,
   `IUserProfileAdmin.QueryAsync` throws `NotSupportedException`. The other admins fall back to a default order.
-* Check `HasNextResults`, not whether `ResultsToken` is null. A token can be present even on the last page.
-* Use `HasPreviousResults` and `PreviousToken` to go back. Keep the same sort; don't reverse the sort or the returned
+* Check `HasNextResults`. `ResultsToken` can be present on the last page.
+* Use `HasPreviousResults` and `PreviousToken` to go back. Keep the same sort. Don't reverse the sort or the returned
   rows.
-* Keep the same filter and search value throughout a traversal. Tokens are bound to the entity type and sort, not the
-  filter or search value. Changing a filter applies the new filter from the old cursor position.
+* Tokens are bound to the entity type and sort. They are not bound to the filter or search value. Keep the same
+  filter and search value throughout a traversal. Changing a filter applies the new filter from the old cursor
+  position.
 * Tokens from the earlier format are rejected with `InvalidContinuationTokenException` rather than silently restarting
   at the first page. The same exception identifies malformed tokens and sort mismatches.
 
@@ -404,8 +405,9 @@ Cursor queries use a deterministic order:
 * The entity ID breaks ties.
 * Without an explicit sort, the entity ID determines the order.
 
-The flag for the direction queried is exact; the flag for the other direction is inferred from the cursor position.
-If rows on that side have since been deleted, an inferred `true` can lead to an empty page.
+The flag for the direction queried (`HasNextResults` or `HasPreviousResults`) is exact. The flag for the other
+direction is inferred from the cursor position. If rows on that side have since been deleted, an inferred `true` can
+lead to an empty page.
 
 String values used by cursor-sorted fields are limited to 500 characters and cannot contain the null character
 `U+0000`. When a save builds indexed fields, it validates their values and throws `ArgumentException` for an invalid
@@ -425,7 +427,7 @@ when there is one:
 | `AttributeNotSortable` | The name can't be sorted on: a built-in field that isn't a typed sort field, or a multi-valued attribute. |
 | `NotSupported`         | The entity, or this query, doesn't support filtering or sorting on extended attributes at all.    |
 | `InvalidExpression`    | The filter expression is malformed, uses unsupported syntax, or compares a field with a value of the wrong type. |
-| `SchemaTypeRequired`   | An extended attribute name can't be resolved without first stating the entity's schema type (dynamic identity providers; see the table below). |
+| `SchemaTypeRequired`   | An extended attribute name can't be resolved without first stating the entity's schema type (dynamic identity providers, listed in the table below). |
 
 A malformed or incompatible continuation token throws `InvalidContinuationTokenException` instead of silently
 restarting at the first page. `Reason` tells you why:
@@ -445,20 +447,20 @@ own built-in field names.
 
 ## All Admins
 
-| Admin interface             | Typed filter                  | Typed sort field                | Built-in field names                 | Notes |
-| ---------------------------- | ------------------------------ | --------------------------------- | -------------------------------------- | ----- |
-| `IClientAdmin`               | `ClientFilter`                 | `ClientSortField`                 | `ClientQueryFields`                     | `ClientFilter.AllowedScope` (exact scope match) is only available through the typed filter, not through an expression. |
-| `IApiResourceAdmin`          | `ApiResourceFilter`             | `ApiResourceSortField`            | `ApiResourceQueryFields`                | `ApiResourceFilter.Scope` (exact scope match) is only available through the typed filter. |
-| `IApiScopeAdmin`             | `ApiScopeFilter`                | `ApiScopeSortField`               | `ApiScopeQueryFields`                   | — |
-| `IIdentityResourceAdmin`     | `IdentityResourceFilter`        | `IdentityResourceSortField`       | `IdentityResourceQueryFields`           | — |
-| `IIdentityProviderAdmin`     | `IdentityProviderFilter`        | `IdentityProviderSortField`       | `IdentityProviderQueryFields`           | Extended attributes depend on the provider's schema (`SchemaId.OidcIdentityProvider`, `SchemaId.SamlIdentityProvider`, or a custom type's `SchemaId.BuildIdentityProviderId(type)`); to filter or sort by one, call the `QueryAsync(SchemaId, QueryRequest, Ct)` overload that states which schema applies. The plain `QueryAsync(QueryRequest, Ct)` overload throws `InvalidQueryException` with `SchemaTypeRequired` for an unknown name. |
-| `ISamlServiceProviderAdmin`  | `SamlServiceProviderFilter`     | `SamlServiceProviderSortField`    | `SamlServiceProviderQueryFields`        | Extended properties are admin-only; see [SAML Service Provider Extensions Are Admin-Only](/identityserver/data/providers/duende-storage/schemas.md#in-memory-or-storage-backed-schemas). |
-| `IUserProfileAdmin`          | `UserProfileFilter`             | `UserProfileSortField`            | `UserProfileQueryFields`                | The only built-in filter property is `Active` (the user's active state, not a schema attribute). The built-in field name `active` is reserved; a profile schema can't define its own `active` attribute. Every other field name is an extended attribute of the current profile schema. |
-| `IRoleAdmin`                 | `RoleFilter`                    | `RoleSortField`                   | `RoleQueryFields`                       | Roles have no extended attributes: only `name` and `description` are entity-specific fields. |
-| `IGroupAdmin`                | `GroupFilter`                   | `GroupSortField`                  | `GroupQueryFields`                      | Groups have no extended attributes: only `displayName` and `externalId` are entity-specific fields. |
-| `ISpaceAdmin`                | `SpaceFilter`                   | `SpaceSortField`                 | `SpaceQueryFields`                      | Adds `isDeleted` (logical deletion) alongside `name` and `enabled`. |
+| Admin interface             | Typed filter                  | Filter properties | Typed sort field                | Sort fields | Built-in field names                 | Notes |
+| ---------------------------- | ------------------------------ | ------------------- | --------------------------------- | ------------- | -------------------------------------- | ----- |
+| `IClientAdmin`               | `ClientFilter`                 | `ClientId`, `ClientName`, `Enabled`, `GrantType`, `AllowedScope` | `ClientSortField`                 | `ClientId`, `ClientName`, `Enabled`, `Created`, `LastUpdated` | `ClientQueryFields`                     | `ClientFilter.AllowedScope` (exact scope match) is only available through the typed filter, not through an expression. |
+| `IApiResourceAdmin`          | `ApiResourceFilter`             | `Name`, `Scope`, `Enabled` | `ApiResourceSortField`            | `Name`, `Enabled`, `Created`, `LastUpdated` | `ApiResourceQueryFields`                | `ApiResourceFilter.Scope` (exact scope match) is only available through the typed filter. |
+| `IApiScopeAdmin`             | `ApiScopeFilter`                | `Name`, `Enabled` | `ApiScopeSortField`               | `Name`, `Enabled`, `Created`, `LastUpdated` | `ApiScopeQueryFields`                   | — |
+| `IIdentityResourceAdmin`     | `IdentityResourceFilter`        | `Name`, `Enabled` | `IdentityResourceSortField`       | `Name`, `Enabled`, `Created`, `LastUpdated` | `IdentityResourceQueryFields`           | — |
+| `IIdentityProviderAdmin`     | `IdentityProviderFilter`        | `Scheme`, `DisplayName`, `Enabled`, `Type` | `IdentityProviderSortField`       | `Scheme`, `DisplayName`, `Enabled`, `Type` | `IdentityProviderQueryFields`           | Extended attributes depend on the provider's schema (`SchemaId.OidcIdentityProvider`, `SchemaId.SamlIdentityProvider`, or a custom type's `SchemaId.BuildIdentityProviderId(type)`); to filter or sort by one, call the `QueryAsync(SchemaId, QueryRequest, Ct)` overload that states which schema applies. The plain `QueryAsync(QueryRequest, Ct)` overload throws `InvalidQueryException` with `SchemaTypeRequired` for an unknown name. |
+| `ISamlServiceProviderAdmin`  | `SamlServiceProviderFilter`     | `EntityId`, `DisplayName`, `Enabled` | `SamlServiceProviderSortField`    | `EntityId`, `DisplayName`, `Enabled`, `Created`, `LastUpdated` | `SamlServiceProviderQueryFields`        | Extended properties are admin-only. See [SAML Service Provider Extensions Are Admin-Only](/identityserver/data/providers/duende-storage/schemas.md#in-memory-or-storage-backed-schemas). |
+| `IUserProfileAdmin`          | `UserProfileFilter`             | `Active` | `UserProfileSortField`            | `Active`, `Created`, `LastUpdated` | `UserProfileQueryFields`                | The only built-in filter property is `Active` (the user's active state, not a schema attribute). The built-in field name `active` is reserved; a profile schema can't define its own `active` attribute. Every other field name is an extended attribute of the current profile schema. |
+| `IRoleAdmin`                 | `RoleFilter`                    | `Name`, `Description` | `RoleSortField`                   | `Name`, `Description`, `Created`, `LastUpdated` | `RoleQueryFields`                       | Roles have no extended attributes: only `name` and `description` are entity-specific fields. |
+| `IGroupAdmin`                | `GroupFilter`                   | `Name`, `Description` | `GroupSortField`                  | `Name`, `Description`, `Created`, `LastUpdated` | `GroupQueryFields`                      | Groups have no extended attributes: only `displayName` and `externalId` are entity-specific fields. |
+| `ISpaceAdmin`                | `SpaceFilter`                   | `Name`, `Enabled`, `IsDeleted` | `SpaceSortField`                 | `Name`, `Enabled`, `Created`, `LastUpdated` | `SpaceQueryFields`                      | Adds `isDeleted` (logical deletion) alongside `name` and `enabled`. |
 
 See [Data Extension Schemas](/identityserver/data/providers/duende-storage/schemas.md) for how to define, register and
 extend the schema behind each of these entity types' extended attributes. Every admin below also accepts `created_at`
-and `last_updated_at` in a filter expression and has `Created`/`LastUpdated` on its typed sort enum; see
+and `last_updated_at` in a filter expression and has `Created`/`LastUpdated` on its typed sort enum. See
 [Filter And Sort By Creation And Update Time](#filter-and-sort-by-creation-and-update-time) above.

@@ -393,9 +393,8 @@ Each service returns its own list item type. These carry the typed ID and a few 
 
 Call `GetAsync`, or the matching get-by-identifier method, when you need the full configuration.
 
-For the typed filter and sort types of each service, filter expressions in the SCIM filter syntax, sorting (including
-by extended attribute), cursor paging, lookup by a unique attribute, and the errors a query can throw, see
-[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md).
+The [Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) page covers typed filters and sort
+fields, SCIM filter expressions, paging and lookup by a unique attribute.
 
 ### Delete Configuration
 
