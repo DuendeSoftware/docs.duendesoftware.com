@@ -20,7 +20,7 @@ multiple IdentityServer instances.
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.Sqlite --prerelease
+dotnet add package Duende.Storage.Sqlite
 ```
 
 The package is available from the
@@ -177,8 +177,8 @@ This example uses xUnit v3. Install the test packages:
 dotnet add package xunit.v3
 dotnet add package xunit.runner.visualstudio
 dotnet add package Microsoft.NET.Test.Sdk
-dotnet add package Duende.IdentityServer --prerelease
-dotnet add package Duende.Storage.Sqlite --prerelease
+dotnet add package Duende.IdentityServer
+dotnet add package Duende.Storage.Sqlite
 ```
 
 Each test in this example gets a new in-memory database, migrated in `InitializeAsync`, then stores and reads back a
