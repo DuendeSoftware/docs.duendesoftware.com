@@ -73,7 +73,7 @@ if (app.Environment.IsDevelopment())
 
 :::note
 This sample migrates at startup for local development only. In production, run migrations as a separate deployment
-step; see
+step. See
 [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 :::
 

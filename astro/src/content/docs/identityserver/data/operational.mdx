@@ -113,10 +113,10 @@ The [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx) fe
 
 ### Server-Side Session Store
 
-The [IServerSideSessionStore](/identityserver/reference/v8/stores/server-side-sessions.mdx) abstracts storing the server-side session data.
-[ServerSideSession](/identityserver/reference/v8/stores/server-side-sessions.mdx#serversidesession) objects act as the storage entity, and provide several properties used as metadata for the session. The `Ticket` property contains the actual serialized data used by the ASP.NET Cookie Authentication handler. By default, this serialized data is stored in an encrypted state using ASP.NET Core Data Protection.
+The [`IServerSideSessionStore`](/identityserver/reference/v8/stores/server-side-sessions.mdx) abstracts storing the server-side session data.
+[`ServerSideSession`](/identityserver/reference/v8/stores/server-side-sessions.mdx#serversidesession) objects act as the storage entity, and provide several properties used as metadata for the session. The `Ticket` property contains the actual serialized data used by the ASP.NET Cookie Authentication handler. By default, this serialized data is stored in an encrypted state using ASP.NET Core Data Protection.
 
-The methods on the [IServerSideSessionStore](/identityserver/reference/v8/stores/server-side-sessions.mdx) are used to orchestrate the various management functions needed by the [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx#session-management) feature.
+The methods on the [`IServerSideSessionStore`](/identityserver/reference/v8/stores/server-side-sessions.mdx) are used to orchestrate the various management functions needed by the [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx#session-management) feature.
 
 ### Registering a custom store
 
