@@ -243,10 +243,12 @@ These count toward your Connected Applications. User Management also has a licen
 When adding a user past the licensed limit, a message will be logged. Note that the errors logged 
 do not stop IdentityServer from running.
 
-The space count limit is a soft check: it's validated at most once every 30 minutes, on the success path of
-`ISpaceAdmin` calls that can raise the active space count and when a request resolves a space, and it never fails
-the operation that triggered it, even past the grace threshold. The count only includes active spaces; soft-deleted
-spaces and the Default space are not counted.
+The space count limit is a soft check. It never fails the operation that triggered it, even past the grace threshold. It runs at most once every 30 minutes, at two points:
+
+* When an `ISpaceAdmin` call that can increase the number of active spaces succeeds
+* When a request resolves a space
+
+Only active spaces count toward the limit. Soft-deleted spaces and the Default space are not included.
 
 Other features are checked at runtime, when they are used. If a license is configured but does not include
 the feature, IdentityServer logs a warning and the feature is not available:
