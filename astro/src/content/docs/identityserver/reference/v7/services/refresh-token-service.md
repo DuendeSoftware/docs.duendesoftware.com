@@ -60,8 +60,11 @@ to be used to produce new tokens. The default implementation of
 request to fail with the "invalid_grant" error. Your customized implementation
 could instead add a grace period to allow recovery after network failures.
 
-`AcceptConsumedTokenAsync` runs before the token request validator checks the refresh token's DPoP or mTLS binding.
-Revoking access from it would also punish a request that doesn't hold the bound key. To revoke access when a consumed
-token is replayed, do it in an `ICustomTokenRequestValidator`, after the binding is validated.
+`AcceptConsumedTokenAsync` runs before the token request validator checks the refresh token's DPoP or mTLS binding, so
+don't revoke anything there. To revoke access when a consumed token is replayed, do two things together: override
+`AcceptConsumedTokenAsync` to return `true` so the consumed token reaches validation, and in an
+`ICustomTokenRequestValidator`, which runs after the binding is validated, revoke the grants and reject the request with
+`invalid_grant`. Accepting consumed tokens without rejecting them in the validator lets a replayed token get new tokens.
+See [Replay Detection](/identityserver/tokens/refresh.mdx#replay-detection).
 
 See also: [Refreshing a token](/identityserver/tokens/refresh.md)

@@ -1,7 +1,7 @@
 ---
 title: "Refreshing a Token"
 description: "Documentation for refresh token management in IdentityServer, including requesting, using and securing refresh tokens for long-lived access to resources"
-date: 2026-12-01
+date: 2026-12-03
 sidebar:
   label: Refreshes
   order: 20
@@ -188,10 +188,72 @@ On the server, you'll need a robust synchronization across instances (e.g. using
 On the client, refresh operations will have to be coordinated to not end up with invalid refresh tokens
 (e.g. when multiple client instances refresh in an uncontrolled way).
 
-Implementing replay detection must not be done by extending `AcceptConsumedTokenAsync`: that method runs before the
-token request validator checks the refresh token's DPoP or mTLS binding, so a request that doesn't hold the bound key
-would trigger the revocation too. Instead, detect the replay (a consumed token being presented again) and take action
-in an `ICustomTokenRequestValidator`, which runs after the binding has been validated.
+Replay detection takes two steps, and you need both:
+
+1. **Let consumed tokens reach validation.** By default, `DefaultRefreshTokenService` rejects a consumed token in
+   `AcceptConsumedTokenAsync`, before your custom validator runs, so the validator never sees a replay. Override
+   `AcceptConsumedTokenAsync` to return `true`, without any other side effects. This method runs before the token
+   request validator checks the refresh token's DPoP or mTLS binding, so don't revoke anything here.
+2. **Revoke and reject in an `ICustomTokenRequestValidator`.** It runs after the binding has been validated. If the
+   refresh token is consumed, revoke the grants you want to end and reject the request with `invalid_grant`, so the
+   replayed token never produces new tokens.
+
+:::caution[Implement both steps together]
+If you only accept consumed tokens (step 1) without rejecting them in step 2, a replayed refresh token gets new
+tokens.
+:::
+
+```csharp title="RefreshTokenReplayDetection.cs"
+using Duende.IdentityModel;
+using Duende.IdentityServer.Models;
+using Duende.IdentityServer.Services;
+using Duende.IdentityServer.Stores;
+using Duende.IdentityServer.Stores.Serialization;
+using Duende.IdentityServer.Validation;
+
+// Step 1: let consumed tokens through to validation, without side effects.
+public class ReplayAwareRefreshTokenService(
+    IRefreshTokenStore refreshTokenStore,
+    IProfileService profile,
+    TimeProvider timeProvider,
+    PersistentGrantOptions options,
+    ILogger<DefaultRefreshTokenService> logger)
+    : DefaultRefreshTokenService(refreshTokenStore, profile, timeProvider, options, logger)
+{
+    protected override Task<bool> AcceptConsumedTokenAsync(RefreshToken refreshToken) => Task.FromResult(true);
+}
+
+// Step 2: after the binding is validated, revoke and reject a replayed token.
+public class RefreshTokenReplayValidator(IPersistedGrantService grants) : ICustomTokenRequestValidator
+{
+    public async Task ValidateAsync(CustomTokenRequestValidationContext context, CancellationToken ct)
+    {
+        var request = context.Result!.ValidatedRequest;
+        if (request.GrantType != OidcConstants.GrantTypes.RefreshToken ||
+            request.RefreshToken?.ConsumedTime is null)
+        {
+            return;
+        }
+
+        var token = request.RefreshToken;
+        if (token.SubjectId is { } subjectId)
+        {
+            // End the grants of this client for this session.
+            await grants.RemoveAllGrantsAsync(subjectId, ct, token.ClientId, token.SessionId);
+        }
+
+        context.Result = new TokenRequestValidationResult(request, OidcConstants.TokenErrors.InvalidGrant);
+    }
+}
+```
+
+Register both:
+
+```csharp title="Program.cs"
+builder.Services.AddIdentityServer()
+    .AddCustomTokenRequestValidator<RefreshTokenReplayValidator>();
+builder.Services.AddTransient<IRefreshTokenService, ReplayAwareRefreshTokenService>();
+```
 
 The options that interact with accepting consumed tokens also interact with replay detection.
 The `PersistentGrantOptions.DeleteOneTimeOnlyRefreshTokensOnUse` flag needs to be disabled so that used tokens persist
