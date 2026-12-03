@@ -1,7 +1,7 @@
 ---
 title: "Querying Admin APIs"
 description: "Filter, sort and paginate Duende Storage admin API queries using the SCIM-style filter syntax, typed filters and extended attributes"
-date: 2026-12-01
+date: 2026-12-03
 sidebar:
   label: "Querying Admin APIs"
   order: 35
@@ -61,6 +61,7 @@ Register it as an in-memory schema, as shown in
 builder.Services
     .AddIdentityServer()
     .AddStorage(storage => storage.AddSqlite(/* ... */))
+    .AddConfigurationStorage()
     .AddInMemoryDataExtensionSchemas([ClientDataExtensions.Schema]);
 ```
 
@@ -85,7 +86,17 @@ static Task<SaveResult<ClientId>> CreateRegionalClient(
         new CreateClient
         {
             ClientId = "crm-worker",
+            ClientName = "CRM worker",
             AllowedGrantTypes = ["client_credentials"],
+            ClientSecrets =
+            [
+                new CreateClientSecret
+                {
+                    // Replace this with a secret from a secure source,
+                    // such as Azure Key Vault.
+                    PlaintextValue = "replace-with-a-secret-from-a-secure-source"
+                }
+            ],
             ExtendedProperties = extensions
         },
         ct);
@@ -94,22 +105,24 @@ static Task<SaveResult<ClientId>> CreateRegionalClient(
 
 ### Reading Extended Properties At Runtime
 
-The runtime `Client` model (the one `ProfileDataRequestContext.Client` exposes in a custom `IProfileService`, and the
-one `ICustomTokenRequestValidator` sees through the validated request) does not expose typed `ExtendedProperties`. It
-carries a flat `IDictionary<string, string> Properties` instead, populated only from the schema's string-typed
-attributes:
+The runtime `Client` model (the one `ProfileDataRequestContext.Application` exposes, pattern-matched to `Client`, in a
+custom `IProfileService`, and the one `ICustomTokenRequestValidator` sees through the validated request) does not
+expose typed `ExtendedProperties`. It carries a flat `IDictionary<string, string> Properties` instead, populated only
+from the schema's string-typed attributes:
 
 ```csharp
 // RegionClaimsProfileService.cs
 using Duende.IdentityServer.Models;
 using Duende.IdentityServer.Services;
 using System.Security.Claims;
+using System.Threading;
 
 public class RegionClaimsProfileService : IProfileService
 {
-    public Task GetProfileDataAsync(ProfileDataRequestContext context)
+    public Task GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct)
     {
-        if (context.Client.Properties.TryGetValue("region", out var region))
+        if (context.Application is Client client &&
+            client.Properties.TryGetValue("region", out var region))
         {
             context.IssuedClaims.Add(new Claim("region", region));
         }
@@ -117,7 +130,7 @@ public class RegionClaimsProfileService : IProfileService
         return Task.CompletedTask;
     }
 
-    public Task IsActiveAsync(IsActiveContext context)
+    public Task IsActiveAsync(IsActiveContext context, CancellationToken ct)
     {
         context.IsActive = true;
         return Task.CompletedTask;
@@ -214,7 +227,7 @@ exceeded.
 
 ### Multi-Valued Fields
 
-On a multi-valued string field (for example a client's `allowedGrantType`), `co`, `sw` and `ew` match when at least
+On a multi-valued string field (for example a client's `grantType`), `co`, `sw` and `ew` match when at least
 one element contains, starts with or ends with the value. `eq`/`ne` compare whole elements.
 
 ### Complex Attributes
