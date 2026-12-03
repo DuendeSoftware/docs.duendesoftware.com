@@ -153,7 +153,16 @@ await host.Services
 ```
 
 Run the tool once per deployment, before the application rollout. Like the CLI, it must not run in several processes
-at the same time. Whichever you use:
+at the same time.
+
+Your own tool is also the place for data migrations that an upgrade needs on top of the schema migration, for example
+re-saving records so their indexed fields are rewritten. Run those after `MigrateAsync`, in the same deployment step,
+using the same admin services as the application, such as `IUserProfileAdmin`. The
+[8.0 to 8.1 upgrade guide](/identityserver/upgrades/v8_0-to-v8_1.md#re-indexing-existing-users-after-user-management-10)
+shows an example. Because it runs before the rollout, no instance serves traffic against data that hasn't been
+migrated yet.
+
+Whichever you use:
 
 * Grant schema-changing permissions only to that step. Your application doesn't need them.
 * At application startup, call `CheckVersionAsync` and wait, or fail readiness, until `IsCompatible` is `true`.
