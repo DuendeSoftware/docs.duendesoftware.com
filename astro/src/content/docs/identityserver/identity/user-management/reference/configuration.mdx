@@ -377,7 +377,7 @@ Enable SCIM with `IUserManagementBuilder.EnableScim(...)` and map its endpoints 
 
 ### `ScimOptions`
 
-Controls which SCIM resources and capabilities are available, along with response and request limits. Discovery (`/ResourceTypes` and `/Schemas`) always lists both the User and Group resource types; the `/Users`, `/Groups`, and `/Bulk` endpoints are always served. To stop clients from using a resource type, block its route (for example `/scim/Groups`) in middleware, an authorization policy, or a reverse proxy.
+Controls which SCIM resources and capabilities are available, along with response and request limits. Discovery (`/ResourceTypes` and `/Schemas`) always lists both the User and Group resource types; the `/Users`, `/Groups`, and `/Bulk` endpoints are always served. To stop clients from using a resource type, block its route (for example `/scim/Groups`) and `/scim/Bulk`, which carries operations for both resource types, in middleware, an authorization policy, or a reverse proxy.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
