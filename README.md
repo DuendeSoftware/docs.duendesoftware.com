@@ -7,6 +7,7 @@ Welcome to the documentation of all [Duende Software](https://duendesoftware.com
 You will need the following installed:
 * [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 * Node.js 24+
+* [GitHub CLI](https://cli.github.com) (optional, only for [reviewing pull requests in the browser](#reviewing-pull-requests-in-the-browser))
 
 ### Quick Start (Astro only)
 
@@ -30,6 +31,107 @@ This starts:
 * **Aspire Dashboard** at https://localhost:17001 (for traces, logs, metrics)
 
 Alternatively in VS Code, GitHub Codespaces, or WebStorm, you can use the devcontainer to get a development environment set up.
+
+### Reviewing Pull Requests in the Browser
+
+The site includes [starlight-pr-review](https://github.com/khalidabuhakmeh/starlight-pr-review), so you can review a docs pull request on the rendered pages instead of in a raw diff. You can comment, suggest edits, and resolve threads, and everything syncs to your own *pending* GitHub review. Nothing is published until you press **Submit review**.
+
+The plugin only runs in `astro dev`. It does nothing in `npm run build` or `npm run preview`, so it never ships to the production site.
+
+#### 1. Install the GitHub CLI
+
+Every GitHub call goes through the [GitHub CLI](https://cli.github.com) (`gh`) with your own login, so the plugin never stores a token. Install it for your operating system:
+
+**macOS** ([Homebrew](https://brew.sh/)):
+
+```bash
+brew install gh
+```
+
+**Windows** (WinGet):
+
+```powershell
+winget install --id GitHub.cli
+```
+
+**Linux: Debian, Ubuntu, Raspberry Pi OS** (official apt repository):
+
+```bash
+(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) \
+  && sudo mkdir -p -m 755 /etc/apt/keyrings \
+  && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+  && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+  && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+  && sudo mkdir -p -m 755 /etc/apt/sources.list.d \
+  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+  && sudo apt update \
+  && sudo apt install gh -y
+```
+
+**Linux: Fedora, RHEL, CentOS** (DNF5; on DNF4 use `sudo dnf install 'dnf-command(config-manager)'` and `sudo dnf config-manager --add-repo ...` instead):
+
+```bash
+sudo dnf install dnf5-plugins
+sudo dnf config-manager addrepo --from-repofile=https://cli.github.com/packages/rpm/gh-cli.repo
+sudo dnf install gh
+```
+
+**Linux: openSUSE, SUSE**:
+
+```bash
+sudo zypper addrepo https://cli.github.com/packages/rpm/gh-cli.repo
+sudo zypper ref
+sudo zypper install gh
+```
+
+**Linux: Arch** (community package):
+
+```bash
+sudo pacman -S github-cli
+```
+
+Avoid the Snap package; the GitHub CLI team recommends against it. The Debian and Ubuntu community packages (`apt install gh` without the repository above) can also be outdated and broken, so use the official repository. For other platforms, see the [GitHub CLI installation docs](https://github.com/cli/cli#installation). GitHub Codespaces and the devcontainer can add `gh` through the `ghcr.io/devcontainers/features/github-cli:1` feature.
+
+#### 2. Sign in
+
+```bash
+gh auth login
+gh auth status
+```
+
+`gh auth status` confirms that you are logged in to `github.com`.
+
+#### 3. Review a pull request
+
+To review your own branch, check out a branch that has an open pull request and start the dev server:
+
+```bash
+cd astro
+npm run dev
+```
+
+Open the site, enable the **PR Review** app in the Astro dev toolbar at the bottom of the page, and the review drawer lists the changed pages. Press `?` in the drawer for keyboard shortcuts.
+
+The Duende adapter (`astro/src/plugins/pr-review-adapter.js` and `astro/src/plugins/pr-review-client.ts`) adds some site-specific behavior:
+
+* **Version-aware changes**: a change inside a `<Version>` block that the selected version hides shows as, for example, "In IdentityServer 8.0 and later" instead of "Source only". **Show on page** switches the version selector to a stable version that shows the block, then highlights the change. Changes inside hidden `<Tabs>` panels work the same way.
+* **Section labels**: the file list groups pages using each folder's `_meta.yml` `label`, so sections match the sidebar.
+* **Preview links**: when the PR's preview deploy at `https://docs-<pr>.duende-internal.com/` responds, the drawer links each page to its preview. Previews are only reachable over Tailscale, so connect before you start the dev server. If the deploy is down or you are off Tailscale, the link stays hidden. The adapter checks again every minute, so a deploy that comes up later shows on the next page load.
+
+To review someone else's pull request without switching your checkout, run the CLI from the repository root. It checks the PR out into a throwaway worktree under `~/.cache/pr-review` and starts a dev server on port 4400 or higher:
+
+```bash
+npx starlight-pr-review <pr-number>
+```
+
+Useful options:
+
+* `PR_REVIEW_PR=123 npm run dev` pins a pull request when it can't be detected from your branch.
+* `PR_REVIEW_DRY_RUN=1 npm run dev` (or `--dry-run` for the CLI) never writes to GitHub.
+* `PR_REVIEW=0 npm run dev` switches the plugin off.
+* `npx starlight-pr-review --clean <pr-number>` removes a PR's worktree when you're done.
+
+Reviewing a pull request means running its code on your machine. The CLI refuses pull requests from forks by authors who are not repository members unless you pass `--allow-untrusted-code`. Review those on github.com or in a Codespace instead.
 
 ## Build Commands
 

@@ -9,6 +9,7 @@ import starlightGiscus from "starlight-giscus";
 import redirectFrom from "astro-redirect-from";
 import starlightHeadingBadges from "starlight-heading-badges";
 import starlightLlmsTxt from "starlight-llms-txt";
+import { starlightPrReview } from "starlight-pr-review";
 import rehypeAstroRelativeMarkdownLinks from "astro-rehype-relative-markdown-links";
 import opengraphImages from "astro-opengraph-images";
 import rehypeExternalLinks from "rehype-external-links";
@@ -24,6 +25,7 @@ import staticRedirects from "./src/plugins/static-redirects.js";
 import markdownOutput from "./src/plugins/markdown-output.js";
 import contributorMapping from "./src/plugins/contributor-mapping.js";
 import remarkVersionProduct from "./src/plugins/remark-version-product.js";
+import { duendePrReviewAdapter } from "./src/plugins/pr-review-adapter.js";
 
 // Single declaration of the products: drives the sidebar and the version selector.
 // `versions`: newest first; the first non-preview entry is latest; every since/until
@@ -263,6 +265,9 @@ export default defineConfig({
           errorOnRelativeLinks: false,
           errorOnLocalLinks: false,
         }),
+        // Dev-only: review PRs on the rendered site via the Astro dev toolbar.
+        // Inert in `astro build`/`preview`. Requires `gh auth login`.
+        starlightPrReview({ adapter: duendePrReviewAdapter }),
       ],
       title: "Duende Docs",
       favicon: "/favicon.png",
