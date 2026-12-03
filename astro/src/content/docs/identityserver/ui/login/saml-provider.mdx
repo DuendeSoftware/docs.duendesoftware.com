@@ -223,10 +223,11 @@ signature doesn't cover every parameter it then uses:
   from the signature check, and IdentityServer returned the altered `RelayState` to the IdP in its signed
   `LogoutResponse`.
 - A `LogoutRequest` over HTTP-Redirect that carries a `RelayState` is now rejected unless the query string signature
-  (`SigAlg` and `Signature`) covers it. An XML signature inside the message does not cover `RelayState`, and
+  (`SigAlg` and `Signature`) covers it. On this binding,
   [SAML 2.0 Bindings](https://docs.oasis-open.org/security/saml/v2.0/saml-bindings-2.0-os.pdf) section 3.4.4.1
-  requires the IdP to remove `RelayState` on this binding before signing. An IdP that keeps its XML signature on
-  HTTP-Redirect and still sends a `RelayState` now fails logout after upgrading past 8.0.10.
+  requires the IdP to remove the XML signature (`<ds:Signature>`) from the message and sign the query string instead,
+  which includes `RelayState`. An XML signature inside the message does not cover `RelayState`. An IdP that keeps an
+  XML signature on HTTP-Redirect and sends a `RelayState` now fails logout after upgrading past 8.0.10.
 - A message with a duplicate `SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg` or `Signature` query string
   parameter, or with `SigAlg` but no `Signature`, now fails with a SAML exception instead of a framework exception.
 
