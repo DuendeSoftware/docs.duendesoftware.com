@@ -1,7 +1,7 @@
 ---
 title: "Oracle"
 description: "Install, register and configure Duende Storage with Oracle Database"
-date: 2026-12-01
+date: 2026-12-03
 sidebar:
   label: "Oracle"
   order: 30
@@ -276,10 +276,8 @@ With `SchemaName` set, as in the example above, the script's statements are sche
 schema. With `SchemaName` unset, the script's statements are unqualified, so the DBA must run it while connected
 *as* the owning user, or the objects land in the wrong schema.
 
-There's no migration lock on Oracle. When several processes migrate the same database at the same time, some can fail
-with `ORA-00054` (resource busy), `ORA-14411` (concurrent DDL) or `ORA-00001` (unique constraint on the schema
-version table). The migration scripts skip objects that already exist, so running the migration again completes it.
-In production, migrate with the Duende CLI, or a DBA-reviewed script as shown above, as a single deployment step before
+Don't run migrations from several processes at the same time: concurrent migration isn't a supported pattern. In
+production, migrate with the Duende CLI, or a DBA-reviewed script as shown above, as a single deployment step before
 your app instances start, as described in
 [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 
