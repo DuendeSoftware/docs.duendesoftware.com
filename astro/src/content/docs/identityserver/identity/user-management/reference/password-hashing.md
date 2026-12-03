@@ -1,6 +1,7 @@
 ---
 title: Password Hashing Algorithms
 description: "Configure and migrate password hashing algorithms in Duende User Management using IPasswordHashAlgorithm, with transparent password upgrades."
+date: 2026-12-03
 sidebar:
   label: Password Hashing Algorithms
   order: 3
@@ -145,6 +146,7 @@ verification and migration; to also use it for new hashes, set `PasswordOptions.
 ```csharp
 using Duende.IdentityServer;
 using Duende.UserManagement;
+using Duende.UserManagement.Authentication;
 
 builder.Services
     .AddIdentityServer()

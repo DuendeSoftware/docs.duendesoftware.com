@@ -1,7 +1,7 @@
 ---
 title: "Enabling User Management in IdentityServer"
 description: "How to add User Management to IdentityServer, including user storage, authentication flows, claims mapping, and role-based authorization."
-date: 2026-12-01
+date: 2026-12-03
 sidebar:
   label: IdentityServer Integration
   order: 3
@@ -84,6 +84,8 @@ Once you have IdentityServer set up, adding User Management takes a single call 
     // Program.cs
     using Duende.IdentityServer;
     using Duende.Storage.PostgreSql;
+    using Duende.UserManagement;
+    using Duende.UserManagement.Authentication;
     using Npgsql;
 
     builder.Services
