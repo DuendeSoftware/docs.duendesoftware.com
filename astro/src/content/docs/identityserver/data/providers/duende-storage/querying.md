@@ -266,6 +266,10 @@ var page = await clientAdmin.QueryAsync(request, ct);
 An attribute sort requires the attribute to be queryable and single-valued; sorting by a multi-valued attribute throws
 `InvalidQueryException` with `InvalidQueryReason.AttributeNotSortable`.
 
+String values sort by character code, not alphabetically for a language: uppercase letters come before lowercase
+ones, so `Zebra` sorts before `apple`, and accented letters sort after all unaccented ones. If your UI needs
+language-aware ordering, sort the page in your application.
+
 ## Filter And Sort By Creation And Update Time
 
 Every admin interface in the table below accepts `created_at` and `last_updated_at` in a filter expression, and has
