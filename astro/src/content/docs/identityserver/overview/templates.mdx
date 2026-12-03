@@ -91,26 +91,36 @@ dotnet new duende-is
     
     #### Command line parameters
     With command line parameters you can deviate from these defaults:
-    ##### --identity-store
+    ##### --identity-store 
+    Configures the location of user information.
+    
     Options:
-    - in-memory
-    - aspnet-identity
-    - user-management (default)
+    - **in-memory** - Users are defined in static classes. This is for testing purposes only.
+    - **aspnet-identity** - ASP.NET Core Identity's user tables will be used.
+    - **user-management** (default) - Duende's User Management product is used as the source for users.
     ##### --store
+    Where IdentityServer's configuration and operational data is stored.
     Options:
-    - ef-core
-    - duende
+    - **ef-core** - Provided entity framework core dbContexts are used. 
+    - **duende** (default) - [Duende Storage](/identityserver/data/providers/duende-storage/) is used.
     ##### --saml
     Options:
-    - true (default)
-    - false
+    - **true** (default) - In addition to OpenID Connect, SAML support is enabled in the template.
+    - **false** - No SAML, just OpenID Connect.
     ##### --passwords
     Options:
-    - true
-    - false (default)
+    - **true** - Passwords can be used by users to login.
+    - **false** (default) - Passwords are not used, users will use passkeys or can be sent a login link.
+    
+    ##### Example
+    
+    ```bash
+    dotnet new duende-is --identity-store aspnet-identity --store ef-core --saml false
+    ```
+    Will create a template with ASP.NET Core Identity configured as the user store and EF Core dbContexts for configuration and operational data. SAML is disabled as well as passwords.
     
     
-    The duende-is template is the way to go for new IdentityServer projects. The templates below are still included but will be deprecated soon:
+    **The duende-is template is the way to go for new IdentityServer projects. The templates below are still included but will be deprecated soon:**
 </Version>
 
 ### Duende IdentityServer Empty
