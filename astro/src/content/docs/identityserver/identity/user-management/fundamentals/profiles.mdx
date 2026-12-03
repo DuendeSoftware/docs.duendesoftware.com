@@ -1414,6 +1414,32 @@ cursor paging as an alternative to the offset-based `DataRange.FromOffset` shown
 Profiles also support filtering and sorting by when they were created or last saved, the same as every other admin:
 `SearchExpression.Create($"{UserProfileQueryFields.Created} gt \"2026-01-01T00:00:00Z\"")`, or `UserProfileSortField.LastUpdated`.
 
+### Listing Inactive Users
+
+Filter on the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user)
+with `UserProfileFilter.Active`, for example to show the inactive users in an admin screen:
+
+```csharp
+using Duende.IdentityServer.Models;
+using Duende.UserManagement.Profiles;
+
+var request = new QueryRequest<UserProfileFilter, UserProfileSortField>
+{
+    Filter = new UserProfileFilter { Active = false },
+    Sort = SortBy.Descending(UserProfileSortField.LastUpdated),
+    Range = DataRange.FromPage(1, 50)
+};
+
+var inactive = await userProfileAdmin.QueryAsync(request, ct);
+
+foreach (var profile in inactive.Results)
+{
+    Console.WriteLine(profile.SubjectId);
+}
+```
+
+Sort on the active state with `UserProfileSortField.Active`.
+
 </Version>
 
 ## End-To-End Example
