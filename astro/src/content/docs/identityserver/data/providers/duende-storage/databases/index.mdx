@@ -222,19 +222,8 @@ Duende Storage logs under categories that start with `Duende.Storage`. Log filte
 | PostgreSQL   | `Duende.Storage.PostgreSql`   |
 | Oracle       | `Duende.Storage.Oracle`       |
 
-Each database provider logs under the category of its storage engine:
-
-| Provider   | Log category (Duende Storage v2+)                                         | Log category (Duende Storage v1)                    |
-|------------|------------------------------------------------------|------------------------------------------------|
-| SQL Server | `Duende.Storage.MsSql.Internal.MsSqlStorageEngine`           | `Duende.Storage.MsSql.Internal.MsSqlStore`           |
-| PostgreSQL | `Duende.Storage.PostgreSql.Internal.PostgreSqlStorageEngine` | `Duende.Storage.PostgreSql.Internal.PostgreSqlStore` |
-| Oracle     | `Duende.Storage.Oracle.Internal.OracleStorageEngine`         | (new in 2.0)                                       |
-| SQLite     | `Duende.Storage.Sqlite.Internal.SqliteStorageEngine`         | `Duende.Storage.Sqlite.Internal.SqliteStore`         |
-
-The `Internal` segment in these names means these types aren't part of the public API, not that you can't use them
-to filter logs. The table gives the full category names because that's what you type in a log filter when updating
-one from Duende Storage 1.x. For a new filter, prefer filtering on a prefix such as `Duende.Storage.MsSql`, which
-keeps working across internal renames.
+Duende Storage 2.0 renamed the log categories of the database engines. Filters on a prefix such as
+`Duende.Storage.MsSql` keep working.
 
 ```json title="appsettings.json"
 {
