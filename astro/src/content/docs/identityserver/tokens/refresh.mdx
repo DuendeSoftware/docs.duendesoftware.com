@@ -253,12 +253,14 @@ public class RefreshTokenReplayValidator(IPersistedGrantService grants) : ICusto
 }
 ```
 
-Register both:
+Register both. Register the refresh token service before `AddServerSideSessions()`, which wraps the registered service:
 
 ```csharp title="Program.cs"
-builder.Services.AddIdentityServer()
-    .AddCustomTokenRequestValidator<RefreshTokenReplayValidator>();
 builder.Services.AddTransient<IRefreshTokenService, ReplayAwareRefreshTokenService>();
+
+builder.Services.AddIdentityServer()
+    .AddServerSideSessions() // if you use server-side sessions, call it after registering the service above
+    .AddCustomTokenRequestValidator<RefreshTokenReplayValidator>();
 ```
 
 :::caution[Don't revoke from AcceptConsumedTokenAsync with DPoP or mTLS]
