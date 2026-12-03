@@ -121,7 +121,9 @@ one-time password, or external login): sign-in refuses the attempt after verifyi
 result as a wrong credential, and logs the refusal at `Information`. IdentityServer's default
 `UserManagementProfileService.IsActiveAsync` reports an inactive user as inactive, the same way it reports a user
 that doesn't exist. Marking a user inactive doesn't end that user's existing sessions. SCIM's `active` attribute maps
-to the same state. See [SCIM](/identityserver/identity/user-management/scim.mdx).
+to the same state. See [SCIM](/identityserver/identity/user-management/scim.mdx). If you change the active state both through
+`IUserAdmin` and through a SCIM client such as Microsoft Entra ID, the last change wins: the SCIM client can
+reactivate a user you deactivated, so manage the state in one place.
 
 ```csharp
 // subjectId is the UserSubjectId of the user to deactivate
