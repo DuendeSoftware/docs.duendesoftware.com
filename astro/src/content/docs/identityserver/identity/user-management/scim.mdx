@@ -1,7 +1,7 @@
 ---
 title: "SCIM Provisioning"
 description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-12-02
+date: 2026-12-03
 versions:
   since: "8.1"
 sidebar:
@@ -9,6 +9,7 @@ sidebar:
 ---
 
 import { LinkCard } from "@astrojs/starlight/components";
+import Version from "~/components/Version.astro";
 
 :::note
 This feature is part of the [Duende IdentityServer Advanced and Custom Edition](https://duendesoftware.com/products/identityserver).
@@ -19,6 +20,14 @@ The System for Cross-domain Identity Management (SCIM) is an open standard for e
 Duende User Management includes a SCIM 2.0 **service provider**. When enabled, your IdentityServer application exposes SCIM endpoints that an external identity provider, HR system, or directory can call to create, update, and remove users and groups. Users and groups provisioned this way are stored in User Management, so they are available to the rest of your application in the same way as users created through any other User Management API.
 
 User Management supports inbound SCIM only. It receives provisioning requests from a SCIM client and it does not send changes to other systems.
+
+<Version until="8.1">
+
+:::caution[Experimental]
+In User Management 1.0, used with IdentityServer 8.0, SCIM support is experimental and may change in a future release. The SCIM APIs carry the `duende_experimental` diagnostic, so calls to `Scim(...)` and `MapScim()` need `#pragma warning disable duende_experimental` around them, or the diagnostic suppressed in your project file. IdentityServer 8.1 removes this experimental status.
+:::
+
+</Version>
 
 ## How SCIM Maps To User Management
 
