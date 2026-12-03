@@ -1,7 +1,7 @@
 ---
 title: "Databases Supported by Duende Storage"
 description: "Compare the databases Duende Storage supports and learn how registration, schema deployment and connection strings work across all of them"
-date: 2026-12-01
+date: 2026-12-03
 sidebar:
   label: "Overview"
   order: 1
@@ -116,10 +116,44 @@ processes run them at the same time. Run migrations once, as a separate deployme
 application instances.
 :::
 
-In production, migrate the schema with the [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate),
-or a one-off job or console app that calls `MigrateAsync`, as a single deployment step that runs before your
-application instances start, for example a pipeline step or a single Kubernetes Job that completes before the
-application rollout:
+In production, migrate the schema as a single deployment step that runs before your application instances start, for
+example a pipeline step or a single Kubernetes Job that completes before the application rollout. Use either:
+
+* the [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate) (`duende storage migrate`), or
+* your own command-line tool that calls `MigrateAsync`. This is useful when you want the migration step to use the
+  same storage registration and configuration as your application.
+
+A minimal migration tool registers the same storage as the application and migrates it once:
+
+```csharp
+// MigrateStorage/Program.cs
+using Duende.IdentityServer;
+using Duende.Storage.Schema;
+using Duende.Storage.Sqlite;
+using Microsoft.Extensions.Hosting;
+
+var builder = Host.CreateApplicationBuilder(args);
+
+builder.Services
+    .AddIdentityServer()
+    .AddStorage(storage =>
+        storage.AddSqlite(options =>
+            options.ConnectionString =
+                builder.Configuration.GetConnectionString("IdentityServer")
+                ?? throw new InvalidOperationException(
+                    "IdentityServer connection string is missing.")))
+    .AddConfigurationStorage()
+    .AddOperationalStorage();
+
+using var host = builder.Build();
+
+await host.Services
+    .GetRequiredService<IStorageInstanceSchema>()
+    .MigrateAsync(CancellationToken.None);
+```
+
+Run the tool once per deployment, before the application rollout. Like the CLI, it must not run in several processes
+at the same time. Whichever you use:
 
 * Grant schema-changing permissions only to that step. Your application doesn't need them.
 * At application startup, call `CheckVersionAsync` and wait, or fail readiness, until `IsCompatible` is `true`.
