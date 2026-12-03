@@ -374,7 +374,7 @@ using Duende.IdentityServer.Admin.ApiScopes;
 using Duende.IdentityServer.Models;
 
 var filter = new ApiScopeFilter { Name = "inventory" };
-var range = DataRange.FromContinuationToken((ContinuationToken?)null);
+DataRange range = ContinuationTokenDataRange.Beginning();
 
 while (true)
 {
