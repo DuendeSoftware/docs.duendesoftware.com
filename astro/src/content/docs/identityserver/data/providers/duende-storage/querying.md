@@ -303,7 +303,8 @@ both fields always have a value.
 
 `Created` is when the entity was first saved; `LastUpdated` is the time of the last successful save, whether or not
 any value changed, including a save that doesn't change the configuration (for example client and API resource
-secret changes, or a user's active state change, which rewrites the profile). Both names are reserved in every
+secret changes, or a user's active state change, which rewrites the profile). Changes that only add or remove a
+link, such as a role assignment or group membership, don't change `LastUpdated` of the user, role or group. Both names are reserved in every
 entity's schema, so a custom attribute can't be named `created_at` or `last_updated_at`, and both are required
 `DateTimeOffset` properties on every list item and `GetAsync`/`QueryAsync` result model, so you don't need a
 separate read to show them.
