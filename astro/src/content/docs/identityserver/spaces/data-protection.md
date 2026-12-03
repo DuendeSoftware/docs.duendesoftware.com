@@ -1,7 +1,7 @@
 ---
 title: "Data Protection In Spaces"
 description: "Spaces binds ASP.NET Core Data Protection to the current space, so protected data from one space can't be read in another."
-date: 2026-11-10
+date: 2026-12-03
 sidebar:
   label: "Data Protection"
   order: 20
@@ -57,6 +57,10 @@ with the value `unprotect` or `dangerous_unprotect`.
 
 Call `GetUnpartitioned()` on the provider (or on a protector) for data that every space must read, such as signing
 keys. Values protected this way are accepted in every space.
+
+The same applies to other applications that share the key ring, such as a separate admin app or a background
+service. They don't resolve a space, so they can't read values that IdentityServer protected for a space. Protect
+data that such an application must read with `GetUnpartitioned()`.
 
 Don't use the same purpose chain through both `GetUnpartitioned()` and the partitioned provider. In the Default space,
 the fallback would accept the unpartitioned value from both. Spaces has no runtime check for this.
