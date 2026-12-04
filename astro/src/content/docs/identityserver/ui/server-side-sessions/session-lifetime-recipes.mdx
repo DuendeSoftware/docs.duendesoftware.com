@@ -8,7 +8,7 @@ sidebar:
 
 import Version from "~/components/Version.astro";
 
-A user's "session" in an IdentityServer-based system is made up of several pieces, each with its own lifetime:
+When you use IdentityServer, a user's "session" is made up of several pieces, each with its own lifetime:
 
 * the **authentication cookie** at IdentityServer, and the **server-side session** record behind it (if enabled),
 * the **refresh tokens** and **access tokens** issued to client applications,
@@ -38,8 +38,8 @@ If you use ASP.NET Core Identity, the cookie lifetime and sliding behavior come 
 ### Without Coordination
 
 By default, refresh tokens live independently of the user's session. When the IdentityServer cookie expires or the user
-logs out, a client can keep using its refresh token until the refresh token itself expires or is revoked. The refresh
-token settings on the client are the only thing that decides how long it keeps working.
+logs out, a client can keep using its refresh token until the refresh token itself expires or is revoked. **The refresh
+token settings on the client are the only thing that decides how long it keeps working.**
 
 ### With Coordination Enabled
 
@@ -66,12 +66,12 @@ design work.
 
 ### Where CookieSlidingExpiration Fits In
 
-`CookieSlidingExpiration` controls what happens when the user's browser talks to IdentityServer directly. With sliding
+`CookieSlidingExpiration` controls what happens when the user makes requests to IdentityServer directly through their browser. With sliding
 enabled, ASP.NET Core re-issues the cookie with a fresh expiration once more than half of its lifetime has passed.
 
-When a coordinated client extends the server-side session through token use, the browser isn't involved, so the cookie
+When a coordinated client extends the server-side session through token use, the user's browser isn't involved, so the cookie
 in the browser still carries its old expiration. To keep the two in sync, IdentityServer flags the session so that the
-next time the browser visits IdentityServer, the cookie is renewed with the extended expiration. This only happens when
+next time the user makes a request to IdentityServer from their browser, the cookie is renewed with the extended expiration. This only happens when
 `CookieSlidingExpiration` is `true` and the cookie is persistent. With sliding disabled, the server-side session record
 is extended, but the cookie in the browser keeps its original expiration, so the user may need to log in again at
 IdentityServer before the server-side session expires.
