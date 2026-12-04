@@ -1,7 +1,7 @@
 ---
 title: "Signing Key Management And Rotation In IdentityServer"
 description: "How to create, store, rotate, and retire signing keys in IdentityServer using automatic or static key management."
-date: 2026-11-18
+date: 2026-12-04
 sidebar:
   label: Key Management
   order: 50
@@ -149,6 +149,19 @@ vault of some kind) or use one of the implementations of the
   which writes keys to a database using Entity Framework Core.
 * The [Duende Storage provider](/identityserver/data/providers/duende-storage/getting-started.md#operational-stores),
   which writes keys through the common Duende storage layer.
+
+<Version since="8.1">
+
+When Spaces is enabled, a custom `ISigningKeyStore` must keep keys per space and treat work that runs without a
+space as the Default space, the same convention Spaces-aware storage follows. IdentityServer resolves the store
+instance itself (not per space); the store's own implementation is responsible for partitioning the keys it loads,
+stores, and deletes by the current space. IdentityServer caches keys and synchronizes their creation per space to
+match, so a store that doesn't follow this convention causes work without a space and work in the Default space to
+share one cache entry and creation lock while actually reading and writing different keys. There is no startup
+validation for a custom store: a store that keeps a single, unpartitioned set of keys across spaces will not be
+rejected, but spaces will see each other's signing keys.
+
+</Version>
 
 The default `FileSystemKeyStore` writes keys to the `KeyPath` directory
 configured in your IdentityServer host, which defaults to the directory
