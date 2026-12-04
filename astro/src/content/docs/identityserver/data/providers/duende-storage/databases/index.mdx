@@ -183,10 +183,11 @@ Whichever you use:
 * At application startup, call `CheckVersionAsync` and wait, or fail readiness, until `IsCompatible` is `true`.
 
 Calling `MigrateAsync` from the application at startup, as the
-[getting started](/identityserver/data/providers/duende-storage/getting-started.md) walkthrough does, is acceptable
-only for local development and tests with a single process, for example SQLite in-memory tests. It is not acceptable
-for any environment where more than one process can run against the same database, because a scale-out or rolling
-deployment starts several instances together, and they would migrate the same database at the same time.
+[getting started](/identityserver/data/providers/duende-storage/getting-started.md) walkthrough does, is convenient
+for local development and tests with a single process, for example SQLite in-memory tests. In production or any
+environment where more than one process can run against the same database, run migrations as a separate deployment
+step instead, because a scale-out or rolling deployment starts several instances together, and they would migrate
+the same database at the same time.
 
 ### Upgrades That Change The Stored Data Format
 
