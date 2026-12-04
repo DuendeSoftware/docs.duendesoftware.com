@@ -107,8 +107,8 @@ static Task<SaveResult<ClientId>> CreateRegionalClient(
 
 The runtime `Client` model (the one `ProfileDataRequestContext.Application` exposes, pattern-matched to `Client`, in a
 custom `IProfileService`, and the one `ICustomTokenRequestValidator` sees through the validated request) does not
-expose typed `ExtendedProperties`. It carries a flat `IDictionary<string, string> Properties` instead, populated only
-from the schema's string-typed attributes:
+expose typed `ExtendedProperties`. It carries a flat `IDictionary<string, string> Properties` instead, populated from
+every attribute the schema defines, of any type, formatted as an invariant string:
 
 ```csharp
 // RegionClaimsProfileService.cs
@@ -138,9 +138,15 @@ public class RegionClaimsProfileService : IProfileService
 }
 ```
 
-`region` is a `ScalarDataType.String` attribute, so it round-trips through `Properties` as-is. Non-string attribute
-types (numbers, booleans, dates, lists, complex attributes) are not projected into `Properties`; read them through the
-admin API instead:
+`region` is a `ScalarDataType.String` attribute, so it round-trips through `Properties` as-is. A non-string scalar
+(Boolean, Integer, Decimal, Date, DateTime) is formatted as its invariant text form, for example `"true"`/`"false"`
+for Boolean, and the shared Date/DateTime format described in
+[Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas.md#date-and-datetime-text-format)
+for Date and DateTime. A Complex or List attribute is flattened into one key per leaf, using the same path syntax as
+the schema-compliance read warning: `address.street` for a nested property, `tags[0]` for a list element,
+`addresses[0].street` for a property nested inside a list element. An empty list or complex value produces no keys
+at all. Read a non-flattened, typed value through the admin API instead:
+
 
 ```csharp
 // ConfigurationAdmin.cs

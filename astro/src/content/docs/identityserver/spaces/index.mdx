@@ -132,12 +132,17 @@ retried. Data may already have been removed from instances that succeeded.
 | Error code          | Cause                                                                                                                                                                                          |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `eav_conflict`      | Another space has claimed a unique extended property value that the deleted space held. You get one error per conflicting value, naming the attribute, the value, and the space that holds it. |
-| `schema_drift`      | The current schema no longer has an attribute that the deleted space stored. You get one error per missing attribute.                                                                          |
 | `validation_failed` | Another space now uses one of the space's origins with a different path configuration (with a path where the deleted space has none, or the other way around).                                 |
 | `version_conflict`  | The space was modified concurrently.                                                                                                                                                           |
 | `not_found`         | The space was never created or has already been purged.                                                                                                                                        |
 
-An undelete never partially restores a space. It either fully succeeds or leaves the space deleted.
+`UndeleteAsync` no longer fails when the current schema no longer has an attribute that the deleted space stored. It
+restores what still fits the schema and logs (and, if a required attribute was skipped, reports through a later
+required-attribute validation error on the next update) what it left out, the same way any other read of an entity
+with drifted extended properties does. See
+[Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas.md#validation-on-save-and-after-a-schema-change).
+
+An undelete never partially restores a space on any of the failures above. It either fully succeeds or leaves the space deleted.
 
 Deleting a space releases its unique extended property values so other spaces can claim them. That's why a later
 `UndeleteAsync` can fail with `eav_conflict`.

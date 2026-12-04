@@ -224,22 +224,37 @@ and scope requirements. The selected authentication scheme, or the default schem
 determines how credentials are validated. If the policy uses the SCIM bearer scheme, its configured issuer and audience
 checks still apply. Make sure the scheme validates credentials and the policy enforces appropriate scopes and
 read-versus-write access.
+
+Configure that validation through `ScimOAuthOptions` (or a scheme of your own), not by registering your own
+`Configure<JwtBearerOptions>` for the `DuendeScimBearer` scheme: IdentityServer owns that scheme's `JwtBearerOptions`
+and may replace or ignore your configuration, including `ConfigurationManager`, `MetadataAddress`, signing keys and
+token validators.
 :::
 
 A custom policy can restrict a provisioning client to its own space, for example when several tenants each run a
 SCIM provisioning client with a fixed `Authority` (see [IdentityServer Integration And Spaces](#identityserver-integration-and-spaces)):
 
+A `scope` claim's shape in the token depends on `IdentityServerOptions.EmitScopesAsSpaceDelimitedStringInJwt` (default
+`false`): with the default, each scope is its own `scope` claim, so `RequireClaim("scope", "scim")` matches; with the
+option turned on, every scope is emitted as one space-delimited string in a single `scope` claim, which
+`RequireClaim` does not match. Handle both forms by splitting the claim's values on spaces:
+
 ```csharp title="Program.cs"
+static bool HasScimScope(AuthorizationHandlerContext ctx, string requiredScope) =>
+    ctx.User.FindAll("scope")
+        .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        .Contains(requiredScope);
+
 _ = services.AddAuthorization(options =>
 {
     options.AddPolicy("ScimReadForClient", policy => policy
         .RequireAuthenticatedUser()
-        .RequireClaim("scope", "scim", "scim.read")
-        .RequireAssertion(ctx => ClientMatchesSpace(ctx))); // your own check
+        .RequireAssertion(ctx => (HasScimScope(ctx, "scim") || HasScimScope(ctx, "scim.read"))
+            && ClientMatchesSpace(ctx))); // your own check
     options.AddPolicy("ScimWriteForClient", policy => policy
         .RequireAuthenticatedUser()
-        .RequireClaim("scope", "scim")
-        .RequireAssertion(ctx => ClientMatchesSpace(ctx))); // your own check
+        .RequireAssertion(ctx => HasScimScope(ctx, "scim")
+            && ClientMatchesSpace(ctx))); // your own check
 });
 
 _ = identityServer.AddUserManagement(users => users
@@ -419,8 +434,9 @@ If you use Serilog, add the same categories under `Serilog:MinimumLevel:Override
 
 :::caution
 SCIM logs can contain personal data. At `Information`, failed user requests include the `userName` and `externalId`,
-and rejected filters include the filter's values. At `Trace`, request logs include every value in the request.
-Passwords are always redacted. Keep `Trace` enabled only while you troubleshoot, and not in production.
+failed group requests include the group's `displayName`, and rejected filters include the filter's values (and
+their messages, which can repeat filter text you supplied). At `Trace`, request logs include every value in the
+request. Passwords are always redacted. Keep `Trace` enabled only while you troubleshoot, and not in production.
 :::
 
 ## Sample

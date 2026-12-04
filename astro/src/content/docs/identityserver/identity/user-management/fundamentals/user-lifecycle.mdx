@@ -120,10 +120,15 @@ An inactive user can't sign in with any User Management authenticator (password,
 one-time password, or external login): sign-in refuses the attempt after verifying the credential, with the same
 result as a wrong credential, and logs the refusal at `Information`. IdentityServer's default
 `UserManagementProfileService.IsActiveAsync` reports an inactive user as inactive, the same way it reports a user
-that doesn't exist. Marking a user inactive doesn't end that user's existing sessions. SCIM's `active` attribute maps
-to the same state. See [SCIM](/identityserver/identity/user-management/scim.mdx). If you change the active state both through
-`IUserAdmin` and through a SCIM client such as Microsoft Entra ID, the last change wins: the SCIM client can
-reactivate a user you deactivated, so manage the state in one place.
+that doesn't exist, which is also checked on a refresh token request. Marking a user inactive doesn't end that
+user's existing sessions, and doesn't revoke tokens already issued to them: a refresh token issued before
+deactivation still fails while the user is inactive, because every refresh request re-checks `IsActiveAsync`, but it
+starts working again the moment the user is reactivated, provided it hasn't otherwise expired. Reactivating a user,
+whether through `TrySetIsActiveAsync(subjectId, isActive: true, ct)` or a SCIM `active: true` update, is not a safe
+way to end a deactivation's effect on tokens already issued: it has none.
+
+If a deactivation must be permanent, also revoke the user's outstanding grants and end their sessions when you
+deactivate them:
 
 ```csharp
 // subjectId is the UserSubjectId of the user to deactivate
@@ -131,7 +136,22 @@ if (!await userAdmin.TrySetIsActiveAsync(subjectId, isActive: false, cancellatio
 {
     // The user doesn't exist, or was changed at the same time; read it again and retry if needed.
 }
+
+await persistedGrantService.RemoveAllGrantsAsync(subjectId.Value, cancellationToken);
+
+// Only needed when server-side sessions are enabled.
+await sessionManagementService.RemoveSessionsAsync(
+    new RemoveSessionsContext { SubjectId = subjectId.Value },
+    cancellationToken);
 ```
+
+`IPersistedGrantService.RemoveAllGrantsAsync` revokes every refresh token, authorization code and other persisted
+grant for the subject (optionally scoped to a client or session). `ISessionManagementService.RemoveSessionsAsync`
+additionally ends the user's server-side sessions, which can also revoke tokens and trigger back-channel logout
+depending on `RemoveSessionsContext`. Reactivating the user afterwards does not restore the removed grants or
+sessions. SCIM's `active` attribute maps to the same state. See [SCIM](/identityserver/identity/user-management/scim.mdx). If you change the active state both through
+`IUserAdmin` and through a SCIM client such as Microsoft Entra ID, the last change wins: the SCIM client can
+reactivate a user you deactivated, so manage the state in one place.
 
 See [User Active State Is Stored On The User](/identityserver/upgrades/v8_0-to-v8_1.md#user-active-state-is-stored-on-the-user)
 for what changed from User Management 1.0.
