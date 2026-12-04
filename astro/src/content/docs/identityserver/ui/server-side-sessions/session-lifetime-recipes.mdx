@@ -54,7 +54,8 @@ IdentityServer does the following:
   removes the same tokens and sends back-channel logout to the coordinated clients, even when
   `ExpiredSessionsTriggerBackchannelLogout` is `false`.
 * **On token use** (requires server-side sessions), every refresh token request, and every userinfo or introspection
-  request with a reference access token, checks that the server-side session still exists and has not expired:
+  request with an access token that carries a `sid` claim, checks that the server-side session still exists and has not
+  expired. That applies to both JWT and reference access tokens:
   * If the session is gone or expired, the request fails. A refresh token request returns `invalid_grant`.
   * If the session is valid, IdentityServer **extends the server-side session** by its original duration, counted from now.
 
@@ -83,7 +84,9 @@ additional client, which resets its expiration. See
 
 Coordination can end a refresh token *early*, but it never makes one live *longer*. A refresh token stops working at
 whichever comes first: its own expiration, or the end of the user session. If the refresh token's lifetime is shorter
-than the session, the client has to send the user through an interactive login again once the token expires.
+than the session, the client has to send the user back to IdentityServer to get new tokens once it expires. As long as
+the user's session at IdentityServer is still valid, that happens through single sign-on without asking for credentials
+again, so refresh token expiration on its own doesn't force the user to log in.
 
 ## Recipes
 
@@ -139,8 +142,11 @@ new Client
 }
 ```
 
-The access token can't be revoked, so a user may stay signed in to a client for up to one access token lifetime after the
-session ends. Keep `AccessTokenLifetime` short if that matters to you.
+Reference access tokens are revoked when the session ends, but JWT access tokens can't be: an API that validates JWTs
+locally keeps accepting one until it expires. Keep `AccessTokenLifetime` short if that matters to you.
+
+None of this ends the client's own authentication cookie. A client only signs the user out when it acts on the signal,
+by handling back-channel logout or a failed refresh token request.
 
 ### Hard Maximum Session Length
 
@@ -159,9 +165,21 @@ new Client
 }
 ```
 
-`UserSsoLifetime` forces an interactive login once the user's authentication is older than 12 hours, and the absolute
-refresh token stops working after the same amount of time. You can combine this with the inactivity timeout recipe to get
-both an idle timeout and a maximum session length.
+`UserSsoLifetime` is checked at the authorize endpoint: when the client sends the user there and their authentication is
+older than 12 hours, IdentityServer asks them to log in again. The absolute refresh token stops working 12 hours after
+it was issued.
+
+This doesn't give you a strict 12-hour cap measured from login, though. `UserSsoLifetime` isn't checked when a refresh
+token is used, and the refresh token's lifetime starts when the client is authorized, not when the user logged in. A
+client that's first authorized at hour 11 can keep refreshing until hour 23. Add the following if you need a strict cap:
+
+* Give the client's own authentication cookie a non-sliding lifetime that matches the cap.
+* Check the `auth_time` claim when issuing or refreshing tokens, for example in a
+  [custom token request validator](/identityserver/reference/v8/validators/custom-token-request-validator.md), and
+  reject requests where the authentication is too old.
+* Account for access tokens already handed out: they stay valid until they expire.
+
+You can combine this with the inactivity timeout recipe to get both an idle timeout and a maximum session length.
 
 ### Long-Lived Offline Access
 
