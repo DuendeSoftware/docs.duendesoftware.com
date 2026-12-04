@@ -140,10 +140,10 @@ retried. Data may already have been removed from instances that succeeded.
 | `version_conflict`  | The space was modified concurrently.                                                                                                                                                           |
 | `not_found`         | The space was never created or has already been purged.                                                                                                                                        |
 
-`UndeleteAsync` no longer fails when the current schema no longer has an attribute that the deleted space stored. It
-restores what still fits the schema and logs (and, if a required attribute was skipped, reports through a later
-required-attribute validation error on the next update) what it left out, the same way any other read of an entity
-with drifted extended properties does. See
+An attribute the current schema no longer defines, or a stored value that no longer fits it, doesn't make
+`UndeleteAsync` fail. It restores the space with what still fits the schema and logs what it left out, the same way
+any other read of an entity with drifted extended properties does. It runs no required-attribute check: a restored
+space can be missing a required attribute until a later `UpdateAsync` call, which does run the check. See
 [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas.md#validation-on-save-and-after-a-schema-change).
 
 An undelete never partially restores a space on any of the failures above. It either fully succeeds or leaves the space deleted.
