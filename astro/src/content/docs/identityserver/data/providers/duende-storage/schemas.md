@@ -327,17 +327,24 @@ property, changing its type or making it required can invalidate existing entiti
 
 ## Validation on save and after a schema change
 
-Saving an entity validates every extended attribute value against the schema, including nested properties, list
+Saving an entity validates every extended attribute value against the schema. This includes nested properties, list
 elements and explicit nulls, not only the top-level value. A property the schema doesn't define, or a value of the
 wrong type at any nesting depth, fails the save with a `validation_failed` storage error naming the attribute and the
 offending property, element index or type. Nothing is stored when validation fails.
 
-When a schema change makes an attribute, a nested property or a list element type stricter or removes it, stored
-entities aren't rewritten. Reading an entity leaves out the values that no longer fit its current schema, at any
-nesting depth; saving the entity afterwards stores only what the read returned, so the left-out values are
-permanently removed. For user profiles, this also logs one warning per affected attribute, naming the attribute
-code, the subject ID and the number of values left out. The warning never logs the stored values or the names of
-undefined nested properties.
+### Reading An Entity After A Schema Change
 
-If the value left out was for a required attribute, the entity reads back without it, and saving it unchanged then
-fails with `validation_failed` until you supply a value for that attribute.
+Schema changes don't rewrite stored entities. When a change makes an attribute, a nested property or a list element
+type stricter, or removes it, reading an entity leaves out the values that no longer fit its current schema, at any
+nesting depth. For user profiles, this also logs one warning per affected attribute, naming the attribute code, the
+subject ID and the number of values left out. The warning never logs the stored values or the names of undefined
+nested properties.
+
+### Saving An Entity After A Schema Change
+
+:::caution[Saving permanently removes left-out values]
+Saving an entity stores only what the read returned. Any value the read left out is removed permanently.
+:::
+
+If the value left out was for a required attribute, the entity reads back without it. Saving it unchanged then fails
+with `validation_failed` until you supply a value for that attribute.
