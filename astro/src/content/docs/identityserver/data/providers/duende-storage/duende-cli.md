@@ -1,7 +1,7 @@
 ---
 title: "Duende CLI Reference"
 description: "Install the Duende CLI and use its storage plugin to migrate Duende Storage schemas"
-date: 2026-10-23
+date: 2026-12-04
 sidebar:
   label: "Duende CLI"
   order: 45
@@ -190,6 +190,10 @@ the schema's structure, including nullability, keys, foreign-key delete rules, a
 The options are the same as `storage migrate`: `--provider`, `--connection-string`, and `--schema`. The connection
 string also falls back to `DUENDE_STORAGE_CONNECTION_STRING`. SQLite does not support `--schema`. Because
 `storage verify` never changes the database, it has no `--dry-run` option.
+
+Run `storage verify` with an account that can see the Duende Storage tables, indexes and constraints, such as the
+account you use for migrations. On SQL Server and Oracle, the database catalog only shows objects the account has
+rights on, so `verify` reports objects it can't see as missing.
 
 Set `DUENDE_STORAGE_CONNECTION_STRING` to your PostgreSQL connection string before running this example:
 

@@ -206,6 +206,11 @@ can then work across spaces. If you set a fixed `Authority` with Spaces, startup
 authorization uses a built-in policy. A fixed authority is supported with custom read and write policies that enforce
 which client may provision into each space.
 
+With in-process validation, SCIM only accepts tokens whose `typ` header equals
+`IdentityServerOptions.AccessTokenJwtType` (`at+jwt` by default), so an identity token from the same space isn't accepted.
+If you set `AccessTokenJwtType` to an empty value or `JWT`, access tokens and identity tokens have the same `typ` and
+SCIM can't tell them apart. Keep the default, or make sure the SCIM audience is never used as a client ID.
+
 ### Custom Authorization
 
 If your SCIM client authenticates in a different way, for example with a long-lived bearer token issued by another system,
