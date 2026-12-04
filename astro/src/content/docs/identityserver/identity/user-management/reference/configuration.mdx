@@ -1,7 +1,7 @@
 ---
 title: Configuration Reference
 description: "Configuration options reference for Duende User Management, including passwords, passkeys, TOTP, rate limiting, and endpoint routing."
-date: 2026-12-03
+date: 2026-12-04
 sidebar:
   label: Configuration Reference
   order: 1
@@ -360,17 +360,15 @@ auth.ConfigureEndpoints(endpoints =>
 
 This changes all passkey endpoints to use `/auth/webauthn` as the base, so registration begins at `/auth/webauthn/register/begin`, and so on.
 
-<Version until="8.1">
-
 ## SCIM
+
+<Version until="8.1">
 
 In User Management 1.0, used with IdentityServer 8.0, SCIM support is experimental. See [SCIM Provisioning](/identityserver/identity/user-management/scim.mdx) for details. IdentityServer 8.1 removes this experimental status.
 
 </Version>
 
 <Version since="8.1">
-
-## SCIM
 
 Enable SCIM with `IUserManagementBuilder.EnableScim(...)` and map its endpoints with `app.MapScim()`. See
 [SCIM Provisioning](/identityserver/identity/user-management/scim.mdx) for setup, authorization, and known issues.
