@@ -67,4 +67,10 @@ don't revoke anything there. To revoke access when a consumed token is replayed,
 `invalid_grant`. Accepting consumed tokens without rejecting them in the validator lets a replayed token get new tokens.
 See [Replay Detection](/identityserver/tokens/refresh.mdx#replay-detection).
 
+If you use DPoP or mTLS, `AcceptConsumedTokenAsync` runs before IdentityServer
+checks the key the refresh token is bound to. Use it to decide whether to accept
+a consumed token, for example within a grace period, but not for side effects
+such as revocation. See [replay detection](/identityserver/tokens/refresh.md#replay-detection)
+for where to revoke instead.
+
 See also: [Refreshing a token](/identityserver/tokens/refresh.md)
