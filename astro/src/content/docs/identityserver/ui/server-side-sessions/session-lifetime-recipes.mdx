@@ -243,7 +243,7 @@ To end sessions on demand, for example from an admin UI, use the
 
 ### Running Multiple Nodes
 
-When IdentityServer runs on several nodes against a shared session store, every node runs the cleanup job. That's fine:
+When IdentityServer runs on several nodes against a shared session store, every node runs the cleanup job. Two things keep this from causing problems:
 
 * `FuzzExpiredSessionRemovalStart` makes each node start at a random time within the first interval, so nodes don't
   all hit the database at once.
