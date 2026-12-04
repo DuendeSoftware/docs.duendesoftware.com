@@ -9,12 +9,16 @@ sidebar:
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-A space is an isolated IdentityServer environment within one application deployment. Each space has its own configuration
-and operational data, while the application shares the same process, code and database infrastructure.
+If you run IdentityServer for several customers, regions or business units, you may be running a separate deployment
+for each one, with its own process, database, URL and upgrade path.
 
-Use Spaces when you need to host multiple security domains without operating a separate IdentityServer deployment for
-each one. Examples include software-as-a-service tenants, regional environments or independently administered business
-units.
+Spaces let one IdentityServer deployment serve all of them. Each space keeps its own configuration, operational data and
+issuer, and is reached on its own host name, path, or both. You create a new space at runtime with `ISpaceAdmin`,
+without deploying anything, and you run and upgrade one deployment instead of many.
+
+All spaces share one process, so some process-level resources are shared too. Signing keys, for example, are shared
+unless you store them per space. Read [What Spaces Does Not Isolate](#what-spaces-does-not-isolate) before you decide
+whether Spaces fit your setup.
 
 ## Without Spaces
 
