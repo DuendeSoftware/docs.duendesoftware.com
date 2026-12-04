@@ -1,7 +1,7 @@
 ---
 title: "Oracle"
 description: "Install, register and configure Duende Storage with Oracle Database"
-date: 2026-12-03
+date: 2026-12-04
 sidebar:
   label: "Oracle"
   order: 30
@@ -167,6 +167,16 @@ duende storage migrate --provider oracle --schema IDENTITYSERVER
 
 Without `--schema`, the CLI migrates into the connecting user's current schema. See the
 [Duende CLI reference](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate) for all options.
+
+The account you migrate with needs `EXECUTE` on `SYS.DBMS_LOCK`, which a typical Oracle user doesn't have by
+default. This is only needed when the schema is behind and the migration has to apply scripts; migrating an
+already-current schema never takes the lock and doesn't need the grant. Without it, migrating a behind schema fails
+with an error telling you to run this, connected as a privileged (DBA) user:
+
+```sql
+-- SQL
+GRANT EXECUTE ON SYS.DBMS_LOCK TO <user>;
+```
 
 ## Create and Upgrade the Schema Without the CLI
 
