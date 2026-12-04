@@ -10,6 +10,8 @@ redirect_from:
   - /identityserver/reference/models/client/
 ---
 
+import Version from "~/components/Version.astro";
+
 ## Duende.IdentityServer.Models.Client
 
 The `Client` class models an OpenID Connect or OAuth 2.0 client -
@@ -166,6 +168,19 @@ public static IEnumerable<Client> Get()
   If using server-side sessions, expired sessions will also remove any revokable tokens, and backchannel logout will be
   triggered.
   This client's setting overrides the global `CoordinateClientLifetimesWithUserSession` configuration setting.
+
+<Version since="8.1">
+
+* **`MaxPrivateKeyJwtLifetime`**
+
+  The maximum lifetime, in seconds, for this client's `private_key_jwt` client assertions. Defaults
+  to `null`, which uses `IdentityServerOptions.MaxPrivateKeyJwtLifetime`. A value set here overrides
+  the global value, in both directions (it can be tighter or looser). The value must be greater than
+  `0`; a value less than or equal to `0` fails client validation (the admin API rejects the save, and
+  validating stores fail to load the client). See
+  [Private Key JWTs](/identityserver/tokens/client-authentication.mdx#maximum-assertion-lifetime).
+
+</Version>
 
 ## Token
 

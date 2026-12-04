@@ -12,7 +12,7 @@ redirect_from:
 
 #### Duende.IdentityServer.Services.ISessionManagementService
 
-When using [server-side sessions](/identityserver/ui/server-side-sessions/index.md), the `ISessionManagementService` provides
+When using [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx), the `ISessionManagementService` provides
 an administrative feature to query those sessions and terminate those sessions (including associated tokens, consents,
 and triggering back-channel logout to the clients).
 
@@ -26,15 +26,15 @@ public interface ISessionManagementService
     /// Queries all the session related data for a user.
     /// </summary>
     /// <param name="filter">The session query filter.</param>
-    /// <param name="ct">The cancellation token.</param>
-    Task<QueryResult<UserSession>> QuerySessionsAsync(SessionQuery? filter, CancellationToken ct);
+    /// <param name="cancellationToken">The cancellation token.</param>
+    Task<QueryResult<UserSession>> QuerySessionsAsync(SessionQuery? filter, CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes all the session related data for a user.
     /// </summary>
     /// <param name="context">The context describing what to remove.</param>
-    /// <param name="ct">The cancellation token.</param>
-    Task RemoveSessionsAsync(RemoveSessionsContext context, CancellationToken ct);
+    /// <param name="cancellationToken">The cancellation token.</param>
+    Task RemoveSessionsAsync(RemoveSessionsContext context, CancellationToken cancellationToken);
 }
 ```
 

@@ -20,6 +20,8 @@ Coordinating all their expirations to become invalid at the same time is not tri
 
 Despite the protocol not providing a formal solution to this requirement, it is still possible to achieve this while using features of the protocols and not resorting to the use of custom, out-of-band techniques.
 
+For a ready-to-use configuration, and how this combines with sliding cookies and refresh token lifetimes, see the [session and token lifetime recipes](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx).
+
 ## Design
 
 To achieve the goal of distributed session management, there must be a single record tracking the user's session.
@@ -47,7 +49,7 @@ Below is a picture of the various types of requests to do this:
 
 When the user becomes inactive, the server-side session management system at IdentityServer can detect and remove the abandoned session.
 When this happens, the `ISessionCoordinationService` provides another operation to perform any client related cleanup for the session.
-This could invoke back-channel logout for any client the user has logged into during their session, or this could revoke any grants in the [operational store](/identityserver/data/operational.md#grants) issued during the user's session.
+This could invoke back-channel logout for any client the user has logged into during their session, or this could revoke any grants in the [operational store](/identityserver/data/operational.mdx#grants) issued during the user's session.
 
 Clients that receive back-channel logout would know the user's session has ended, and can clean up appropriately.
 But if back-channel is not used, then the client would need some other signal to consider the user's session has ended.
@@ -65,9 +67,9 @@ Configuration is needed in both IdentityServer and client applications.
 
 To prepare IdentityServer, these features need to be enabled:
 
-1. Server-side sessions need to be [enabled](/identityserver/ui/server-side-sessions/index.md#enabling-server-side-sessions).
-2. Either the global [`CoordinateClientLifetimesWithUserSession` option](/identityserver/reference/v8/options.md#authentication) should be enabled, or the client-specific [`CoordinateLifetimeWithUserSession` option](/identityserver/reference/v8/models/client.md#authentication--session-management) should be enabled.
-3. Enable back-channel logout for [session expiration](/identityserver/ui/server-side-sessions/session-expiration.mdx) with the [`ExpiredSessionsTriggerBackchannelLogout` option](/identityserver/reference/v8/options.md#server-side-sessions).
+1. Server-side sessions need to be [enabled](/identityserver/ui/server-side-sessions/index.mdx#enabling-server-side-sessions).
+2. Either the global [`CoordinateClientLifetimesWithUserSession` option](/identityserver/reference/v8/options.mdx#authentication) should be enabled, or the client-specific [`CoordinateLifetimeWithUserSession` option](/identityserver/reference/v8/models/client.mdx#authentication--session-management) should be enabled.
+3. Enable back-channel logout for [session expiration](/identityserver/ui/server-side-sessions/session-expiration.mdx) with the [`ExpiredSessionsTriggerBackchannelLogout` option](/identityserver/reference/v8/options.mdx#server-side-sessions).
 
 ### Client Applications
 

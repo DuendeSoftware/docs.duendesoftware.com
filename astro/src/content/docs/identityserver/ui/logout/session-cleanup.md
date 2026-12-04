@@ -51,7 +51,7 @@ This means you will need a page to prompt the user to logout.
 If a `logoutId` is passed to the logout page and the returned `LogoutRequest`'s `ShowSignoutPrompt` is `false` then it
 is safe to skip the prompt.
 This would occur when the logout page is requested due to a validated client initiated logout via
-the [end session endpoint](/identityserver/reference/v8/endpoints/end-session.md).
+the [end session endpoint](/identityserver/reference/v8/endpoints/end-session.mdx).
 Your logout page process can continue as if the user submitted the post back to log out, in essence calling
 `SignOutAsync`.
 
@@ -65,8 +65,8 @@ an [external logout](/identityserver/ui/logout/external.md) of the external prov
 During a user's session, long-lived tokens (e.g. refresh tokens) might have been created for client applications.
 If at logout time you would like to have those tokens revoked, then this can be done automatically by setting the
 `CoordinateLifetimeWithUserSession` property on
-the [client configuration](/identityserver/reference/v8/models/client.md#authentication--session-management), or globally
-on the [IdentityServer Authentication Options](/identityserver/reference/v8/options.md#authentication).
+the [client configuration](/identityserver/reference/v8/models/client.mdx#authentication--session-management), or globally
+on the [IdentityServer Authentication Options](/identityserver/reference/v8/options.mdx#authentication).
 
 When coordination is enabled for a client, IdentityServer removes that client's refresh tokens and reference access
 tokens for the session that is ending. JWT access tokens cannot be revoked and remain valid until they expire.
@@ -74,7 +74,7 @@ tokens for the session that is ending. JWT access tokens cannot be revoked and r
 `Authentication.CoordinateClientLifetimesWithUserSession` enables coordination for all clients. A client's own
 `CoordinateLifetimeWithUserSession` value takes precedence over the global option.
 
-Coordination does not require [server-side sessions](/identityserver/ui/server-side-sessions/index.md). Tokens are
+Coordination does not require [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx). Tokens are
 revoked whenever `HttpContext.SignOutAsync` is called for the cookie scheme. With server-side sessions enabled,
 tokens are also revoked when a session expires, and the client receives a back-channel logout notification. See
 [Sessions that end without an explicit logout](/identityserver/ui/logout/cleanup-overview.md#sessions-that-end-without-an-explicit-logout).

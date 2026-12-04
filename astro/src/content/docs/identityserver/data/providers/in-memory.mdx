@@ -4,7 +4,10 @@ description: "Documentation for using in-memory stores with IdentityServer for d
 sidebar:
   label: "In-Memory"
   order: 80
+date: 2026-11-18
 ---
+
+import Version from "~/components/Version.astro";
 
 In-memory stores keep all IdentityServer data in the application's memory. They require no database setup, making them ideal for development, testing, and simple scenarios. They are not suitable for production deployments with multiple server instances, because data is not shared across instances and is lost when the application restarts.
 
@@ -54,6 +57,32 @@ builder.Services.AddIdentityServer()
 See the [Persisted Grant Store reference](/identityserver/reference/v8/stores/persisted-grant-store.md) for the full `IPersistedGrantStore` interface documentation and the available implementations.
 
 See [Operational Data](/identityserver/data/operational.md) for the full details of what operational data models and what each store is responsible for.
+
+<Version since="8.1">
+
+## In-Memory Operational Stores With Spaces
+
+When you register [Spaces](/identityserver/spaces/index.mdx) with `AddSpaces()` and don't call
+`AddOperationalStorage()`, the default in-memory operational
+stores use a separate partition for each space. This applies to persisted grants, device-flow codes, pushed
+authorization requests, server-side sessions, and SAML sign-in and logout state. Requests without a resolved space use
+the Default space's partition.
+
+Stores that you construct yourself with the parameterless constructors share one partition. The built-in stores are
+partitioned only when IdentityServer creates them through dependency injection.
+
+Expired-session cleanup covers every space only when `InMemoryServerSideSessionStore` is used directly. A decorator
+around that store limits cleanup to the Default space.
+
+The 10000-session cap on the in-memory [SAML logout session store](/identityserver/reference/v8/saml/saml-logout-session-store.md)
+applies per partition, so with Spaces enabled each space can hold up to 10000 sessions of its own. Server-side session
+cleanup runs once per partition, inside that space, so back-channel logout notifications for an expired session run in
+the space the session belongs to.
+
+This partitioning does not make in-memory data durable or shared between application instances. Use a durable,
+shared operational store for production deployments that need multiple nodes.
+
+</Version>
 
 ## Limitations
 

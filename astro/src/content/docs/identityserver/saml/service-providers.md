@@ -1,7 +1,7 @@
 ---
 title: "SAML Service Provider Management"
 description: "How to register and manage SAML 2.0 Service Providers using ISamlServiceProviderStore for read-only lookup."
-date: 2026-05-21
+date: 2026-12-04
 sidebar:
   label: Service Providers
   order: 200
@@ -22,8 +22,8 @@ This interface is used for read-only lookup during request processing. Your stor
 // ISamlServiceProviderStore.cs
 public interface ISamlServiceProviderStore
 {
-    Task<SamlServiceProvider?> FindByEntityIdAsync(string entityId, CancellationToken ct);
-    IAsyncEnumerable<SamlServiceProvider> GetAllSamlServiceProvidersAsync(CancellationToken ct);
+    Task<SamlServiceProvider?> FindByEntityIdAsync(string entityId, CancellationToken cancellationToken);
+    IAsyncEnumerable<SamlServiceProvider> GetAllSamlServiceProvidersAsync(CancellationToken cancellationToken);
 }
 ```
 
@@ -68,13 +68,13 @@ The in-memory store validates each SP when you add it. Duplicate entity IDs thro
 
 ## Entity Framework Core Store
 
-In production you'll usually keep your service providers in a database. The `Duende.IdentityServer.EntityFramework` package includes an EF Core store for that, and `AddConfigurationStore()` registers it, so your SPs live next to the rest of your IdentityServer configuration:
+In production you'll usually keep your service providers in a database. The `Duende.IdentityServer.EntityFramework` package includes an EF Core store for that, and `AddEntityFrameworkConfigurationStore()` registers it (`AddConfigurationStore()` before 8.1; it still works in 8.1 but is marked obsolete), so your SPs live next to the rest of your IdentityServer configuration:
 
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
     .AddSaml()
-    .AddConfigurationStore(options =>
+    .AddEntityFrameworkConfigurationStore(options =>
     {
         options.ConfigureDbContext = b =>
             b.UseSqlServer(connectionString);
@@ -109,9 +109,9 @@ public class MySamlServiceProviderStore : ISamlServiceProviderStore
 
     public async Task<SamlServiceProvider?> FindByEntityIdAsync(
         string entityId,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var record = await _repository.FindByEntityIdAsync(entityId, ct);
+        var record = await _repository.FindByEntityIdAsync(entityId, cancellationToken);
         if (record is null)
             return null;
 
@@ -131,9 +131,9 @@ public class MySamlServiceProviderStore : ISamlServiceProviderStore
     }
 
     public async IAsyncEnumerable<SamlServiceProvider> GetAllSamlServiceProvidersAsync(
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var record in _repository.GetAllAsync(ct))
+        await foreach (var record in _repository.GetAllAsync(cancellationToken))
         {
             yield return new SamlServiceProvider
             {
@@ -257,6 +257,6 @@ new SamlServiceProvider
 }
 ```
 
-`Certificates` holds the SP's public certificates. IdentityServer uses them to verify the signatures on messages the SP sends, such as signed authentication requests. See [`ServiceProviderCertificate`](/identityserver/saml/configuration.md#serviceprovidercertificate) for the details.
+`Certificates` holds the SP's public certificates. IdentityServer uses them to verify the signatures on messages the SP sends, such as signed authentication requests. See [`ServiceProviderCertificate`](/identityserver/saml/configuration.mdx#serviceprovidercertificate) for the details.
 
-See [SAML Configuration](/identityserver/saml/configuration.md) for full property documentation.
+See [SAML Configuration](/identityserver/saml/configuration.mdx) for full property documentation.

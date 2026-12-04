@@ -1,7 +1,7 @@
 ---
 title: "Refreshing a Token"
 description: "Documentation for refresh token management in IdentityServer, including requesting, using and securing refresh tokens for long-lived access to resources"
-date: 2020-09-10T08:22:12+02:00
+date: 2026-12-04
 sidebar:
   label: Refreshes
   order: 20
@@ -198,6 +198,71 @@ Implementing replay detection can be done in a similar way to [accepting consume
 `AcceptConsumedTokenAsync` method of the `DefaultRefreshTokenService`, you can add the additional revocation or alerting
 behavior that you choose. Depending on your scenario, overriding the `CreateRefreshTokenAsync`,
 `ValidateRefreshTokenAsync` and `UpdateRefreshTokenAsync` methods may also be desired.
+
+<Version since="8.0">
+
+For example, a custom `IRefreshTokenService` can accept consumed tokens without any side effects, and leave the actual
+revocation to an `ICustomTokenRequestValidator`, which runs after the token's DPoP or mTLS binding has been validated:
+
+```csharp title="RefreshTokenReplayDetection.cs"
+using Duende.IdentityModel;
+using Duende.IdentityServer.Models;
+using Duende.IdentityServer.Services;
+using Duende.IdentityServer.Stores;
+using Duende.IdentityServer.Stores.Serialization;
+using Duende.IdentityServer.Validation;
+
+// Let consumed tokens through to validation, without side effects.
+public class ReplayAwareRefreshTokenService(
+    IRefreshTokenStore refreshTokenStore,
+    IProfileService profile,
+    TimeProvider timeProvider,
+    PersistentGrantOptions options,
+    ILogger<DefaultRefreshTokenService> logger)
+    : DefaultRefreshTokenService(refreshTokenStore, profile, timeProvider, options, logger)
+{
+    protected override Task<bool> AcceptConsumedTokenAsync(RefreshToken refreshToken) => Task.FromResult(true);
+}
+
+// After the binding is validated, revoke and reject a replayed token.
+public class RefreshTokenReplayValidator(IPersistedGrantService grants) : ICustomTokenRequestValidator
+{
+    public async Task ValidateAsync(CustomTokenRequestValidationContext context, CancellationToken cancellationToken)
+    {
+        var request = context.Result!.ValidatedRequest;
+        if (request.GrantType != OidcConstants.GrantTypes.RefreshToken ||
+            request.RefreshToken?.ConsumedTime is null)
+        {
+            return;
+        }
+
+        var token = request.RefreshToken;
+        if (token.SubjectId is { } subjectId)
+        {
+            // Revoking the client's grants for this session is one option. You can also revoke only the
+            // session, all of the user's grants, or skip revocation and only raise an alert.
+            await grants.RemoveAllGrantsAsync(subjectId, cancellationToken, token.ClientId, token.SessionId);
+        }
+
+        context.Result = new TokenRequestValidationResult(request, OidcConstants.TokenErrors.InvalidGrant);
+    }
+}
+```
+
+Register both, with the refresh token service registered before `AddIdentityServer()` and `AddServerSideSessions()`,
+since `AddServerSideSessions()` decorates the registered `IRefreshTokenService`:
+
+```csharp title="Program.cs"
+builder.Services.AddTransient<IRefreshTokenService, ReplayAwareRefreshTokenService>();
+
+// Register the custom IRefreshTokenService above before calling AddServerSideSessions(), which
+// wraps whichever IRefreshTokenService is already registered.
+builder.Services.AddIdentityServer()
+    .AddServerSideSessions()
+    .AddCustomTokenRequestValidator<RefreshTokenReplayValidator>();
+```
+
+</Version>
 
 :::caution[Don't revoke from AcceptConsumedTokenAsync with DPoP or mTLS]
 `AcceptConsumedTokenAsync` runs before IdentityServer checks that the request uses the key the refresh token is

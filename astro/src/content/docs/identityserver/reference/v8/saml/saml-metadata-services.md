@@ -1,7 +1,7 @@
 ---
 title: "SAML Metadata Services"
 description: "Reference for ISaml2MetadataResponseGenerator and ISaml2IssuerNameService, which generate the SAML identity provider metadata document and resolve the IdP entity ID."
-date: 2026-11-16
+date: 2026-12-04
 sidebar:
   label: "SAML Metadata Services"
   order: 6
@@ -23,7 +23,7 @@ public interface ISaml2MetadataResponseGenerator
         IEnumerable<X509Certificate2> signingKeys,
         SamlOptions options,
         string baseUrl,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -33,7 +33,7 @@ public interface ISaml2MetadataResponseGenerator
 | `signingKeys` | The certificates to publish as signing keys in the metadata. |
 | `options` | Saml options |
 | `baseUrl` | Base url of IdentityServer |
-| `ct` | The cancellation token. |
+| `cancellationToken` | The cancellation token. |
 
 `GenerateMetadataAsync` generates the metadata response. It returns a `Saml2MetadataResult` that contains the generated XML.
 
@@ -43,7 +43,7 @@ public interface ISaml2MetadataResponseGenerator
 
 The metadata endpoint passes `Saml2MetadataResponseGenerator` the issuer and the certificates from [`ISamlSigningService`](/identityserver/reference/v8/saml/saml-signing-service.md)`.GetAllSigningCertificatesAsync`, and the generator publishes each certificate as a signing `KeyDescriptor`. The rest of the document comes from `SamlOptions`: the single sign-on and single logout endpoints (one per configured binding, `SingleSignOnServiceBindings` and `SingleLogoutServiceBindings`), `SupportedNameIdFormats`, `WantAuthnRequestsSigned`, and the `Metadata.CacheDuration` and `Metadata.ExpiryDuration` values. The content type is `application/samlmetadata+xml`, or `text/xml` when the request accepts `text/html`.
 
-To change the document, derive from the generator and override `GenerateEntityDescriptorAsync`, which generates the `EntityDescriptor` for IdentityServer acting as a SAML identity provider. It takes the same `issuer`, `signingKeys`, `options`, `baseUrl`, and `ct` arguments as `GenerateMetadataAsync`.
+To change the document, derive from the generator and override `GenerateEntityDescriptorAsync`, which generates the `EntityDescriptor` for IdentityServer acting as a SAML identity provider. It takes the same `issuer`, `signingKeys`, `options`, `baseUrl`, and `cancellationToken` arguments as `GenerateMetadataAsync`.
 
 ### Registration
 
@@ -60,7 +60,7 @@ Access to current IdentityServer Entity Id. It resolves the entity ID IdentitySe
 ```csharp
 public interface ISaml2IssuerNameService
 {
-    Task<string> GetCurrentAsync(CancellationToken ct);
+    Task<string> GetCurrentAsync(CancellationToken cancellationToken);
 }
 ```
 
@@ -68,7 +68,7 @@ public interface ISaml2IssuerNameService
 
 ### Default behavior
 
-The default implementation derives the entity ID from the issuer and `SamlOptions.EntityIdPath` (default `/Saml2`). When `SamlOptions.EntityId` is set, it overrides the derived value. See [SAML configuration](/identityserver/saml/configuration.md).
+The default implementation derives the entity ID from the issuer and `SamlOptions.EntityIdPath` (default `/Saml2`). When `SamlOptions.EntityId` is set, it overrides the derived value. See [SAML configuration](/identityserver/saml/configuration.mdx).
 
 ### Registration
 

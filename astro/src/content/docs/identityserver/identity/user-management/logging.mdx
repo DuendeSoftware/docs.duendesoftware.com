@@ -1,7 +1,7 @@
 ---
 title: "Logging"
 description: "How to configure and use logging in Duende User Management, including log categories, levels, and troubleshooting guidance."
-date: 2026-11-02
+date: 2026-12-03
 sidebar:
   label: Logging
   order: 10
@@ -25,19 +25,19 @@ For log level definitions, environment guidance, and actionable next steps for e
 ## Configuration
 
 User Management writes logs under the `Duende.UserManagement` category. 
-More specific sub-categories exist for individual features:
+Log filters match by prefix, so you can set a level for one feature with these categories:
 
 | Feature                   | Log category                                                  |
 |---------------------------|---------------------------------------------------------------|
-| Authentication (general)  | `Duende.UserManagement.Authentication.Internal`               |
-| Passwords                 | `Duende.UserManagement.Authentication.Passwords.Internal`     |
-| Passkeys                  | `Duende.UserManagement.Authentication.Passkeys.Internal`      |
-| One-Time Passwords (OTP)  | `Duende.UserManagement.Authentication.Otp.Internal`           |
-| TOTP                      | `Duende.UserManagement.Authentication.Totp.Internal`          |
-| Recovery codes            | `Duende.UserManagement.Authentication.RecoveryCodes.Internal` |
-| User profiles             | `Duende.UserManagement.Profiles.Internal`                     |
-| Membership (groups/roles) | `Duende.UserManagement.Membership.Internal`                   |
-| User import               | `Duende.UserManagement.Import.Internal`                       |
+| Authentication (general)  | `Duende.UserManagement.Authentication`               |
+| Passwords                 | `Duende.UserManagement.Authentication.Passwords`     |
+| Passkeys                  | `Duende.UserManagement.Authentication.Passkeys`      |
+| One-Time Passwords (OTP)  | `Duende.UserManagement.Authentication.Otp`           |
+| TOTP                      | `Duende.UserManagement.Authentication.Totp`          |
+| Recovery codes            | `Duende.UserManagement.Authentication.RecoveryCodes` |
+| User profiles             | `Duende.UserManagement.Profiles`                     |
+| Membership (groups/roles) | `Duende.UserManagement.Membership`                   |
+| User import               | `Duende.UserManagement.Import`                       |
 | SCIM provisioning         | `Duende.UserManagement.Scim`                                  |
 
 To enable detailed logging for all User Management components, set the `Duende.UserManagement` 
@@ -64,7 +64,7 @@ you can target that sub-category:
   "Logging": {
     "LogLevel": {
       "Default": "Information",
-      "Duende.UserManagement.Authentication.Passkeys.Internal": "Debug"
+      "Duende.UserManagement.Authentication.Passkeys": "Debug"
     }
   }
 }
