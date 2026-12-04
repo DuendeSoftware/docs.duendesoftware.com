@@ -1,7 +1,7 @@
 ---
 title: "Databases Supported by Duende Storage"
 description: "Compare the databases Duende Storage supports and learn how registration, schema deployment and connection strings work across all of them"
-date: 2026-12-03
+date: 2026-12-04
 sidebar:
   label: "Overview"
   order: 1
@@ -116,6 +116,10 @@ processes run them at the same time. Run migrations once, as a separate deployme
 application instances.
 :::
 
+A deployment step here means running the migration command once, from a machine or build agent that can reach the
+database, with a connection string allowed to change the schema, after you stop the old instances and before you
+start the new ones.
+
 In production, migrate the schema as a single deployment step that runs before your application instances start, for
 example a pipeline step or a single Kubernetes Job that completes before the application rollout. Use either:
 
@@ -154,6 +158,17 @@ await host.Services
 
 Run the tool once per deployment, before the application rollout. Like the CLI, it must not run in several processes
 at the same time.
+
+Deploying by hand to a single App Service or IIS host works the same way, without a pipeline or Kubernetes Job: stop
+the app, run `duende storage migrate` from a machine that can reach the database, then start the new version:
+
+```powershell title="Terminal"
+# 1. Stop the app (App Service: `az webapp stop`; IIS: stop the site or app pool).
+# 2. Migrate, from a machine with network access to the database.
+$env:DUENDE_STORAGE_CONNECTION_STRING = "..."
+duende storage migrate --provider mssql
+# 3. Start the app again (App Service: `az webapp start`; IIS: start the site or app pool).
+```
 
 Your own tool is also the place for data migrations that an upgrade needs on top of the schema migration, for example
 re-saving records so their indexed fields are rewritten. Run those after `MigrateAsync`, in the same deployment step,
