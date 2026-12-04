@@ -1,7 +1,7 @@
 ---
 title: "SCIM Provisioning"
 description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-12-03
+date: 2026-12-04
 versions:
   since: "8.1"
 sidebar:
@@ -268,11 +268,27 @@ If you implement your own SCIM client, do not automatically retry `POST` request
 
 User and group PATCH operations follow RFC 7644 section 3.5.2, including a few points worth calling out:
 
-* `add` on a multi-valued attribute (for example `emails`) merges new entries into the existing list instead of replacing it; an entry already present, compared by its full value excluding `primary`, is skipped. If the merged list ends up with more than one entry marked `"primary": true`, only the last one keeps it. `replace` still replaces the whole list as sent, without that check (see [Known Issues](#more-than-one-entry-of-a-multi-valued-attribute-can-be-primary)). `add` of `null` or `[]` changes nothing; `replace` of `null` or `[]` clears the attribute.
+* `add` on a multi-valued attribute (for example `emails`) merges new entries into the existing list instead of replacing it. An entry already present, compared by its full value excluding `primary`, is skipped. `replace` replaces the whole list as sent. `add` of `null` or `[]` changes nothing, and `replace` of `null` or `[]` clears the attribute.
 * `add` or `replace` on a single-valued complex attribute (for example `name`) changes only the sub-attributes you send and leaves the others as they were. Setting a sub-attribute to `null` clears only that sub-attribute.
 * Assigning `null` to any attribute, by path, by value path (for example `emails[type eq "work"].value`), or as a property of a path-less value object, behaves like `remove` on the same target.
 * `remove` of a required attribute, such as `userName`, returns `400` with `scimType: mutability` and leaves the resource unchanged, instead of clearing it.
 * An attribute name with leading or trailing whitespace, such as `" password"`, is rejected with `400` instead of being trimmed onto the attribute it was padded from.
+
+### Primary Values
+
+RFC 7643 section 2.4 allows at most one entry of a multi-valued attribute, such as `emails`, `phoneNumbers` or
+`addresses`, to have `"primary": true`:
+
+* A request whose list marks more than one entry primary is rejected with `400` and `scimType: invalidValue`, and
+  nothing is stored. This applies to `POST`, `PUT`, a PATCH `add` or `replace` of the whole list, and each such
+  operation in a `/scim/Bulk` request.
+* A PATCH `add` with one primary entry merges it into the stored list and sets `primary` to `false` on the stored
+  entries.
+* A PATCH on a value path that sets `primary` to `true`, such as `emails[type eq "work"].primary`, clears it on the
+  other entries. If the filter matches more than one entry, the request is rejected with `400`.
+
+Users already stored with more than one primary entry aren't changed until the next write that replaces the list, adds
+entries to it, or sets an entry's `primary` to `true`. Only top-level multi-valued attributes are checked.
 
 ## Provisioning From Identity Providers
 
@@ -401,16 +417,6 @@ If you use Serilog, add the same categories under `Serilog:MinimumLevel:Override
 :::caution
 At `Trace`, SCIM request logs include the request's values, which can contain personal data. Keep this level enabled only while you troubleshoot, and not in production.
 :::
-
-## Known Issues
-
-The issues in this section describe the current 8.1 release.
-
-### More Than One Entry Of A Multi-Valued Attribute Can Be Primary
-
-RFC 7643 section 2.4 allows at most one entry of a multi-valued complex attribute, such as `emails`, `phoneNumbers`, or `addresses`, to have `"primary": true`. `POST`, `PUT`, and a PATCH `replace` of the whole attribute (without a value-path filter) accept a request with more than one primary entry exactly as sent, storing and returning every one of them as primary.
-
-A PATCH `add` on the whole attribute is the exception: it merges the new entries into the stored list and, if more than one entry ends up marked primary, keeps only the last one. A PATCH on a value-path filter that matches one entry, such as `emails[type eq "work"].primary`, also clears `primary` on the other stored entries when it sets it. Don't rely on either behavior from a client that also uses `POST`, `PUT`, or a whole-attribute `replace`: make sure those payloads mark at most one entry primary yourself.
 
 ## Sample
 
