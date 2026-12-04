@@ -70,15 +70,17 @@ authentication cookie, which resets the expiration timer.
 This is different from the behavior without server-side sessions, where the cookie expiration is set once at login
 and does not change when the user signs into additional clients.
 
-If you need to enforce an absolute session duration regardless of client sign-in activity, you can configure
-[`UserSsoLifetime`](/identityserver/reference/v8/models/client.mdx#authentication--session-management) on the client.
-This setting forces the user to re-authenticate interactively after the specified number of seconds, even if they
-have an active IdentityServer session. Combined with
-[`AbsoluteRefreshTokenLifetime`](/identityserver/reference/v8/models/client.mdx#refresh-token) and setting
-`RefreshTokenExpiration` to `TokenExpiration.Absolute`, you can align the refresh token expiration with the session
-duration.
+To limit how long a client can rely on a login regardless of client sign-in activity, configure two separate limits
+on the client:
 
-For example, to enforce a 12-hour absolute session and token lifetime on a client:
+* [`UserSsoLifetime`](/identityserver/reference/v8/models/client.mdx#authentication--session-management) makes the
+  user log in interactively again when the client sends them to the authorize endpoint and their authentication is
+  older than the specified number of seconds, even if they have an active IdentityServer session.
+* [`AbsoluteRefreshTokenLifetime`](/identityserver/reference/v8/models/client.mdx#refresh-token), with
+  `RefreshTokenExpiration` set to `TokenExpiration.Absolute`, limits how long a refresh token works, counted from when
+  it was issued.
+
+For example, to apply both limits at 12 hours:
 
 ```csharp
 new Client
@@ -91,6 +93,10 @@ new Client
     RefreshTokenExpiration = TokenExpiration.Absolute
 }
 ```
+
+Because the two limits count from different starting points, together they don't add up to a strict cap measured
+from login. See [hard maximum session length](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx#hard-maximum-session-length)
+for what a strict cap takes.
 
 ### Configuring Server-Side Session Lifetime
 
