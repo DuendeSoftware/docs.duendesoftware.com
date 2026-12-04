@@ -234,9 +234,9 @@ of serving requests against a schema version it doesn't expect.
 // Program.cs
 using Duende.Storage.Schema;
 
-app.MapGet("/health/ready", async (IStorageInstanceSchema schema, CancellationToken ct) =>
+app.MapGet("/health/ready", async (IStorageInstanceSchema schema, CancellationToken cancellationToken) =>
 {
-    var versionCheck = await schema.CheckVersionAsync(ct);
+    var versionCheck = await schema.CheckVersionAsync(cancellationToken);
     return versionCheck.IsCompatible ? Results.Ok() : Results.StatusCode(503);
 });
 ```
@@ -249,10 +249,10 @@ for the full `IStorageInstanceSchema` API, including `CheckSchemaVersionResult`.
 
 ```csharp
 // Program.cs
-app.MapGet("/health/ready", async (PersistedGrantDbContext grantDb, ConfigurationDbContext configDb, CancellationToken ct) =>
+app.MapGet("/health/ready", async (PersistedGrantDbContext grantDb, ConfigurationDbContext configDb, CancellationToken cancellationToken) =>
 {
-    var pending = await grantDb.Database.GetPendingMigrationsAsync(ct);
-    var pendingConfig = await configDb.Database.GetPendingMigrationsAsync(ct);
+    var pending = await grantDb.Database.GetPendingMigrationsAsync(cancellationToken);
+    var pendingConfig = await configDb.Database.GetPendingMigrationsAsync(cancellationToken);
     return !pending.Any() && !pendingConfig.Any() ? Results.Ok() : Results.StatusCode(503);
 });
 ```
@@ -264,4 +264,4 @@ Point your orchestrator's readiness probe, or your load balancer's health check,
 * [Duende CLI Reference](/identityserver/data/providers/duende-storage/duende-cli.md)
 * [Entity Framework Core](/identityserver/data/providers/entityframework-core.mdx)
 * [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step)
-* [Deployment: No Rolling Upgrade With Duende Storage](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade-with-duende-storage)
+* [Deployment: No Rolling Upgrade](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade)
