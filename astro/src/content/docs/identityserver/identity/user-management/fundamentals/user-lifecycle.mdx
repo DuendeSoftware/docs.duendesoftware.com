@@ -134,7 +134,9 @@ deactivate them:
 // subjectId is the UserSubjectId of the user to deactivate
 if (!await userAdmin.TrySetIsActiveAsync(subjectId, isActive: false, cancellationToken))
 {
-    // The user doesn't exist, or was changed at the same time; read it again and retry if needed.
+    // The user doesn't exist, or was changed at the same time. Stop here, or retry the deactivation:
+    // revoking grants while the user is still active doesn't stop them from signing in again.
+    return;
 }
 
 await persistedGrantService.RemoveAllGrantsAsync(subjectId.Value, cancellationToken);
