@@ -34,8 +34,11 @@ User accounts and credentials are a separate concern. They live in a user store 
 
 When Duende Storage's default instance or Spaces is registered, IdentityServer coordinates
 [signing-key creation per space](/identityserver/fundamentals/key-management.mdx#key-creation-across-nodes)
-and coordinates Storage purge and server-side session cleanup across nodes. The distributed
-signing-key lease is separate from the background-job leases.
+and coordinates background jobs across nodes, so only one node runs each job at a time. With Duende Storage, that
+covers the Storage purge, which also removes expired server-side sessions; the separate server-side session cleanup job
+doesn't run. With Spaces and another session store, such as Entity Framework, the server-side session cleanup job is
+coordinated instead. See [cleaning up sessions](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx#cleaning-up-sessions).
+The distributed signing-key lease is separate from the background-job leases.
 
 The background-job lease settings on `StoragePurgeOptions` and `ServerSideSessionOptions`
 only apply when distributed coordination is active. Configure each job's `Lease.CancelBeforeExpiry` to exceed the
