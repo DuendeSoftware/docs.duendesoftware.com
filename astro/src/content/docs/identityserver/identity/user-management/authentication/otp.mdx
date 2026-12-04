@@ -274,7 +274,8 @@ The following examples show common OTP workflows using Razor Pages and Duende Us
 
 ### Basic OTP Login
 
-The following example shows a two-step OTP login using Razor Pages. Inject `IOtpAuthenticator` into your page model.
+The following example shows a two-step OTP login using Razor Pages. Inject both `IOtpSender` and `IOtpAuthenticator`
+into your page model: `otpSender` sends the OTP, and `otpAuthenticator` verifies it.
 
 <Steps>
 1. **Send the OTP:**

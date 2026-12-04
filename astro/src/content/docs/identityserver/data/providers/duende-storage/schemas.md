@@ -202,10 +202,11 @@ The casing applies to:
 
 Only `String` attributes can be `Sensitive`. Declaring it on another data type throws `ArgumentException`. The casing works the same on every supported database.
 
-Changing `Casing` on an attribute that already has stored values changes how existing values compare without
-rewriting them. See the upgrade guide's
-[Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values)
-section if you're migrating stored data under a schema change.
+Changing `Casing` on an attribute that already has stored values doesn't rewrite them: existing values keep their
+old keys until each entity is saved again, so lookups by that attribute can miss them and the uniqueness check
+doesn't see them. Save every affected entity again (see the upgrade guide's
+[Re-Indexing Existing Users](/identityserver/upgrades/v8_0-to-v8_1.md#re-indexing-existing-users-after-user-management-10)
+section) and resolve any values that now collide first.
 
 ## Register an In-Memory Schema
 

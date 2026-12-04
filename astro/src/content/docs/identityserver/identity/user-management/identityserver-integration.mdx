@@ -140,12 +140,12 @@ uses `context.AddRequestedClaims(claims)` internally, so IdentityServer's standa
 ## Fallback Behavior
 
 All User Management modules (profiles, authentication, membership) are registered automatically when you call `AddUserManagement(...)`. 
-The `UserManagementProfileService` constructor requires `IUserProfileAdmin`, `IUserAuthenticatorsAdmin`, and `IMembershipAdmin`. These are all registered by `AddUserManagement(...)`, so no additional configuration is needed in normal usage.
+The `UserManagementProfileService` constructor requires `IUserProfileAdmin`, `IUserAuthenticatorsAdmin`, and `IMembershipAdmin`. These are all registered by `AddUserManagement(...)`, so no additional configuration is needed in normal usage. <Version since="8.1" inline>In 8.1, `IUserAuthenticatorsAdmin` is a required constructor parameter: if it isn't registered, resolving `UserManagementProfileService` throws instead of falling back.</Version>
 
 If a module's services are not available in the service provider (for example, in testing scenarios with a partial setup):
 
 * **Profiles not available** (no `IUserProfileAdmin`): The profile service falls back to passing through the claims from the authentication session's subject principal. `IsActiveAsync` treats the user as always active. This matches the behavior of IdentityServer's built-in `DefaultProfileService`.
-* **Authenticators not available** (no `IUserAuthenticatorsAdmin`): <Version until="8.1" inline>The active-user check skips the authenticator requirement and only verifies that the profile exists.</Version><Version since="8.1" inline>The profile service doesn't use authenticators, so nothing changes.</Version>
+* **Authenticators not available** (no `IUserAuthenticatorsAdmin`): <Version until="8.1" inline>The active-user check skips the authenticator requirement and only verifies that the profile exists.</Version><Version since="8.1" inline>Not a supported scenario in 8.1: `IUserAuthenticatorsAdmin` is a required constructor parameter, so resolving `UserManagementProfileService` fails if it isn't registered, instead of falling back. `AddUserManagement(...)` always registers it.</Version>
 * **Membership not available** (no `IMembershipAdmin`): Role claim resolution is skipped entirely. No `role` claims are emitted.
 
 ## Subject ID Requirements
