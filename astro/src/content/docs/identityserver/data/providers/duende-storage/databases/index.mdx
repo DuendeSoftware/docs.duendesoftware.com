@@ -182,8 +182,8 @@ Whichever you use:
 * Grant schema-changing permissions only to that step. Your application doesn't need them.
 * At application startup, call `CheckVersionAsync` and wait, or fail readiness, until `IsCompatible` is `true`.
 
-For a worked pipeline, including a GitHub Actions example and exit-code gating, see
-[Database Migrations In A CI/CD Pipeline](/identityserver/deployment/database-migrations.md).
+An example pipeline, including a GitHub Actions example and exit-code gating, is in
+[Database Migrations In A CI/CD Pipeline](/identityserver/deployment/database-migrations.mdx).
 
 Calling `MigrateAsync` from the application at startup, as the
 [getting started](/identityserver/data/providers/duende-storage/getting-started.md) walkthrough does, is convenient

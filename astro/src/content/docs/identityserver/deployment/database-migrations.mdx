@@ -7,6 +7,8 @@ sidebar:
   order: 18
 ---
 
+import Version from "~/components/Version.astro";
+
 Don't migrate the database from your application's startup code. Run migrations as a separate deployment step,
 before any new application instance starts serving traffic, using an identity that has permission to change the
 schema. Your application's own connection string doesn't need that permission, and shouldn't have it.
@@ -24,13 +26,19 @@ commands you run, not in the shape of the pipeline.
   with a connection string or identity that has schema-change rights the application doesn't get.
 * **Back up the database first.** Use your database engine's own backup tools. Keep the backup until you've
   confirmed the new version is healthy.
-* **Check whether a rolling upgrade is possible before you plan the deployment.** With 8.1 and Duende Storage, it
-  isn't: old and new instances can't serve traffic against the same database at once; see
+* **Check whether a rolling upgrade is possible before you plan the deployment.** With Duende IdentityServer 8.1 and
+  Duende Storage, it isn't possible: old and new instances can't serve traffic against the same database at once. See
   [Upgrades That Change The Stored Data Format](/identityserver/data/providers/duende-storage/databases/index.mdx#upgrades-that-change-the-stored-data-format).
   With Entity Framework, it depends on the migration: a rolling upgrade is only safe when nothing in it changes or
-  removes a column, table, or constraint that the old application version still reads or writes. When a migration
-  does change something the old version uses, treat it the same as Duende Storage: stop the old instances before you
-  migrate, and don't start the new ones until the migration and verification steps succeed.
+  removes a column, table, or constraint that the old application version still reads or writes, and the release
+  notes don't rule it out for another reason. For example, 8.1's Entity Framework migrations only add columns, but a
+  rolling upgrade still isn't supported for that release because an old instance running against the migrated
+  database wouldn't enforce the new server-side session concurrency check; see
+  [Deployment: No Rolling Upgrade](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade) and
+  [Rolling Upgrades And Downgrades](/identityserver/upgrades/index.md#rolling-upgrades-and-downgrades). When a
+  migration does change something the old version uses, or the release notes say rolling upgrade isn't supported,
+  treat it the same as Duende Storage: stop the old instances before you migrate, and don't start the new ones until
+  the migration and verification steps succeed.
 * **Verify before you start the new version**, then roll back on failure. Restore the backup and redeploy the
   previous application version if the migration or verification step fails.
 
@@ -39,14 +47,23 @@ commands you run, not in the shape of the pipeline.
 Run these stages in order, as a single pipeline, before any new application instance starts serving traffic:
 
 1. **Back up the database.**
-2. **Stop the application, or redirect traffic to a maintenance page.** Scale the application to zero instances, or
-   otherwise make sure no instance is serving requests against the database while you migrate it.
+2. **Stop every application instance and background worker, or redirect traffic to a maintenance page.** Scale the
+   application to zero instances, or otherwise make sure no instance is serving requests against the database while
+   you migrate it, and let in-flight work finish first. This includes background workers that access the database on
+   their own schedule, not only request handling: for example, Entity Framework's
+   [token cleanup](/identityserver/data/providers/entityframework-core.mdx#operational-store)
+   and Duende Storage's background purge service, described under
+   [Operational Stores](/identityserver/data/providers/duende-storage/getting-started.md#operational-stores).
+   A maintenance page redirects user-facing traffic; it doesn't stop a running instance or its background workers, so
+   use it alongside stopping those processes, not instead of it.
 3. **Migrate and verify the schema.** The commands differ by store; see
    [Duende Storage](#duende-storage) and [Entity Framework](#entity-framework) below.
 4. **Deploy and start the new version.** Its readiness check should confirm the schema is ready before the
    orchestrator sends it traffic; see [Readiness Checks](#readiness-checks) below.
 5. **If migration or verification fails, roll back.** Restore the backup and redeploy the previous application
    version. Anything written after the backup is lost; this is why stage 2 stops traffic before stage 3 runs.
+
+<Version since="8.1">
 
 ## Duende Storage
 
@@ -80,35 +97,44 @@ without parsing output:
 Fail the pipeline on a non-zero exit code from either command, before the deploy stage runs. See
 [Exit Codes](/identityserver/data/providers/duende-storage/duende-cli.md#exit-codes) for the complete reference.
 
+</Version>
+
 ## Entity Framework
 
 Entity Framework's own tooling doesn't give you a single exit-code gate the way the Duende CLI does, so build and
 apply the migration as its own deployment artifact instead:
 
-* **A migrations bundle** (recommended for automated deployment). Build one bundle per `DbContext`, then run each
-  bundle against the production connection string:
+* **A migrations bundle** (recommended for automated deployment). Build one self-contained bundle per `DbContext`
+  from the application project directory (so project and configuration resolve the way they do in the
+  [EF quickstart](/identityserver/quickstarts/4-entity-framework.md), which puts the application in
+  `src/IdentityServer`), then run each bundle against the production connection string. `--self-contained` with a
+  runtime identifier such as `linux-x64` builds a bundle that carries its own .NET runtime, so the execution host
+  doesn't need the .NET SDK, the EF tools, your project's source, or even the .NET runtime installed. Without
+  `--self-contained`, the bundle still needs the application's .NET runtime on the host that runs it. On Linux the
+  output has no `.exe` extension:
 
-  ```powershell title="Terminal"
-  dotnet ef migrations bundle -c PersistedGrantDbContext --output artifacts/persisted-grant-bundle.exe
-  dotnet ef migrations bundle -c ConfigurationDbContext --output artifacts/configuration-bundle.exe
+  ```powershell title="Terminal (run from the application project directory, e.g. src/IdentityServer)"
+  dotnet ef migrations bundle -c PersistedGrantDbContext --self-contained -r linux-x64 --output artifacts/persisted-grant-bundle
+  dotnet ef migrations bundle -c ConfigurationDbContext --self-contained -r linux-x64 --output artifacts/configuration-bundle
 
-  .\artifacts\persisted-grant-bundle.exe --connection $env:PERSISTED_GRANT_CONNECTION_STRING
-  .\artifacts\configuration-bundle.exe --connection $env:CONFIGURATION_CONNECTION_STRING
+  ./artifacts/persisted-grant-bundle --connection "$PERSISTED_GRANT_CONNECTION_STRING"
+  ./artifacts/configuration-bundle --connection "$CONFIGURATION_CONNECTION_STRING"
   ```
 
-  A bundle is a self-contained executable: your pipeline doesn't need the .NET SDK, the EF tools, or your project's
-  source on the machine that runs it. Running the same bundle again is a no-op when the database is already current.
+  See the Microsoft [documentation on bundles](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying?tabs=dotnet-core-cli#bundles)
+  for the full set of bundle options, including the default `efbundle` output name when `--output` is omitted.
+  Running the same bundle again is a no-op when the database is already current.
 * **An idempotent SQL script**, when your deployment process requires the SQL to be reviewed or handed to a DBA
   before it runs:
 
-  ```powershell title="Terminal"
+  ```powershell title="Terminal (run from the application project directory, e.g. src/IdentityServer)"
   dotnet ef migrations script --idempotent -c PersistedGrantDbContext --output artifacts/persisted-grant.sql
   dotnet ef migrations script --idempotent -c ConfigurationDbContext --output artifacts/configuration.sql
   ```
 
   An idempotent script checks the migrations history table itself and only applies migrations that are missing, so
   it's safe to run against a database that's already partway up to date. Idempotent script generation isn't
-  supported on every provider; check your provider's documentation.
+  supported on every provider. For example, SQLite does not support it. Check your provider's documentation.
 
 Build and run one bundle, or one script, per `DbContext`: the operational store's `PersistedGrantDbContext` and the
 configuration store's `ConfigurationDbContext` have separate migration histories. See
@@ -119,16 +145,20 @@ guide assumes.
 ### Checking Nothing Is Pending
 
 `dotnet ef migrations has-pending-model-changes` checks whether your model has changed since the last migration was
-added; it doesn't tell you whether the database itself is up to date, so it's a pre-commit or CI check, not a
+added. It doesn't tell you whether the database itself is up to date, so it's a pre-commit or CI check, not a
 deployment gate. Running a bundle or `dotnet ef database update` is already idempotent: it applies only the
 migrations the target database is missing and does nothing when none are pending. To confirm a database's state as
-part of a readiness check, call `GetPendingMigrationsAsync()` on the `DbContext`; see
-[Readiness Checks](#readiness-checks) below.
+part of a [readiness check](#readiness-checks), call `GetPendingMigrationsAsync()` on the `DbContext`.
 
 ## GitHub Actions Example
 
 This job shows both variants as separate, optional steps. Keep only the step for the store you use, and replace the
-backup, stop, and deploy steps with the commands for your hosting platform; they're placeholders here.
+backup, stop, and deploy steps with the commands for your hosting platform.
+
+The `concurrency` group below is scoped to the production database, with `cancel-in-progress: false`.
+`workflow_dispatch` does not serialize runs on its own, and `environment: production` does not either: two manual
+dispatches could otherwise migrate the same database at once, which this guide explicitly says is unsafe. A later run
+waits for an in-progress migration to finish instead of cancelling it partway through.
 
 ```yaml title=".github/workflows/migrate-and-deploy.yml"
 name: Migrate And Deploy
@@ -136,12 +166,17 @@ name: Migrate And Deploy
 on:
   workflow_dispatch:
 
+concurrency:
+  group: migrate-production-database
+  cancel-in-progress: false
+
 jobs:
   migrate-and-deploy:
     runs-on: ubuntu-latest
     environment: production
     env:
       DUENDE_STORAGE_CONNECTION_STRING: ${{ secrets.DUENDE_STORAGE_CONNECTION_STRING }}
+      DUENDE_STORAGE_PLUGIN_VERSION: ${{ vars.DUENDE_STORAGE_PLUGIN_VERSION }}
       PERSISTED_GRANT_CONNECTION_STRING: ${{ secrets.PERSISTED_GRANT_CONNECTION_STRING }}
       CONFIGURATION_CONNECTION_STRING: ${{ secrets.CONFIGURATION_CONNECTION_STRING }}
     steps:
@@ -153,14 +188,20 @@ jobs:
 
       # Replace with your database engine's backup command.
       - name: Back up the database
-        run: echo "TODO: back up the database before migrating"
+        run: |
+          echo "TODO: back up the database before migrating"
 
-      # Replace with your hosting platform's command to stop traffic,
-      # for example scaling the application to zero instances.
+      # Replace with your hosting platform's command to stop every instance and
+      # background worker, for example scaling the application to zero instances.
       - name: Stop the application
-        run: echo "TODO: stop or scale down the application"
+        run: |
+          echo "TODO: stop every application instance and background worker"
 
       # --- Option A: Duende Storage ---
+      # This runner has no restored application project for the CLI to read the
+      # Duende.Storage package version from, so pass --plugin-version explicitly;
+      # set it to the version of Duende.Storage your application references. See
+      # "How the CLI Loads the Storage Plugin" in the Duende CLI reference.
       - name: Install Duende CLI
         if: false # set to true if you use Duende Storage
         run: |
@@ -169,37 +210,56 @@ jobs:
 
       - name: Review migration SQL (Duende Storage)
         if: false # set to true if you use Duende Storage
-        run: dotnet duende storage migrate --provider postgresql --dry-run
+        run: dotnet duende storage migrate --provider postgresql --plugin-version "$DUENDE_STORAGE_PLUGIN_VERSION" --dry-run
 
       - name: Migrate schema (Duende Storage)
         if: false # set to true if you use Duende Storage
-        run: dotnet duende storage migrate --provider postgresql
+        run: dotnet duende storage migrate --provider postgresql --plugin-version "$DUENDE_STORAGE_PLUGIN_VERSION"
 
       - name: Verify schema (Duende Storage)
         if: false # set to true if you use Duende Storage
-        run: dotnet duende storage verify --provider postgresql
+        run: dotnet duende storage verify --provider postgresql --plugin-version "$DUENDE_STORAGE_PLUGIN_VERSION"
 
       # --- Option B: Entity Framework ---
       - name: Install EF Core tools
         if: false # set to true if you use Entity Framework
         run: dotnet tool install --global dotnet-ef
 
+      # Run from the application project directory, matching the EF quickstart
+      # layout (src/IdentityServer), so project discovery and configuration
+      # resolve the same way they do locally.
       - name: Build migration bundles
         if: false # set to true if you use Entity Framework
+        working-directory: src/IdentityServer
         run: |
-          dotnet ef migrations bundle -c PersistedGrantDbContext --output artifacts/persisted-grant-bundle.exe
-          dotnet ef migrations bundle -c ConfigurationDbContext --output artifacts/configuration-bundle.exe
+          dotnet ef migrations bundle -c PersistedGrantDbContext --self-contained -r linux-x64 --output artifacts/persisted-grant-bundle
+          dotnet ef migrations bundle -c ConfigurationDbContext --self-contained -r linux-x64 --output artifacts/configuration-bundle
 
       - name: Run migration bundles
         if: false # set to true if you use Entity Framework
+        working-directory: src/IdentityServer
         run: |
-          ./artifacts/persisted-grant-bundle.exe --connection "$PERSISTED_GRANT_CONNECTION_STRING"
-          ./artifacts/configuration-bundle.exe --connection "$CONFIGURATION_CONNECTION_STRING"
+          ./artifacts/persisted-grant-bundle --connection "$PERSISTED_GRANT_CONNECTION_STRING"
+          ./artifacts/configuration-bundle --connection "$CONFIGURATION_CONNECTION_STRING"
+
+      # Release-specific data migrations run after the schema migration and before
+      # the new version serves traffic (see the paragraph below the example).
+      - name: Run release-specific data migrations
+        run: |
+          echo "TODO: run any data migration this release requires, before the deploy step"
 
       # Replace with your hosting platform's deploy command.
       - name: Deploy the new version
-        run: echo "TODO: deploy and start the new application version"
+        run: |
+          echo "TODO: deploy and start the new application version"
 ```
+
+A schema migration isn't the only thing that can make an upgrade unsafe to serve traffic: some releases also need a
+release-specific data migration to run before the new version goes live, between the schema migration and the deploy
+step. For example, upgrading to 8.1 requires re-indexing existing User Management 1.0 users with a unique profile
+attribute before password sign-in and duplicate-registration checks work for them; see
+[Re-Indexing Existing Users](/identityserver/upgrades/v8_0-to-v8_1.md#re-indexing-existing-users-after-user-management-10).
+Because this step runs before the deploy stage, no instance serves traffic against data that hasn't been migrated yet.
 
 With Duende Storage, `storage migrate` and `storage verify` return a non-zero exit code on failure, so a failing
 step stops the workflow before the deploy step runs. With a migration bundle, a failure in `efbundle` also stops the
@@ -211,8 +271,7 @@ previous version.
 Run the migration as a Kubernetes `Job` that completes before the application's `Deployment` rolls out, for example
 by having your deployment pipeline wait for the Job to succeed before applying the Deployment update. Give the Job's
 pod a connection string with schema-changing permissions, separate from the one the application's pods use. For the
-application's own readiness, add a readiness probe that confirms the schema is ready (see
-[Readiness Checks](#readiness-checks) below), so the orchestrator doesn't send traffic to a pod that started before
+application's own readiness, add [a readiness probe](#readiness-checks) that confirms the schema is ready, so the orchestrator doesn't send traffic to a pod that started before
 the migration Job finished.
 
 ## Manual Deployment To A Single Host
@@ -230,20 +289,42 @@ of serving requests against a schema version it doesn't expect.
 
 **Duende Storage:**
 
+<Version since="8.1">
+
+This checks the default storage instance only. If you configured more than one storage instance (for example
+separate databases for configuration and operational data), resolve and check each one through
+`IStorageInstanceSchemaFactory` instead, so the endpoint reports not-ready when any configured instance is
+incompatible:
+
 ```csharp
 // Program.cs
+using Duende.Storage;
 using Duende.Storage.Schema;
 
-app.MapGet("/health/ready", async (IStorageInstanceSchema schema, CancellationToken cancellationToken) =>
+app.MapGet("/health/ready", async (IStorageInstanceSchemaFactory schemaFactory, CancellationToken cancellationToken) =>
 {
-    var versionCheck = await schema.CheckVersionAsync(cancellationToken);
-    return versionCheck.IsCompatible ? Results.Ok() : Results.StatusCode(503);
+    var instanceIds = new[] { StorageInstanceId.Default /* , plus every other configured instance */ };
+
+    foreach (var instanceId in instanceIds)
+    {
+        var schema = await schemaFactory.GetStorageInstanceSchema(instanceId, cancellationToken);
+        var versionCheck = await schema.CheckVersionAsync(cancellationToken);
+        if (!versionCheck.IsCompatible)
+        {
+            return Results.StatusCode(503);
+        }
+    }
+
+    return Results.Ok();
 });
 ```
 
-See
+See [Multiple Storage Instances](/identityserver/data/providers/duende-storage/multiple-storage-instances.md) for how
+categories map to instances, and
 [Create and Upgrade the Schema](/identityserver/data/providers/duende-storage/databases/index.mdx#create-and-upgrade-the-schema)
 for the full `IStorageInstanceSchema` API, including `CheckSchemaVersionResult`.
+
+</Version>
 
 **Entity Framework:**
 
