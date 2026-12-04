@@ -1,7 +1,7 @@
 ---
 title: "Migrating from ASP.NET Identity"
 description: Step-by-step guide to migrating users from an ASP.NET Identity database into Duende User Management using a hosted service and the IUserImporter API.
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: "From ASP.NET Identity"
   order: 2
@@ -842,7 +842,7 @@ public sealed class OverwriteConflictResolver : IUserImportConflictResolver
 {
     public Task<UserImportConflictResolution> ResolveAsync(
         UserImportConflict conflict,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         UserImportConflictResolution resolution = conflict.Reason switch
         {

@@ -1,7 +1,7 @@
 ---
 title: "Dynamic Providers"
 description: "Configure external authentication providers from a dynamic store at runtime without performance penalties or application recompilation in IdentityServer."
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: Dynamic Providers
   order: 65
@@ -398,7 +398,7 @@ public interface IIdentityProviderStore
     /// <summary>
     /// Gets the display names and scheme names of all registered identity providers.
     /// </summary>
-    Task<IReadOnlyCollection<IdentityProviderName>> GetAllSchemeNamesAsync(CancellationToken ct);
+    Task<IReadOnlyCollection<IdentityProviderName>> GetAllSchemeNamesAsync(CancellationToken cancellationToken);
 
     // other APIs omitted
 }

@@ -26,15 +26,15 @@ public interface ISessionManagementService
     /// Queries all the session related data for a user.
     /// </summary>
     /// <param name="filter">The session query filter.</param>
-    /// <param name="ct">The cancellation token.</param>
-    Task<QueryResult<UserSession>> QuerySessionsAsync(SessionQuery? filter, CancellationToken ct);
+    /// <param name="cancellationToken">The cancellation token.</param>
+    Task<QueryResult<UserSession>> QuerySessionsAsync(SessionQuery? filter, CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes all the session related data for a user.
     /// </summary>
     /// <param name="context">The context describing what to remove.</param>
-    /// <param name="ct">The cancellation token.</param>
-    Task RemoveSessionsAsync(RemoveSessionsContext context, CancellationToken ct);
+    /// <param name="cancellationToken">The cancellation token.</param>
+    Task RemoveSessionsAsync(RemoveSessionsContext context, CancellationToken cancellationToken);
 }
 ```
 

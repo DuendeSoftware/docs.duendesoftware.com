@@ -1,7 +1,7 @@
 ---
 title: Attribute Groups and Ordering
 description: How to organize user profile attributes into groups and control their display order in Duende User Management.
-date: 2026-11-30
+date: 2026-12-04
 sidebar:
   label: Attribute Groups
   order: 2
@@ -121,9 +121,9 @@ Add the group before its attributes using an injected `IUserProfileSchemaAdmin`:
 
 ```csharp
 // register-attribute-group.cs
-if (!await schemaAdmin.TryAddGroupAsync(workInfo, ct) ||
-    !await schemaAdmin.TryAddAttributeDefinitionAsync(jobTitle, ct) ||
-    !await schemaAdmin.TryAddAttributeDefinitionAsync(department, ct))
+if (!await schemaAdmin.TryAddGroupAsync(workInfo, cancellationToken) ||
+    !await schemaAdmin.TryAddAttributeDefinitionAsync(jobTitle, cancellationToken) ||
+    !await schemaAdmin.TryAddAttributeDefinitionAsync(department, cancellationToken))
 {
     throw new InvalidOperationException("Could not configure the work-info group.");
 }
@@ -157,7 +157,7 @@ To change the ordering later, call `ReorderAttributesAsync`:
 
 ```csharp
 // reorder-attributes.cs
-if (!await schemaAdmin.ReorderAttributesAsync(workInfo.Code, [jobTitle.Code, department.Code], ct))
+if (!await schemaAdmin.ReorderAttributesAsync(workInfo.Code, [jobTitle.Code, department.Code], cancellationToken))
 {
     throw new InvalidOperationException("Could not reorder the work-info attributes.");
 }
@@ -172,7 +172,7 @@ The listed attributes receive consecutive order values starting at `0`. Unlisted
 To change ordering later for a storage-backed schema, read the schema with `ISchemaAdmin.GetAsync`, update the `Order` values on the definitions or groups you want to move, and call `UpdateAsync` with the returned version:
 
 ```csharp
-var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
 if (getResult.Found)
 {
     var schema = getResult.Item;
@@ -187,7 +187,7 @@ if (getResult.Found)
         }
     }
 
-    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, ct);
+    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, cancellationToken);
 }
 ```
 

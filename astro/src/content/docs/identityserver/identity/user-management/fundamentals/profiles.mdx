@@ -1,7 +1,7 @@
 ---
 title: User Profiles and Attributes
 description: "Store, retrieve, and manage user profile attributes in Duende User Management."
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: User Profiles and Attributes
   order: 1
@@ -70,7 +70,7 @@ using Duende.UserManagement.Profiles;
 
 public class ProfileSchemaSetup(IUserProfileSchemaAdmin schemaAdmin)
 {
-    public async Task InitializeAsync(CancellationToken ct)
+    public async Task InitializeAsync(CancellationToken cancellationToken)
     {
         var department = new AttributeDefinition
         {
@@ -79,7 +79,7 @@ public class ProfileSchemaSetup(IUserProfileSchemaAdmin schemaAdmin)
             Description = AttributeDescription.Create("The department the user belongs to.")
         };
 
-        if (!await schemaAdmin.TryAddAttributeDefinitionAsync(department, ct))
+        if (!await schemaAdmin.TryAddAttributeDefinitionAsync(department, cancellationToken))
         {
             throw new InvalidOperationException("Could not add the department attribute.");
         }
@@ -205,7 +205,7 @@ builder.Services
 ```
 
 :::caution[In-memory schemas are not used in this mode]
-With `AddDynamicSchemas()`, in-memory schemas — including `BuiltInSchemas.UserProfile` and anything passed to `AddInMemoryDataExtensionSchemas` — are not used, and the built-in profile is **not** seeded into the database. `ISchemaAdmin.GetAsync(SchemaId.UserProfile, ct)` returns "not found" until you create the schema yourself.
+With `AddDynamicSchemas()`, in-memory schemas — including `BuiltInSchemas.UserProfile` and anything passed to `AddInMemoryDataExtensionSchemas` — are not used, and the built-in profile is **not** seeded into the database. `ISchemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken)` returns "not found" until you create the schema yourself.
 :::
 
 `ISchemaAdmin` (from `Duende.IdentityServer.DataExtensions`) is the interface for managing the schema at runtime:
@@ -213,11 +213,11 @@ With `AddDynamicSchemas()`, in-memory schemas — including `BuiltInSchemas.User
 ```csharp
 public interface ISchemaAdmin
 {
-    Task<SaveResult<SchemaId>> CreateAsync(SchemaConfiguration schema, CancellationToken ct);
-    Task<GetResult<SchemaConfiguration>> GetAsync(SchemaId schemaId, CancellationToken ct);
-    Task<SaveResult<SchemaId>> UpdateAsync(SchemaId schemaId, SchemaConfiguration schema, DataVersion expectedVersion, CancellationToken ct);
-    Task<SaveResult<SchemaId>> DeleteAsync(SchemaId schemaId, CancellationToken ct);
-    Task<QueryResult<SchemaSummary>> QueryAsync(CancellationToken ct);
+    Task<SaveResult<SchemaId>> CreateAsync(SchemaConfiguration schema, CancellationToken cancellationToken);
+    Task<GetResult<SchemaConfiguration>> GetAsync(SchemaId schemaId, CancellationToken cancellationToken);
+    Task<SaveResult<SchemaId>> UpdateAsync(SchemaId schemaId, SchemaConfiguration schema, DataVersion expectedVersion, CancellationToken cancellationToken);
+    Task<SaveResult<SchemaId>> DeleteAsync(SchemaId schemaId, CancellationToken cancellationToken);
+    Task<QueryResult<SchemaSummary>> QueryAsync(CancellationToken cancellationToken);
 }
 ```
 
@@ -230,9 +230,9 @@ using Duende.UserManagement.Profiles;
 
 public class SchemaSetup(ISchemaAdmin schemaAdmin)
 {
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
-        var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+        var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
         var schema = getResult.Found
             ? getResult.Item
             : BuiltInSchemas.UserProfile;
@@ -248,8 +248,8 @@ public class SchemaSetup(ISchemaAdmin schemaAdmin)
         }
 
         var result = getResult.Found
-            ? await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, ct)
-            : await schemaAdmin.CreateAsync(schema, ct);
+            ? await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, cancellationToken)
+            : await schemaAdmin.CreateAsync(schema, cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -440,7 +440,7 @@ Once the schema is defined, use the `Set` overloads on `AttributeValueCollection
 #### Complex attribute
 
 ```csharp
-var schema = await selfService.GetSchemaAsync(ct);
+var schema = await selfService.GetSchemaAsync(cancellationToken);
 var attributes = new AttributeValueCollection(schema);
 
 attributes.Set(
@@ -452,7 +452,7 @@ attributes.Set(
         ["country"] = "US"
     });
 
-var profile = await selfService.TryCreateAsync(subjectId, attributes.Validate(), ct);
+var profile = await selfService.TryCreateAsync(subjectId, attributes.Validate(), cancellationToken);
 ```
 
 For nested complex types, nest dictionaries:
@@ -492,7 +492,7 @@ attributes.Set(
 When you read a profile back, complex attributes are returned as `IReadOnlyDictionary<string, object>` and list attributes as `IReadOnlyList<object>`. Cast the value from the `Attributes` dictionary:
 
 ```csharp
-var profile = await selfService.TryGetAsync(subjectId, ct);
+var profile = await selfService.TryGetAsync(subjectId, cancellationToken);
 
 // Complex attribute
 var address = (IReadOnlyDictionary<string, object>)profile!.Attributes[AttributeCode.Create("address")].UntypedValue;
@@ -544,7 +544,7 @@ Remove a definition from the stored schema with `IUserProfileSchemaAdmin`:
 
 ```csharp
 // remove-attribute.cs
-if (!await schemaAdmin.TryRemoveAttributeDefinitionAsync(AttributeCode.Create("department"), ct))
+if (!await schemaAdmin.TryRemoveAttributeDefinitionAsync(AttributeCode.Create("department"), cancellationToken))
 {
     throw new InvalidOperationException("Could not remove the department attribute.");
 }
@@ -557,14 +557,14 @@ if (!await schemaAdmin.TryRemoveAttributeDefinitionAsync(AttributeCode.Create("d
 Removing an attribute means registering a schema without it. With in-memory schemas, build the replacement `SchemaConfiguration` yourself (see [Replacing the built-in profile](#replacing-the-built-in-profile)) and omit the attribute. With storage-backed schemas, use the get-modify-save pattern and remove the definition from the `ICollection<AttributeDefinition>` before calling `UpdateAsync`:
 
 ```csharp
-var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
 if (getResult.Found)
 {
     var schema = getResult.Item;
     var toRemove = schema.AttributeDefinitions.Single(a => a.Code == AttributeCode.Create("department"));
     schema.AttributeDefinitions.Remove(toRemove);
 
-    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, ct);
+    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, cancellationToken);
 }
 ```
 
@@ -578,7 +578,7 @@ Removing a definition does not immediately purge values from stored profiles. Va
 
 ```csharp
 // inspect-schema.cs
-var definitions = await schemaAdmin.GetAllAttributeDefinitionsAsync(ct);
+var definitions = await schemaAdmin.GetAllAttributeDefinitionsAsync(cancellationToken);
 foreach (var definition in definitions.Values)
 {
     Console.WriteLine($"{definition.Code}: {definition.Description}");
@@ -590,7 +590,7 @@ foreach (var definition in definitions.Values)
 <Version since="8.1">
 
 ```csharp
-var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
 
 if (getResult.Found)
 {
@@ -643,8 +643,8 @@ Add OIDC definitions to the stored schema with `IUserProfileSchemaAdmin`:
 
 ```csharp
 // oidc-attributes.cs
-if (!await schemaAdmin.TryAddAttributeDefinitionAsync(OidcStandardAttributes.MiddleName, ct) ||
-    !await schemaAdmin.TryAddAttributeDefinitionAsync(OidcStandardAttributes.Nickname, ct))
+if (!await schemaAdmin.TryAddAttributeDefinitionAsync(OidcStandardAttributes.MiddleName, cancellationToken) ||
+    !await schemaAdmin.TryAddAttributeDefinitionAsync(OidcStandardAttributes.Nickname, cancellationToken))
 {
     throw new InvalidOperationException("Could not add the OIDC attributes.");
 }
@@ -698,12 +698,12 @@ public sealed record UserProfile
 * `ToUpdate()`: Returns a new, mutable `AttributeValueCollection` initialized from `Schema` and the profile's current `Attributes` — a convenient starting point for a read-modify-write update:
 
 ```csharp
-var profile = await profileSelfService.TryGetAsync(subjectId, ct);
+var profile = await profileSelfService.TryGetAsync(subjectId, cancellationToken);
 if (profile is not null)
 {
     var update = profile.ToUpdate();
     update.Set(AttributeCode.Create("department"), "Engineering");
-    await profileSelfService.TryUpdateAsync(subjectId, update.Validate(), ct);
+    await profileSelfService.TryUpdateAsync(subjectId, update.Validate(), cancellationToken);
 }
 ```
 
@@ -797,7 +797,7 @@ Obtain an instance by calling `Validate()` or `TryValidate()` on an `AttributeVa
 After adding `given_name`, `family_name`, and `email_verified` to the schema, build an `AttributeValueCollection` so that attribute values are validated against their declared types:
 
 ```csharp
-var schema = await selfService.GetSchemaAsync(ct);
+var schema = await selfService.GetSchemaAsync(cancellationToken);
 var attributes = new AttributeValueCollection(schema);
 
 attributes.Set(AttributeCode.Create("given_name"), "Jane");
@@ -814,13 +814,13 @@ attributes.Set(AttributeCode.Create("email_verified"), true);
 ```csharp
 public interface IUserProfileSelfService
 {
-    Task<IReadOnlyAttributeSchema> GetSchemaAsync(Ct ct);
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryCreateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, Ct ct);
+    Task<UserProfile?> TryCreateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, Ct ct);
+    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryUpdateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, Ct ct);
+    Task<UserProfile?> TryUpdateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, CancellationToken cancellationToken);
 }
 ```
 
@@ -847,9 +847,9 @@ public class RegistrationService(IUserProfileSelfService profileService)
         string givenName,
         string familyName,
         string email,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileService.GetSchemaAsync(ct);
+        var schema = await profileService.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("given_name"), givenName);
@@ -857,7 +857,7 @@ public class RegistrationService(IUserProfileSelfService profileService)
         attributes.Set(AttributeCode.Create("email"), email);
 
         return await profileService.TryCreateAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 ```
@@ -878,9 +878,9 @@ public class RegistrationService(IUserProfileSelfService profileService)
         string givenName,
         string familyName,
         string email,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileService.GetSchemaAsync(ct);
+        var schema = await profileService.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("given_name"), givenName);
@@ -888,7 +888,7 @@ public class RegistrationService(IUserProfileSelfService profileService)
         attributes.Set(AttributeCode.Create("email"), email);
 
         return await profileService.TryCreateAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 ```
@@ -898,7 +898,7 @@ public class RegistrationService(IUserProfileSelfService profileService)
 ### Retrieving a Profile
 
 ```csharp
-var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), ct);
+var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), cancellationToken);
 
 if (profile is null)
 {
@@ -917,20 +917,20 @@ if (profile.Attributes.TryGetValue(AttributeCode.Create("given_name"), out var g
 Build a new `AttributeValueCollection` with the updated values and call `TryUpdateAsync`:
 
 ```csharp
-var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), ct);
+var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), cancellationToken);
 
 if (profile is null)
 {
     return;
 }
 
-var schema = await profileService.GetSchemaAsync(ct);
+var schema = await profileService.GetSchemaAsync(cancellationToken);
 var attributes = new AttributeValueCollection(schema);
 
 attributes.Set(AttributeCode.Create("given_name"), "Janet");
 
 var updated = await profileService.TryUpdateAsync(
-    UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+    UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
 ```
 
 ## Administrative Profile Operations
@@ -944,20 +944,20 @@ var updated = await profileService.TryUpdateAsync(
 ```csharp
 public interface IUserProfileAdmin
 {
-    Task<IReadOnlyAttributeSchema> GetSchemaAsync(Ct ct);
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryAddAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, Ct ct);
+    Task<UserProfile?> TryAddAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, Ct ct);
+    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryGetAsync(AttributeCode uniqueAttributeCode, object value, Ct ct);
+    Task<UserProfile?> TryGetAsync(AttributeCode uniqueAttributeCode, object value, CancellationToken cancellationToken);
 }
 ```
 
 * `GetSchemaAsync`: Returns the current attribute schema, identical to the self-service variant.
 * `TryAddAsync`: Creates a new profile for the given subject. Returns the created `UserProfile` on success, or `null` if a profile already exists.
-* `TryGetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier.
-* `TryGetAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`, because the lookup relies on the unique index for efficient matching. Returns `null` when no matching profile is found.
+* `TryGetAsync(UserSubjectId, CancellationToken)`: Retrieves a profile by subject identifier.
+* `TryGetAsync(AttributeCode, object, CancellationToken)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`, because the lookup relies on the unique index for efficient matching. Returns `null` when no matching profile is found.
 
 </Version>
 
@@ -966,33 +966,33 @@ public interface IUserProfileAdmin
 ```csharp
 public interface IUserProfileAdmin
 {
-    Task<SaveResult<UserSubjectId>> CreateAsync(UserSubjectId subjectId, AttributeValueCollection attributes, Ct ct);
+    Task<SaveResult<UserSubjectId>> CreateAsync(UserSubjectId subjectId, AttributeValueCollection attributes, CancellationToken cancellationToken);
 
-    Task<GetResult<UserProfile>> GetAsync(UserSubjectId subjectId, Ct ct);
+    Task<GetResult<UserProfile>> GetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
-    Task<GetResult<UserProfile>> GetByAttributeAsync(AttributeCode code, object value, Ct ct);
+    Task<GetResult<UserProfile>> GetByAttributeAsync(AttributeCode code, object value, CancellationToken cancellationToken);
 
-    Task<IReadOnlyAttributeSchema> GetSchemaAsync(Ct ct);
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(CancellationToken cancellationToken);
 
-    Task<QueryResult<UserProfile>> QueryAsync(QueryRequest<UserProfileFilter, UserProfileSortField> request, Ct ct);
+    Task<QueryResult<UserProfile>> QueryAsync(QueryRequest<UserProfileFilter, UserProfileSortField> request, CancellationToken cancellationToken);
 
     Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
         QueryRequest<UserProfileFilter, UserProfileSortField> request,
         HashSet<AttributeCode> attributes,
-        Ct ct);
+        CancellationToken cancellationToken);
 
     Task<SaveResult<UserSubjectId>> UpdateAsync(
         UserSubjectId subjectId,
         AttributeValueCollection attributes,
         DataVersion expectedVersion,
-        Ct ct);
+        CancellationToken cancellationToken);
 }
 ```
 
 * `GetSchemaAsync`: Returns the current attribute schema, identical to the self-service variant.
 * `CreateAsync`: Creates a new profile for the given subject. Returns a `SaveResult<UserSubjectId>`; check `IsSuccess` and inspect `Errors` (a list of `StorageError`, for example `StorageErrorCodes.AlreadyExists`) instead of a `null` return.
-* `GetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier, returning a `GetResult<UserProfile>` with `Found`, `Item`, and `Version`.
-* `GetByAttributeAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`. Returns a `GetResult<UserProfile>` with `Found: false` when no matching profile exists.
+* `GetAsync(UserSubjectId, CancellationToken)`: Retrieves a profile by subject identifier, returning a `GetResult<UserProfile>` with `Found`, `Item`, and `Version`.
+* `GetByAttributeAsync(AttributeCode, object, CancellationToken)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`. Returns a `GetResult<UserProfile>` with `Found: false` when no matching profile exists.
 * `UpdateAsync`: Replaces a profile's attributes. Requires `DataVersion expectedVersion` from a prior `GetAsync` for optimistic concurrency, and returns `SaveResult<UserSubjectId>` with a `StorageErrorCodes.VersionConflict` error when the version no longer matches, or a `StorageErrorCodes.NotFound` error when the subject has no profile.
 
 <Version since="8.1">
@@ -1020,16 +1020,16 @@ public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
         string subjectId,
         string email,
         int employeeId,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileAdmin.GetSchemaAsync(ct);
+        var schema = await profileAdmin.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("email"), email);
         attributes.Set(AttributeCode.Create("employee_id"), employeeId);
 
         return await profileAdmin.TryAddAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 ```
@@ -1050,16 +1050,16 @@ public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
         string subjectId,
         string email,
         int employeeId,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileAdmin.GetSchemaAsync(ct);
+        var schema = await profileAdmin.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("email"), email);
         attributes.Set(AttributeCode.Create("employee_id"), employeeId);
 
         return await profileAdmin.CreateAsync(
-            UserSubjectId.Create(subjectId), attributes, ct);
+            UserSubjectId.Create(subjectId), attributes, cancellationToken);
     }
 }
 ```
@@ -1068,7 +1068,7 @@ Check `IsSuccess` instead of a `null` return:
 
 ```csharp
 var provisioningService = new AdminProvisioningService(profileAdmin);
-var result = await provisioningService.ProvisionAsync(subjectId, email, employeeId, ct);
+var result = await provisioningService.ProvisionAsync(subjectId, email, employeeId, cancellationToken);
 
 if (!result.IsSuccess)
 {
@@ -1086,7 +1086,7 @@ if (!result.IsSuccess)
 var profile = await profileAdmin.TryGetAsync(
     AttributeCode.Create("employee_id"),
     42,
-    ct);
+    cancellationToken);
 
 if (profile is not null)
 {
@@ -1102,7 +1102,7 @@ if (profile is not null)
 var result = await profileAdmin.GetByAttributeAsync(
     AttributeCode.Create("employee_id"),
     42,
-    ct);
+    cancellationToken);
 
 if (result.Found)
 {
@@ -1181,12 +1181,12 @@ public interface IUserProfileAdmin
 
     Task<QueryResult<UserProfile>> QueryAsync(
         QueryRequest request,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 
     Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
         QueryRequest request,
         HashSet<AttributeCode> attributes,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -1201,12 +1201,12 @@ public interface IUserProfileAdmin
 
     Task<QueryResult<UserProfile>> QueryAsync(
         QueryRequest<UserProfileFilter, UserProfileSortField> request,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 
     Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
         QueryRequest<UserProfileFilter, UserProfileSortField> request,
         HashSet<AttributeCode> attributes,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -1245,7 +1245,7 @@ using Duende.Storage.Querying;
 using Duende.UserManagement.Profiles;
 
 var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
-var result = await userProfileAdmin.QueryAsync(request, ct);
+var result = await userProfileAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var profile in result.Items)
 {
@@ -1264,7 +1264,7 @@ using Duende.IdentityServer.Models;
 using Duende.UserManagement.Profiles;
 
 var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
-var result = await userProfileAdmin.QueryAsync(request, ct);
+var result = await userProfileAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var profile in result.Results)
 {
@@ -1292,7 +1292,7 @@ var attributes = new HashSet<AttributeCode>
 };
 
 var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
-var projections = await userProfileAdmin.QueryAsync(request, attributes, ct);
+var projections = await userProfileAdmin.QueryAsync(request, attributes, cancellationToken);
 
 foreach (var projection in projections.Items)
 {
@@ -1321,7 +1321,7 @@ var attributes = new HashSet<AttributeCode>
 };
 
 var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
-var projections = await userProfileAdmin.QueryAsync(request, attributes, ct);
+var projections = await userProfileAdmin.QueryAsync(request, attributes, cancellationToken);
 
 foreach (var projection in projections.Results)
 {
@@ -1397,7 +1397,7 @@ var request = new QueryRequest<UserProfileFilter, UserProfileSortField>
     Range = DataRange.FromOffset(0, 50)
 };
 
-var page = await userProfileAdmin.QueryAsync(request, ct);
+var page = await userProfileAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var profile in page.Results)
 {
@@ -1430,7 +1430,7 @@ var request = new QueryRequest<UserProfileFilter, UserProfileSortField>
     Range = DataRange.FromPage(1, 50)
 };
 
-var inactive = await userProfileAdmin.QueryAsync(request, ct);
+var inactive = await userProfileAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var profile in inactive.Results)
 {
@@ -1457,7 +1457,7 @@ using Duende.UserManagement.Profiles;
 
 public class ProfileSchemaSetup(IUserProfileSchemaAdmin schemaAdmin)
 {
-    public async Task InitializeAsync(CancellationToken ct)
+    public async Task InitializeAsync(CancellationToken cancellationToken)
     {
         AttributeDefinition[] definitions =
         [
@@ -1474,7 +1474,7 @@ public class ProfileSchemaSetup(IUserProfileSchemaAdmin schemaAdmin)
 
         foreach (var definition in definitions)
         {
-            if (!await schemaAdmin.TryAddAttributeDefinitionAsync(definition, ct))
+            if (!await schemaAdmin.TryAddAttributeDefinitionAsync(definition, cancellationToken))
             {
                 throw new InvalidOperationException($"Could not add {definition.Code}.");
             }
@@ -1534,9 +1534,9 @@ public class OnboardingHandler(IUserProfileSelfService profileService)
         string givenName,
         string familyName,
         string email,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileService.GetSchemaAsync(ct);
+        var schema = await profileService.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("given_name"), givenName);
@@ -1545,15 +1545,15 @@ public class OnboardingHandler(IUserProfileSelfService profileService)
         attributes.Set(AttributeCode.Create("email_verified"), false);
 
         return await profileService.TryCreateAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 
 public class ProfileReader(IUserProfileSelfService profileService)
 {
-    public async Task PrintAsync(string subjectId, CancellationToken ct)
+    public async Task PrintAsync(string subjectId, CancellationToken cancellationToken)
     {
-        var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), ct);
+        var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), cancellationToken);
 
         if (profile is null)
         {

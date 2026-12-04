@@ -1,7 +1,7 @@
 ---
 title: Recovery Code Authentication
 description: "Implement backup recovery code authentication for MFA in Duende User Management, including code generation, validation, and regeneration."
-date: 2026-10-26
+date: 2026-12-04
 sidebar:
   label: Recovery Codes
   order: 7
@@ -98,7 +98,7 @@ public interface IRecoveryCodeAuthenticator
     Task<bool> TryAuthenticateAsync(
         UserSubjectId subjectId,
         PlainTextRecoveryCode recoveryCode,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -112,7 +112,7 @@ The method verifies the supplied code against stored hashes and, if valid, marks
 // Generate new recovery codes. Invalidates all existing codes
 Task<IReadOnlyCollection<PlainTextRecoveryCode>?> TryCreateRecoveryCodesAsync(
     UserSubjectId subjectId,
-    CancellationToken ct);
+    CancellationToken cancellationToken);
 ```
 
 Returns `null` if code generation fails (for example, when 2FA is not enabled for the user).
@@ -140,7 +140,7 @@ public record PlainTextRecoveryCode
 The `User` object exposes the count of remaining unused recovery codes:
 
 ```csharp
-var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
+var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, cancellationToken);
 
 // Number of unused recovery codes remaining
 int remaining = user.RecoveryCodeCount;
@@ -162,7 +162,7 @@ public async Task<IActionResult> OnPostEnableTotpAsync(string verificationCode)
         TotpDeviceName.Default,
         totpKey,
         PlainTextTotp.Create(verificationCode),
-        ct);
+        cancellationToken);
 
     if (!success)
     {
@@ -171,7 +171,7 @@ public async Task<IActionResult> OnPostEnableTotpAsync(string verificationCode)
 
     // Generate recovery codes after enabling TOTP
     var recoveryCodes = await userAuthenticatorsSelfService.TryCreateRecoveryCodesAsync(
-        subjectId, ct);
+        subjectId, cancellationToken);
 
     if (recoveryCodes == null)
     {
@@ -214,7 +214,7 @@ public async Task<IActionResult> OnPostLoginWithRecoveryCodeAsync(string recover
 
     // Verify and consume the recovery code
     var success = await recoveryCodeAuth.TryAuthenticateAsync(
-        authState.UserId, code, ct);
+        authState.UserId, code, cancellationToken);
 
     if (!success)
     {
@@ -223,7 +223,7 @@ public async Task<IActionResult> OnPostLoginWithRecoveryCodeAsync(string recover
 
     ClearAuthState();
 
-    var user = await userAuthenticatorsSelfService.TryGetAsync(authState.UserId, ct);
+    var user = await userAuthenticatorsSelfService.TryGetAsync(authState.UserId, cancellationToken);
     await SignInWithMfaAsync(user, authState.RememberMe);
 
     // Warn the user if they are running low on codes
@@ -246,7 +246,7 @@ Users can regenerate codes at any time from their account settings. Regeneration
 public async Task<IActionResult> OnPostRegenerateCodesAsync()
 {
     var subjectId = GetCurrentUserId();
-    var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
+    var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, cancellationToken);
 
     // Verify 2FA is enabled before generating codes
     if (user.TotpDeviceNames.Count == 0)
@@ -256,7 +256,7 @@ public async Task<IActionResult> OnPostRegenerateCodesAsync()
 
     // Generate new codes. All old codes are immediately invalidated
     var recoveryCodes = await userAuthenticatorsSelfService.TryCreateRecoveryCodesAsync(
-        subjectId, ct);
+        subjectId, cancellationToken);
 
     if (recoveryCodes == null)
     {
@@ -282,7 +282,7 @@ Show the user how many codes they have remaining and prompt them to regenerate w
 public async Task<IActionResult> OnGetAsync()
 {
     var subjectId = GetCurrentUserId();
-    var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
+    var user = await userAuthenticatorsSelfService.TryGetAsync(subjectId, cancellationToken);
 
     if (user.TotpDeviceNames.Count == 0)
     {

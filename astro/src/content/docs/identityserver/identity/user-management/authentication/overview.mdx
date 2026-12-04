@@ -1,7 +1,7 @@
 ---
 title: Authentication Flows Overview
 description: "Explore authentication flows supported by Duende User Management, including OTP, TOTP, passkeys, passwords, external login, and recovery codes."
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: Overview
   order: 1
@@ -264,13 +264,13 @@ var result = await passwordAuth.TryAuthenticateAsync(
     AttributeCode.Create("email"),
     email,
     NonValidatedPassword.Create(password),
-    ct);
+    cancellationToken);
 
 switch (result)
 {
     case PasswordAuthenticationResult.Success success:
         // Check if user has 2FA enabled
-        var user = await userAuthenticatorsSelfService.TryGetAsync(success.UserSubjectId, ct);
+        var user = await userAuthenticatorsSelfService.TryGetAsync(success.UserSubjectId, cancellationToken);
         if (user?.TotpDeviceNames.Count > 0)
         {
             // Require TOTP verification
