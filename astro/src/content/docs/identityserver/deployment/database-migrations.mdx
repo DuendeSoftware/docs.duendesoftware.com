@@ -46,8 +46,7 @@ commands you run, not in the shape of the pipeline.
 
 Run these stages in order, as a single pipeline, before any new application instance starts serving traffic:
 
-1. **Back up the database.**
-2. **Stop every application instance and background worker, or redirect traffic to a maintenance page.** Scale the
+1. **Stop every application instance and background worker.** Scale the
    application to zero instances, or otherwise make sure no instance is serving requests against the database while
    you migrate it, and let in-flight work finish first. This includes background workers that access the database on
    their own schedule, not only request handling: for example, Entity Framework's
@@ -56,12 +55,13 @@ Run these stages in order, as a single pipeline, before any new application inst
    [Operational Stores](/identityserver/data/providers/duende-storage/getting-started.md#operational-stores).
    A maintenance page redirects user-facing traffic; it doesn't stop a running instance or its background workers, so
    use it alongside stopping those processes, not instead of it.
+2. **Back up the database after all writers have stopped and in-flight work has finished.**
 3. **Migrate and verify the schema.** The commands differ by store; see
    [Duende Storage](#duende-storage) and [Entity Framework](#entity-framework) below.
 4. **Deploy and start the new version.** Its readiness check should confirm the schema is ready before the
    orchestrator sends it traffic; see [Readiness Checks](#readiness-checks) below.
 5. **If migration or verification fails, roll back.** Restore the backup and redeploy the previous application
-   version. Anything written after the backup is lost; this is why stage 2 stops traffic before stage 3 runs.
+   version. Anything written after the backup is lost, so keep all writers stopped until migration and verification succeed.
 
 <Version since="8.1">
 
