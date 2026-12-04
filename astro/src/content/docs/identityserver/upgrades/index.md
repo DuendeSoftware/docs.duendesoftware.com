@@ -36,11 +36,11 @@ Each upgrade guide says whether that release changes stored data.
 ## Upgrading to v8.1
 
 * [**IdentityServer v8.0 to v8.1**](/identityserver/upgrades/v8_0-to-v8_1.md)
+* [**IdentityServer4 to Duende IdentityServer v8.1**](/identityserver/upgrades/identityserver4-to-duende-identityserver-v8.mdx)
 
 ## Upgrading to v8.0
 
 * [**IdentityServer v7.4 to v8.0**](/identityserver/upgrades/v7_4-to-v8_0.md)
-* [**IdentityServer4 to Duende IdentityServer v8**](/identityserver/upgrades/identityserver4-to-duende-identityserver-v8.mdx)
 * [**Migrate from the Rock Solid Knowledge (RSK) SAML addon to Duende IdentityServer built-in SAML support**](/identityserver/upgrades/rsk-saml-to-duende-identityserver.md)
 
 ## Upgrading to v7.0

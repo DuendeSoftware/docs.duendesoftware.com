@@ -1,8 +1,8 @@
 ---
-title: "IdentityServer4 to Duende IdentityServer v8.0"
+title: "IdentityServer4 to Duende IdentityServer v8.1"
 sidebar:
   order: 139
-  label: IdentityServer4 → v8.0
+  label: IdentityServer4 → v8.1
 redirect_from:
   - /identityserver/upgrades/identityserver4-to-duende-identityserver-v7/
 ---
@@ -11,7 +11,7 @@ import { Code } from "@astrojs/starlight/components";
 import { Steps } from "@astrojs/starlight/components";
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-This upgrade guide covers upgrading from IdentityServer4 to Duende IdentityServer v8.0.
+This upgrade guide covers upgrading from IdentityServer4 to Duende IdentityServer v8.1.
 IdentityServer4 reached its end of life (EOL) on December 13, 2022. It is strongly advised to migrate to Duende IdentityServer.
 
 :::tip[IdentityServer4 Migration Analysis]
@@ -332,11 +332,11 @@ With the migration to IdentityServer v4.x complete, you can [upgrade to Duende I
 
 ## IdentityServer4 v4.x to Duende IdentityServer
 
-Upgrading from IdentityServer4 v4.x to Duende IdentityServer v8.0 consists of several tasks: updating the target .NET version, updating NuGet packages, making code changes, and performing database schema migrations.
+Upgrading from IdentityServer4 v4.x to Duende IdentityServer v8.1 consists of several tasks: updating the target .NET version, updating NuGet packages, making code changes, and performing database schema migrations.
 
 ### Step 1: Update the .NET Version
 
-Duende IdentityServer v8.0 targets .NET 10 only. Update the IdentityServer target framework:
+Duende IdentityServer v8.1 targets .NET 10 only. Update the IdentityServer target framework:
 
 ```diff lang="xml" title=".csproj"
 - <TargetFramework>netcoreapp3.1</TargetFramework>
@@ -377,18 +377,18 @@ Make sure to consult the ASP.NET Core migration guides provided by Microsoft.
 
 ### Step 2: Update NuGet Packages
 
-Update the IdentityServer4 dependencies in your IdentityServer host project to Duende IdentityServer v8.0.
+Update the IdentityServer4 dependencies in your IdentityServer host project to Duende IdentityServer v8.1.
 
 ```diff lang="xml" title=".csproj"
 - <PackageReference Include="IdentityServer4" Version="4.1.2" />
-+ <PackageReference Include="Duende.IdentityServer" Version="8.0.*" />
++ <PackageReference Include="Duende.IdentityServer" Version="8.1.*" />
 ```
 
 You'll need to make a similar change for all IdentityServer4 packages, including `IdentityServer4.EntityFramework` and `IdentityServer4.AspNetIdentity`. For example:
 
 ```diff lang="xml" title=".csproj"
 - <PackageReference Include="IdentityServer4.EntityFramework" Version="4.1.2" />
-+ <PackageReference Include="Duende.IdentityServer.EntityFramework" Version="8.0.*" />
++ <PackageReference Include="Duende.IdentityServer.EntityFramework" Version="8.1.*" />
 ```
 
 The IdentityModel package was renamed to Duende IdentityModel and needs updating if you reference it directly:
@@ -453,6 +453,8 @@ In this section, we'll look at updating the database schema based on the stores 
     authorization requests (in seconds) for a client. It is safe to initialize this column to `null` for existing clients, which means the global value is used.
 - A new `PushedAuthorizationRequest` table has been added to store pushed authorization requests.
 - If you are using the SAML 2.0 Identity Provider feature, new configuration tables are required: `SamlServiceProviders`, `SamlAllowedScopes`, `SamlAssertionConsumerServices`, `SamlAuthnContextMappings`, `SamlCertificates`, `SamlClaimMappings`, `SamlRequestedClaimTypes`, and `SamlSingleLogoutServices`. The operational store also gets `SamlSigninStates`, `SamlLogoutSessions`, and `SamlLogoutSessionRequestIndices`.
+- Server-side session updates use optimistic concurrency, which adds a non-null `Version` integer column (default `1`) to the `ServerSideSessions` table.
+- A nullable `MaxPrivateKeyJwtLifetime` integer column is added to the `Clients` table, for the per-client limit on how far in the future a private key JWT client assertion may expire.
 
 You'll need to create two database migrations that update the database schema: one that targets the `PersistedGrantDbContext` (for operational data), and one that targets the `ConfigurationDbContext` (for configuration data).
 Note that you may want to change the database migration paths in the examples below to match your project structure.
@@ -463,8 +465,8 @@ Note that you may want to change the database migration paths in the examples be
 1. Create the migrations for the operational and configuration database context:
 
    ```bash title="Terminal"
-   dotnet ef migrations add UpdateToDuende_v8_0 -c PersistedGrantDbContext -o Data/Migrations/IdentityServer/PersistedGrantDb
-   dotnet ef migrations add UpdateToDuende_v8_0 -c ConfigurationDbContext -o Data/Migrations/IdentityServer/ConfigurationDb
+   dotnet ef migrations add UpdateToDuende_v8_1 -c PersistedGrantDbContext -o Data/Migrations/IdentityServer/PersistedGrantDb
+   dotnet ef migrations add UpdateToDuende_v8_1 -c ConfigurationDbContext -o Data/Migrations/IdentityServer/ConfigurationDb
    ```
 
    :::note
@@ -482,18 +484,32 @@ Note that you may want to change the database migration paths in the examples be
 
 </Steps>
 
+The methods that register the Entity Framework stores have been renamed. Update your registration code:
+
+```diff lang="csharp" title="Program.cs"
+  builder.Services.AddIdentityServer()
+-     .AddConfigurationStore(options => options.ConfigureDbContext = b => b.UseSqlServer(connectionString))
+-     .AddOperationalStore(options => options.ConfigureDbContext = b => b.UseSqlServer(connectionString));
++     .AddEntityFrameworkConfigurationStore(options => options.ConfigureDbContext = b => b.UseSqlServer(connectionString))
++     .AddEntityFrameworkOperationalStore(options => options.ConfigureDbContext = b => b.UseSqlServer(connectionString));
+```
+
 #### Custom Store Implementations
 
-In v8.0, all store and service interface methods now require a `CancellationToken ct` parameter. If you have custom implementations of any IdentityServer store or service interface (such as `IClientStore`, `IResourceStore`, `IPersistedGrantStore`, etc.), you must update every async method signature to include the `CancellationToken ct` parameter.
+All store and service interface methods require a `CancellationToken cancellationToken` parameter. If you have custom implementations of any IdentityServer store or service interface (such as `IClientStore`, `IResourceStore`, `IPersistedGrantStore`, etc.), you must update every async method signature to include the `CancellationToken cancellationToken` parameter.
 
 Additionally, `IClientStore` now includes a new required method:
 
 ```csharp
-IAsyncEnumerable<Client> GetAllClientsAsync(CancellationToken ct);
+IAsyncEnumerable<Client> GetAllClientsAsync(CancellationToken cancellationToken);
 ```
 
 All custom `IClientStore` implementations must add this method. It is used by the Financial-Grade Security and Conformance
 report and configuration validation features. Return an async enumerable of all configured clients.
+
+If you implement your own `IServerSideSessionStore`, `UpdateSessionAsync` returns `Task<bool>`. Atomically compare the submitted `Version` with the stored version, save and increment it only on a match, and return `false` without writing when the session changed or was removed after it was read. See the [server-side session store reference](/identityserver/reference/v8/stores/server-side-sessions.mdx#concurrent-updates).
+
+If you wrap another `ISecretValidator` or `ISecretsListValidator` in a decorator, implement and forward the `ValidateAsync` overload that takes a `SecretValidationContext`. Otherwise per-client settings such as `Client.MaxPrivateKeyJwtLifetime` aren't applied.
 
 ### Step 6: Migrate Signing Keys :badge[Optional]
 
@@ -590,7 +606,7 @@ requires a [license](https://duendesoftware.com/products/identityserver).
 Duende IdentityServer is a Software Development Kit (SDK) that you can use to build your own identity and access management solutions (IAM).
 Being an SDK, there is a lot of potential for customization during the implementation. Depending on your specific project, breaking changes might affect your use of IdentityServer.
 
-As part of your upgrade from IdentityServer4 to Duende IdentityServer v8.0, we recommend reviewing these breaking changes to understand if any of them affect you.
+As part of your upgrade from IdentityServer4 to Duende IdentityServer v8.1, we recommend reviewing these breaking changes to understand if any of them affect you.
 
 ### Changes Introduced in Earlier Duende IdentityServer Versions
 
@@ -620,7 +636,7 @@ The following breaking changes are new in Duende IdentityServer v8.0. For full d
 
 - **`ICache<T>` / `DefaultCache<T>` replaced by `HybridCache`.** Custom `ICache<T>` implementations must be replaced. Built-in caching users are unaffected.
 - **`IClock` replaced by `TimeProvider`.** Replace `IClock` with `System.TimeProvider` and `clock.UtcNow` with `timeProvider.GetUtcNow()`.
-- **`CancellationToken` now required on all interface methods.** All store and service interface async methods require a `CancellationToken ct` parameter. Update all custom implementations.
+- **`CancellationToken` now required on all interface methods.** All store and service interface async methods require a `CancellationToken cancellationToken` parameter. Update all custom implementations.
 - **`ICancellationTokenProvider` removed.** Use the `CancellationToken` passed directly to interface methods instead.
 - **HTTP 303 redirects now unconditional.** POST endpoint redirects always use HTTP 303 per [FAPI 2.0](https://openid.net/specs/fapi-security-profile-2_0.html).
 - **`IClientStore.GetAllClientsAsync` now required.** New method returning `IAsyncEnumerable<Client>`. All custom implementations must add it.
@@ -633,3 +649,20 @@ The following breaking changes are new in Duende IdentityServer v8.0. For full d
 - **`IUserSession`: new SAML session methods.** Three new methods for SAML 2.0 session tracking. Custom implementations must add them (no-op implementations are fine if not using SAML).
 - **DPoP changes in JwtBearer package.** `DPoPExtensions` replaced by `DPoPServiceCollectionExtensions`, with new properties for proof token expiration modes.
 - **`IAuthorizationParametersMessageStore` removed.** This interface and its implementations have been removed. If you used it to pass large authorization parameters, migrate to [Pushed Authorization Requests (PAR)](/identityserver/tokens/par.md).
+
+### Changes Introduced in v8.1
+
+The following breaking changes are new in Duende IdentityServer v8.1. For full details and code examples, see the [v8.0 to v8.1 upgrade guide](/identityserver/upgrades/v8_0-to-v8_1.md).
+
+- **`ServerSideSessions.Version` column and `IServerSideSessionStore.UpdateSessionAsync` signature.** Covered in [Step 5](#step-5-update-database-schema) above.
+- **`Clients.MaxPrivateKeyJwtLifetime` column.** Covered in [Step 5](#step-5-update-database-schema) above.
+- **`AddConfigurationStore` / `AddOperationalStore` renamed.** Use `AddEntityFrameworkConfigurationStore` and `AddEntityFrameworkOperationalStore`.
+- **`ServerSideTicketStore` constructor changed.** It takes an `ISessionReplacementService` instead of an `IPersistedGrantStore`, plus a logger and a `TimeProvider`. Only custom subclasses or direct construction are affected.
+- **Caching store constructors take `CachePolicy<T>` and `IHybridCacheFactory`.** Only custom subclasses or direct registrations of the caching decorators are affected; `AddInMemoryCaching()` and `AddXxxStoreCache<T>()` keep working.
+- **`DataProtectionKeyProtector` constructor requires a `TimeProvider`.**
+- **`KeyManager` is no longer the default `IKeyManager`.** If you cast a resolved `IKeyManager` to `KeyManager`, register it explicitly with `services.AddTransient<IKeyManager, KeyManager>()`. `Caching.CacheLockTimeout` has no effect with the default key manager; use `KeyManagement.KeyCreationLockTimeout` instead.
+- **`QueryResult<T>.HasPrevResults` renamed to `HasPreviousResults`.** This includes `Pages/ServerSideSessions/Index.cshtml` from the UI templates.
+- **New input limits.** `InputLengthRestrictions.Prompt` (default `100`) also caps `suppressed_prompt`. Raise it if you send longer values.
+- **Cookie paths follow the IdentityServer base path.** If you host IdentityServer under a non-empty `PathBase` and use a `__Host-` cookie name, switch to a `__Secure-` name.
+- **Session replacement keeps grants of uncoordinated clients.** When a server-side session is replaced, only grants of clients coordinated with the user session are revoked.
+- **No rolling upgrade.** If several instances share a database, stop them all, migrate, then start the v8.1 instances. See [Deployment: No Rolling Upgrade](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade).
