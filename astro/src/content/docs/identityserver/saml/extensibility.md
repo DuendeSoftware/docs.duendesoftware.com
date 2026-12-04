@@ -618,13 +618,12 @@ For the full interface and the `SamlAuthenticationState` model, see [SAML Sign-i
 
 ### Registration
 
-To use the EF Core store, call `AddOperationalStore()` (named `AddEntityFrameworkOperationalStore()` since
-IdentityServer 8.1; `AddOperationalStore()` still works but is marked obsolete) as part of your IdentityServer setup:
+To use the EF Core store, call `AddEntityFrameworkOperationalStore()` as part of your IdentityServer setup (`AddOperationalStore()` before 8.1; it still works in 8.1 but is marked obsolete):
 
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
-    .AddOperationalStore(options => { /* ... */ })
+    .AddEntityFrameworkOperationalStore(options => { /* ... */ })
     .AddSaml();
 ```
 

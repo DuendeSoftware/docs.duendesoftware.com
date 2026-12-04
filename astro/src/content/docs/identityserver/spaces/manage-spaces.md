@@ -25,7 +25,8 @@ expectedVersion, CancellationToken cancellationToken)` with the `DataVersion` fr
 var current = await spaceAdmin.GetAsync(spaceId, cancellationToken);
 if (!current.Found)
 {
-    // handle not found
+    // handle not found, for example return a 404
+    return;
 }
 
 var update = current.Item.ToUpdate();

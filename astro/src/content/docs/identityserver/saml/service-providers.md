@@ -68,13 +68,13 @@ The in-memory store validates each SP when you add it. Duplicate entity IDs thro
 
 ## Entity Framework Core Store
 
-In production you'll usually keep your service providers in a database. The `Duende.IdentityServer.EntityFramework` package includes an EF Core store for that, and `AddConfigurationStore()` (named `AddEntityFrameworkConfigurationStore()` since IdentityServer 8.1; `AddConfigurationStore()` still works but is marked obsolete) registers it, so your SPs live next to the rest of your IdentityServer configuration:
+In production you'll usually keep your service providers in a database. The `Duende.IdentityServer.EntityFramework` package includes an EF Core store for that, and `AddEntityFrameworkConfigurationStore()` registers it (`AddConfigurationStore()` before 8.1; it still works in 8.1 but is marked obsolete), so your SPs live next to the rest of your IdentityServer configuration:
 
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
     .AddSaml()
-    .AddConfigurationStore(options =>
+    .AddEntityFrameworkConfigurationStore(options =>
     {
         options.ConfigureDbContext = b =>
             b.UseSqlServer(connectionString);

@@ -150,6 +150,24 @@ also implements the server-side session store and the other operational stores.
 When using the EntityFramework Core operational store, it will be necessary to indicate that server-side sessions need to be used with the call to the `AddServerSideSessions` fluent API.
 For example:
 
+<Version since="8.1">
+
+```csharp
+// Program.cs
+builder.Services.AddIdentityServer()
+    .AddServerSideSessions()
+    .AddEntityFrameworkOperationalStore(options =>
+    {
+       // ...
+    });
+```
+
+`AddOperationalStore` still works but is marked obsolete.
+
+</Version>
+
+<Version until="8.1">
+
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
@@ -160,7 +178,6 @@ builder.Services.AddIdentityServer()
     });
 ```
 
-`AddOperationalStore` is named `AddEntityFrameworkOperationalStore` since IdentityServer 8.1; `AddOperationalStore`
-still works but is marked obsolete.
+</Version>
 
 </Version>

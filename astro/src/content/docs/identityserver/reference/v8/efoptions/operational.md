@@ -14,13 +14,12 @@ redirect_from:
 These options are configurable when using the Entity Framework Core for
 the [operational store](/identityserver/data/operational.md):
 
-You set the options at startup time in your `AddOperationalStore` method (named `AddEntityFrameworkOperationalStore`
-since IdentityServer 8.1; `AddOperationalStore` still works but is marked obsolete):
+You set the options at startup time in your `AddEntityFrameworkOperationalStore` method. On IdentityServer versions before 8.1, call `AddOperationalStore` instead. It still works in 8.1 but is marked obsolete.
 
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
-    .AddOperationalStore(options =>
+    .AddEntityFrameworkOperationalStore(options =>
     {
         // configure options here..
     })
