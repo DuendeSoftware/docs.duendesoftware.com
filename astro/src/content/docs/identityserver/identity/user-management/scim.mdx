@@ -253,6 +253,8 @@ _ = identityServer.AddUserManagement(users => users
 `ClientMatchesSpace` stands for your own check, for example comparing the token's `client_id` with the client you
 registered for the current space.
 
+
+IdentityServer logs a warning at startup for each custom policy that replaces a built-in SCIM policy, so you can confirm which policies are active. See [Troubleshooting](#troubleshooting).
 ## Connecting A SCIM Client
 
 Configure the identity provider or directory with:
@@ -390,6 +392,7 @@ The `Duende.UserManagement.Scim` category tree logs most provisioning failures, 
 
 **`Warning`**
 
+* At startup, for each custom authorization policy that replaces the built-in read or write policy, with the policy name. This is expected when you configure a custom policy. Check that the policy requires the `scim` scope and an authentication scheme that validates the token.
 * Each failed operation inside a `/scim/Bulk` request, with its operation index, method, path, `bulkId`, SCIM error type, and detail.
 
 **`Debug`/`Trace`**
@@ -415,7 +418,9 @@ If your minimum log level is `Warning` or higher, set both categories to `Inform
 If you use Serilog, add the same categories under `Serilog:MinimumLevel:Override`.
 
 :::caution
-At `Trace`, SCIM request logs include the request's values, which can contain personal data. Keep this level enabled only while you troubleshoot, and not in production.
+SCIM logs can contain personal data. At `Information`, failed user requests include the `userName` and `externalId`,
+and rejected filters include the filter's values. At `Trace`, request logs include every value in the request.
+Passwords are always redacted. Keep `Trace` enabled only while you troubleshoot, and not in production.
 :::
 
 ## Sample
