@@ -93,92 +93,8 @@ When you register Spaces with `AddSpaces()` without calling `AddOperationalStora
 operational stores keep separate data per space. See [In-Memory Stores](/identityserver/data/providers/in-memory.mdx#operational-data)
 for details and limitations.
 
-Use `ISpaceAdmin` from a protected administration path to create and manage spaces. IdentityServer assigns each new
-space its pool, and a space's pool can't be changed after it's created. Authorize and audit space administration as
-changes to a security boundary, and reserve deletion for deliberate deprovisioning.
-
-### Space Lifecycle: Delete, Undelete, and Purge
-
-`ISpaceAdmin` manages the end of a space's life, through delete, undelete, and purge operations. Each method returns a
-`SaveResult<SpaceId>`. Check its success state instead of assuming the call worked.
-
-1. `DeleteAsync(SpaceId id, CancellationToken cancellationToken)` soft deletes the space. Its pool data is retained, but blocked from reads and writes.
-   The space's match patterns and pool ID stay reserved, so no other space can claim them.
-   Deleting a space that is already deleted succeeds without changing anything. It fails with `not_found` for an
-   unknown space and with `version_conflict` when the space was modified concurrently.
-2. `UndeleteAsync(SpaceId id, CancellationToken cancellationToken)` restores a deleted space to active, along with its matching
-   rules. Calling it on a space that is already active succeeds without changing anything.
-3. `PurgeAsync(SpaceId id, CancellationToken cancellationToken)` permanently removes the space. It purges all data in the space's
-   storage pool and then deletes the space record. A purge can't be undone. It releases the space's match patterns so
-   another space can claim them. Automatic assignment never reuses a purged pool ID. A caller can still choose it
-   explicitly on a later `CreateAsync`. Do that only if you are sure the purge removed every row, because residual
-   data would become visible to the new space.
-
-`PurgeAsync` is only valid for a space that you already deleted with `DeleteAsync`. Otherwise it returns a failed
-result and doesn't throw:
-
-| Situation                                              | Failure                                                                            |
-|--------------------------------------------------------|------------------------------------------------------------------------------------|
-| The space doesn't exist or is already purged           | `not_found`                                                                        |
-| The space is still active                              | `validation_failed`, asking you to call `DeleteAsync` first. No data is removed.   |
-| The space uses the reserved Default or Management pool | `validation_failed`. No data is removed.                                           |
-| Purging failed in one or more storage instances        | `purge_incomplete`. The space record is kept, so call `PurgeAsync` again to retry. |
-| The space was modified concurrently                    | `version_conflict`. The pool data may already be removed.                          |
-
-`PurgeAsync` purges the space's pool from every registered storage instance. If any instance fails, it returns
-`purge_incomplete` and keeps the deleted space record, match patterns, and pool ID reserved so the operation can be
-retried. Data may already have been removed from instances that succeeded.
-
-#### Undelete Failures
-
-`UndeleteAsync` returns a failed result and leaves the space deleted in these cases:
-
-| Error code          | Cause                                                                                                                                                                                          |
-|---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `eav_conflict`      | Another space has claimed a unique extended property value that the deleted space held. You get one error per conflicting value, naming the attribute, the value, and the space that holds it. |
-| `validation_failed` | Another space now uses one of the space's origins with a different path configuration (with a path where the deleted space has none, or the other way around).                                 |
-| `version_conflict`  | The space was modified concurrently.                                                                                                                                                           |
-| `not_found`         | The space was never created or has already been purged.                                                                                                                                        |
-
-An attribute the current schema no longer defines, or a stored value that no longer fits it, doesn't make
-`UndeleteAsync` fail. It restores the space with what still fits the schema and logs what it left out, the same way
-any other read of an entity with drifted extended properties does. It runs no required-attribute check: a restored
-space can be missing a required attribute until a later `UpdateAsync` call, which does run the check. See
-[Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas.md#validation-on-save-and-after-a-schema-change).
-
-An undelete never partially restores a space on any of the failures above. It either fully succeeds or leaves the space deleted.
-
-Deleting a space releases its unique extended property values so other spaces can claim them. That's why a later
-`UndeleteAsync` can fail with `eav_conflict`.
-
-### Update a Space
-
-Use `ISpaceAdmin` to change a space's name, enabled state, match patterns or extended properties. Call
-`GetAsync(SpaceId id, CancellationToken cancellationToken)` to get the current `SpaceConfiguration`, call its `ToUpdate()` method to
-get a mutable `UpdateSpace`, change what you need, then call `UpdateAsync(SpaceId id, UpdateSpace space, DataVersion
-expectedVersion, CancellationToken cancellationToken)` with the `DataVersion` from the `SpaceConfiguration` you read:
-
-```csharp
-var current = await spaceAdmin.GetAsync(spaceId, cancellationToken);
-if (!current.Found)
-{
-    // handle not found
-}
-
-var update = current.Item.ToUpdate();
-update.Enabled = false;
-
-var result = await spaceAdmin.UpdateAsync(spaceId, update, current.Version, cancellationToken);
-if (!result.IsSuccess)
-{
-    // handle the failure, for example version_conflict
-}
-```
-
-`UpdateAsync` fails with `version_conflict` when the space was modified since you read it. `SpaceConfiguration.PoolId`
-is immutable: `UpdateSpace` doesn't expose a `PoolId` property, so a pool can never change after the space is created.
-`CreateSpace`, which `CreateAsync` takes, has the same `Name`, `Enabled`, `MatchPatterns` and `ExtendedProperties`
-properties as `UpdateSpace`, plus an optional `PoolId` you can set when creating a space.
+See [Manage Spaces](/identityserver/spaces/manage-spaces.md) for how to update a space and for its delete, undelete and
+purge lifecycle.
 
 ## How Spaces Resolve Incoming Requests
 
@@ -242,93 +158,8 @@ If users must be shared across spaces, use a deliberately separate user director
 
 ## Cookies and Space Paths
 
-In a path-based space, IdentityServer sets the `Path` of its cookies to that space's path. For this to work, call
-`UseSpaceResolution()` before `UseIdentityServer()`. Don't use a `__Host-` name for the cookies IdentityServer wraps,
-because that prefix requires `Path=/` (see [Using the __Host- Prefix](#using-the-__host--prefix)).
-
-The cookie `Path` is IdentityServer's base path on each request, which is the hosting `PathBase` plus the matched space
-path. For a space at `/space-a` hosted under `/host`, the path is `/host/space-a`. Spaces matched by origin only have no
-space path, so their cookies use the hosting `PathBase`, or `/` when it is empty.
-
-`UseIdentityServer()` records the request's `PathBase` as the base path, and `UseSpaceResolution()` is what adds the
-matched space path to `PathBase`. If space resolution runs after `UseIdentityServer()`, or not at all, the cookie path
-is only the hosting `PathBase`, or `/` when it is empty.
-
-### Why Cookies Are Scoped to the Path
-
-Path-based spaces share one host name. If their cookies used `Path=/`, the browser would send each space's cookies to
-every other space on that host, and all spaces would share a single session cookie. Signing in to space B would replace
-the session cookie of space A. With `PartitionDataProtection` set to `false` and a self-contained session cookie, space
-B could also accept the cookie from space A. With server-side sessions, the session is stored per space, so space B
-can't find a session created in space A. Scoping the cookies to the space path gives each space its own cookies, so the
-browser doesn't send one space's session to another space and one space's sign-in doesn't replace another's.
-
-The same reasoning applies when you host IdentityServer under a `PathBase` without Spaces. Hosting under a path usually
-means other applications share the host name. Scoping IdentityServer's cookies to its base path keeps browsers from
-sending them to those applications, and avoids accidental collisions with cookies of the same name.
-
-Path scoping isn't a security boundary. Any application on the same host can set a cookie with the same name and path,
-and cookies scoped to a parent path are also sent to nested paths. Don't host untrusted applications on the same host
-name as IdentityServer.
-
-### Cookies Scoped to the Space Path
-
-IdentityServer sets the space path on these cookies:
-
-* The session cookie. It uses the `idsrv` scheme by default. If you set
-  `IdentityServerOptions.Authentication.CookieAuthenticationScheme`, or rely on the default authenticate or default
-  scheme, that scheme's cookie is used instead, for example ASP.NET Core Identity's `Identity.Application`.
-* The `idsrv.external` cookie for external authentication.
-* The temporary message cookies that carry state between pages, such as consent.
-* The check-session cookie, `idsrv.session` by default.
-
-The check-session cookie is only issued when `Endpoints.EnableCheckSessionEndpoint` is enabled. Its name comes from
-`Authentication.CheckSessionCookieName`, and it keeps using `Domain` and `SameSite` from
-`Authentication.CheckSessionCookieDomain` and `Authentication.CheckSessionCookieSameSiteMode`.
-
-Your other application cookies, and the correlation and nonce cookies of external handlers such as OpenID Connect, are
-not changed.
-
-### Customizing the Session Cookie
-
-For the session cookie, the `idsrv.external` cookie and the cookie of the configured scheme, IdentityServer replaces
-`options.Cookie` on the cookie authentication options with a wrapper around your `CookieBuilder`. The wrapper passes
-`Name`, `Domain`, `SameSite`, `HttpOnly`, `Secure` and your other settings through and replaces only `Path`. A `Path`
-you set on `options.Cookie` is ignored for these cookies. Cookie extensions you add to the wrapper are copied into the
-cookie it builds.
-
-If your code assigns a new `CookieBuilder` to `options.Cookie` after IdentityServer has wrapped it, the new builder
-isn't wrapped. IdentityServer then doesn't set the space path on that cookie.
-
-### Using the __Host- Prefix
-
-:::caution[Don't use the __Host- cookie name prefix with a non-root cookie path]
-The `__Host-` prefix requires the cookie path to be `/`. IdentityServer checks the name of the session cookie, the
-`idsrv.external` cookie and the cookie of the configured scheme. If the name starts with `__Host-` and the resolved
-path for the request isn't `/`, IdentityServer throws an `InvalidOperationException` before it issues the cookie.
-:::
-
-You get this exception in any path-based space, because the cookie path is the space path. You also get it when the
-hosting `PathBase` isn't empty, for example when IdentityServer runs under `/host`. That applies to origin-only spaces
-and to apps that don't use Spaces at all. The message starts with:
-
-```text
-Cookie '<name>' uses the '__Host-' prefix, which requires the cookie path to be '/', but the resolved IdentityServer cookie path is '<path>'.
-```
-
-Use the `__Secure-` prefix instead. It still enforces `Secure` but permits non-root paths.
-
-IdentityServer doesn't run this check for the check-session cookie or the message cookies. They get the same path as
-the other cookies.
-
-### Existing Cookies
-
-IdentityServer doesn't migrate or remove existing cookies. Cookies issued with `Path=/` before IdentityServer scoped
-cookies to the base path stay in the browser until they expire. Browsers still send them to every path, and they can
-exist next to a new cookie with the same name. Changing the path alone doesn't end existing sessions. In a named space
-with data protection partitioning enabled, an older cookie can't be read, so the user signs in again. Otherwise, the
-older cookie can still be accepted. If existing sessions must end, end them explicitly, for example by changing the
-session cookie name.
+See [Cookies In Spaces](/identityserver/spaces/cookies.md) for how IdentityServer scopes its cookies to a space's
+path, customizing the session cookie, the `__Host-` prefix, and existing cookies.
 
 ## What Spaces Does Not Isolate
 
@@ -357,26 +188,10 @@ Shared keys with a separate issuer per space is a valid trade-off, because the i
 key management and the file-system key store. A custom signing key store doesn't trigger the warning.
 :::
 
-To inject the Spaces cache into an application service, use its service key:
-
-```csharp
-// CachedService.cs
-using Duende.Spaces;
-using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.DependencyInjection;
-
-public sealed class CachedService(
-    [FromKeyedServices(SpacesServiceProviderKeys.SpacesCache)] HybridCache cache)
-{
-}
-```
-
-By default, Spaces partitions Data Protection by space: `SpacesOptions.PartitionDataProtection` is `true`, and a
-protector obtained from the app's `IDataProtectionProvider` binds to the space resolved at the time you call `Protect`
-or `Unprotect`. Data that must be shared across every space, such as IdentityServer's signing keys, uses
-`IUnpartitionedDataProtectionSource.GetUnpartitioned()` (or the `GetUnpartitioned()` extension on
-`IDataProtectionProvider`/`IDataProtector`) to opt out of partitioning for that specific protector. See
-[Data Protection](/general/data-protection.md) for more on how providers and protectors work.
+See [Data Protection In Spaces](/identityserver/spaces/data-protection.md) for how Spaces partitions
+`IDataProtectionProvider` and how to opt a protector out with `GetUnpartitioned()`. See
+[Reading And Setting The Current Space](/identityserver/spaces/space-context.md#inject-the-spaces-cache) for how to
+inject the Spaces `HybridCache` into an application service.
 
 Your administration system must authorize operators for the specific spaces they manage. Never trust a space identifier
 supplied by a client without allowing the resolution middleware to validate it against a configured match pattern.

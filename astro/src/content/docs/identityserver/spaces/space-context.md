@@ -189,6 +189,22 @@ public class PoolLookupJob(ISpaceContextAccessor accessor, ISpaceStore store)
 }
 ```
 
+## Inject The Spaces Cache
+
+To inject the Spaces cache into an application service, use its service key:
+
+```csharp
+// CachedService.cs
+using Duende.Spaces;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
+
+public sealed class CachedService(
+    [FromKeyedServices(SpacesServiceProviderKeys.SpacesCache)] HybridCache cache)
+{
+}
+```
+
 ## Well-Known Space IDs
 
 `SpaceId` has two fixed values:
