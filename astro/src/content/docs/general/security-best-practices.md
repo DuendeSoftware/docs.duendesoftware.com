@@ -77,8 +77,7 @@ or [Trivy](https://trivy.dev/).
 The SBOM is stored inside the package at `sbom/bom.cdx.json`. Because the SBOM is part of the
 package, it is covered by the package's [signature](#package-signing).
 
-SBOMs are included in packages released after December 2026 / Duende IdentityServer 8.1. Older package versions,
-including patch releases of older major versions, may not include an SBOM.
+SBOMs are included in packages released from December 2026 onward, including Duende IdentityServer 8.1. Older package versions, including patch releases of older major versions, may not include an SBOM.
 
 ### Extracting The SBOM
 
