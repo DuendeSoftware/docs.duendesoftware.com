@@ -1,6 +1,7 @@
 ---
 title: "Signing Key Store"
 description: Documentation for the ISigningKeyStore interface which manages the storage, retrieval, and deletion of cryptographic keys used for signing tokens.
+date: 2026-12-04
 sidebar:
   label: Signing Key
   order: 90
@@ -9,6 +10,8 @@ redirect_from:
   - /identityserver/v6/reference/stores/signing_key_store/
   - /identityserver/reference/stores/signing-key-store/
 ---
+
+import Version from "~/components/Version.astro";
 
 #### Duende.IdentityServer.Stores.ISigningKeyStore
 
@@ -94,3 +97,16 @@ public class SerializedKey
 The `Data` property contains a copy of all the values (and more) and is considered authoritative by IdentityServer,
 thus most of the other property values are considered informational and read-only.
 :::
+
+<Version since="8.1">
+
+When [Spaces](/identityserver/spaces/index.mdx) is enabled, a custom `ISigningKeyStore` must keep keys per space,
+treating work that runs without a space as the Default space, the same convention Spaces-aware storage follows.
+IdentityServer resolves one store instance and caches keys and synchronizes their creation per space to match; the
+store itself is responsible for partitioning what it loads, stores, and deletes by the current space. There is no
+startup validation for this: a store that keeps a single, unpartitioned set of keys will not be rejected, but spaces
+will see each other's signing keys. See
+[Key Creation Across Nodes](/identityserver/fundamentals/key-management.mdx#key-creation-across-nodes) for how the
+per-space creation lock works with this.
+
+</Version>
