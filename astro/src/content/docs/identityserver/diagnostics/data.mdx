@@ -1,6 +1,6 @@
 ---
 title: Diagnostics Data
-date: 2026-11-18
+date: 2026-12-04
 sidebar:
   label: Diagnostics Data
   order: 16
@@ -10,6 +10,7 @@ versions:
 
 import { Code } from "@astrojs/starlight/components";
 import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Version from "~/components/Version.astro";
 
 To make troubleshooting easier, newer versions of IdentityServer can collect important configuration and operational
 diagnostics data from your IdentityServer host.
@@ -48,6 +49,34 @@ The diagnostics data contains the following information:
   * Identity resources
   * API resources
   * API scopes
+
+<Version since="8.1">
+
+When the host registers User Management, Spaces or Duende Storage, the diagnostics data gets an extra section for
+each. A host that doesn't use one of them gets no section for it.
+
+* **User Management** (present when `AddUserManagement(...)` was called): the licensed User Management features used
+  since the process started (profiles, roles and groups, OTP, TOTP, passkeys, recovery codes, password sign-in,
+  external IdP linking, self-service, administration, registration, inbound SCIM), the last counted total user count,
+  the effective password, passkey, TOTP, recovery code and throttling policies, the registered one-time code
+  dispatchers, the registered password validators, password hash algorithms, passkey attestation trust policies,
+  signature verifiers and attestation format validators, the SCIM configuration when SCIM is enabled, and which
+  User Management extension points the host replaced.
+* **Spaces** (present when `AddSpaces(...)` was called): whether Spaces was used, the last counted active space
+  count, the effective `SpacesOptions`, and whether the host replaced `ISpaceStore`.
+* **Storage** (present when a Duende Storage instance is configured): each configured storage instance's id, storage
+  engine, engine package version, and the data categories mapped to it.
+
+The existing License Usage Summary section also gets SKU ids next to its existing name lists (`FeatureSkusUsed` next
+to `FeaturesUsed`, `EntitledSkuIds` next to `EntitledSkus`), including the User Management and Spaces features used.
+
+None of these sections carry personal data (user names, e-mail addresses, profile values, space names), one-time
+code mail settings, SCIM OAuth settings, or secrets such as connection strings.
+
+If a section fails to collect its data, that failure doesn't stop the rest of the summary: the failed section is
+left out, and its type name is listed under a top-level `FailedDiagnosticEntries` array.
+
+</Version>
 
 Diagnostics data [is formatted as JSON](#diagnostics-data-format).
 
