@@ -92,7 +92,7 @@ public async Task OnGet()
 {
     var tokenInfo = await HttpContext.GetUserAccessTokenAsync();
     var client = new HttpClient();
-    client.SetBearerToken(tokenInfo.AccessToken!);
+    client.SetBearerToken(tokenInfo.Token!.AccessToken);
 
     var content = await client.GetStringAsync("https://localhost:6001/identity");
 
