@@ -152,8 +152,10 @@ The Entity Framework CLI internally starts up `IdentityServer` for a short time 
 to read your database configuration. After it has read the configuration, it shuts
 `IdentityServer` down by throwing a `HostAbortedException` exception. We expect this
 exception to be unhandled and therefore stop `IdentityServer`. Since it is expected, it
-should not be logged as a fatal error. The `duende-is-empty` template already takes care
-of this in `src/IdentityServer/Program.cs`, so you don't need to change anything:
+should not be logged as a fatal error. The current `duende-is-empty` template already takes care
+of this in `src/IdentityServer/Program.cs`. If your catch clause does not exclude
+`HostAbortedException` (for example, when using the Quickstart 3 reference implementation),
+update it to match the example below; otherwise, no change is needed:
 
 ```csharp
 catch (Exception ex) when (ex is not HostAbortedException)
