@@ -861,8 +861,8 @@ Settings for [server-side sessions](/identityserver/ui/server-side-sessions/inde
 
 ## Background Job Leases
 
-`BackgroundJobLeaseOptions` is exposed through the `Lease` property on `OutboxProcessorOptions`,
-`StoragePurgeOptions`, and `ServerSideSessionOptions`. These settings coordinate jobs across nodes only when Duende
+`BackgroundJobLeaseOptions` is exposed through the `Lease` property on `StoragePurgeOptions` and
+`ServerSideSessionOptions`. These settings coordinate jobs across nodes only when Duende
 Storage's default instance or Spaces is registered. Without either, the options have no effect.
 
 * **`LeaseDuration`**: Defaults to three times the job's run interval, clamped to 30 seconds through 5 minutes. A
@@ -871,8 +871,7 @@ Storage's default instance or Spaces is registered. Without either, the options 
 * **`CancelBeforeExpiry`**: Defaults to the greater of one tenth of `LeaseDuration` and 5 seconds. It must exceed the
   clock skew between nodes; IdentityServer does not validate the cluster's clock skew.
 
-Invalid combinations are clamped automatically and logged once as a warning. Outbox delivery remains at-least-once;
-retry counts reset when another node takes over the lease.
+Invalid combinations are clamped automatically and logged once as a warning.
 
 </Version>
 

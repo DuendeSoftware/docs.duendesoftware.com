@@ -34,13 +34,12 @@ User accounts and credentials are a separate concern. They live in a user store 
 
 When Duende Storage's default instance or Spaces is registered, IdentityServer coordinates
 [signing-key creation per space](/identityserver/fundamentals/key-management.mdx#key-creation-across-nodes)
-and coordinates the outbox processor, Storage purge, and server-side session cleanup across nodes. The distributed
+and coordinates Storage purge and server-side session cleanup across nodes. The distributed
 signing-key lease is separate from the background-job leases.
 
-The background-job lease settings on `OutboxProcessorOptions`, `StoragePurgeOptions`, and `ServerSideSessionOptions`
+The background-job lease settings on `StoragePurgeOptions` and `ServerSideSessionOptions`
 only apply when distributed coordination is active. Configure each job's `Lease.CancelBeforeExpiry` to exceed the
-maximum clock skew between nodes. This setting applies to the job lease, not the signing-key lease. A new node that
-takes over an outbox lease starts with fresh per-event retry counts, so processing remains at-least-once across handover.
+maximum clock skew between nodes. This setting applies to the job lease, not the signing-key lease.
 
 See [Background Job Lease Options](/identityserver/reference/v8/options.mdx#background-job-leases).
 
