@@ -186,16 +186,16 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      # Replace with your hosting platform's command to stop every instance and
+      # background worker, and wait for in-flight work to finish.
+      - name: Stop the application
+        run: |
+          echo "TODO: stop every application instance and background worker, and wait for in-flight work to finish"
+
       # Replace with your database engine's backup command.
       - name: Back up the database
         run: |
-          echo "TODO: back up the database before migrating"
-
-      # Replace with your hosting platform's command to stop every instance and
-      # background worker, for example scaling the application to zero instances.
-      - name: Stop the application
-        run: |
-          echo "TODO: stop every application instance and background worker"
+          echo "TODO: back up the database after all writers have stopped"
 
       # --- Option A: Duende Storage ---
       # This runner has no restored application project for the CLI to read the
