@@ -1,7 +1,7 @@
 ---
 title: "Refreshing a Token"
 description: "Documentation for refresh token management in IdentityServer, including requesting, using and securing refresh tokens for long-lived access to resources"
-date: 2026-12-03
+date: 2026-12-04
 sidebar:
   label: Refreshes
   order: 20
@@ -20,7 +20,7 @@ Refresh tokens are also part of [what gets cleaned up at logout](/identityserver
 
 Since this is a privileged operation, the clients needs to be explicitly authorized to be able to use refresh tokens by
 setting the `AllowOfflineAccess` property to `true`. See
-the [client reference](/identityserver/reference/v8/models/client.mdx#refresh-token) section for additional refresh token
+the [client reference](/identityserver/reference/v8/models/client.md#refresh-token) section for additional refresh token
 related settings.
 
 Refresh tokens are supported for the following flows: authorization code, hybrid and resource owner password credential
@@ -194,20 +194,13 @@ On the server, you'll need a robust synchronization across instances (e.g. using
 On the client, refresh operations will have to be coordinated to not end up with invalid refresh tokens
 (e.g. when multiple client instances refresh in an uncontrolled way).
 
-Replay detection takes two steps, and you need both:
+Implementing replay detection can be done in a similar way to [accepting consumed tokens](#accepting-consumed-tokens). Extending the
+`AcceptConsumedTokenAsync` method of the `DefaultRefreshTokenService`, you can add the additional revocation or alerting
+behavior that you choose. Depending on your scenario, overriding the `CreateRefreshTokenAsync`,
+`ValidateRefreshTokenAsync` and `UpdateRefreshTokenAsync` methods may also be desired.
 
-1. **Let consumed tokens reach validation.** By default, `DefaultRefreshTokenService` rejects a consumed token in
-   `AcceptConsumedTokenAsync`, before your custom validator runs, so the validator never sees a replay. Override
-   `AcceptConsumedTokenAsync` to return `true`, without any other side effects. This method runs before the token
-   request validator checks the refresh token's DPoP or mTLS binding, so don't revoke anything here.
-2. **Revoke and reject in an `ICustomTokenRequestValidator`.** It runs after the binding has been validated. If the
-   refresh token is consumed, revoke the grants you want to end and reject the request with `invalid_grant`, so the
-   replayed token never produces new tokens.
-
-:::caution[Implement both steps together]
-If you only accept consumed tokens (step 1) without rejecting them in step 2, a replayed refresh token gets new
-tokens.
-:::
+For example, a custom `IRefreshTokenService` can accept consumed tokens without any side effects, and leave the actual
+revocation to an `ICustomTokenRequestValidator`, which runs after the token's DPoP or mTLS binding has been validated:
 
 ```csharp title="RefreshTokenReplayDetection.cs"
 using Duende.IdentityModel;
@@ -217,7 +210,7 @@ using Duende.IdentityServer.Stores;
 using Duende.IdentityServer.Stores.Serialization;
 using Duende.IdentityServer.Validation;
 
-// Step 1: let consumed tokens through to validation, without side effects.
+// Let consumed tokens through to validation, without side effects.
 public class ReplayAwareRefreshTokenService(
     IRefreshTokenStore refreshTokenStore,
     IProfileService profile,
@@ -229,10 +222,10 @@ public class ReplayAwareRefreshTokenService(
     protected override Task<bool> AcceptConsumedTokenAsync(RefreshToken refreshToken) => Task.FromResult(true);
 }
 
-// Step 2: after the binding is validated, revoke and reject a replayed token.
+// After the binding is validated, revoke and reject a replayed token.
 public class RefreshTokenReplayValidator(IPersistedGrantService grants) : ICustomTokenRequestValidator
 {
-    public async Task ValidateAsync(CustomTokenRequestValidationContext context, CancellationToken ct)
+    public async Task ValidateAsync(CustomTokenRequestValidationContext context, CancellationToken cancellationToken)
     {
         var request = context.Result!.ValidatedRequest;
         if (request.GrantType != OidcConstants.GrantTypes.RefreshToken ||
@@ -244,8 +237,9 @@ public class RefreshTokenReplayValidator(IPersistedGrantService grants) : ICusto
         var token = request.RefreshToken;
         if (token.SubjectId is { } subjectId)
         {
-            // End the grants of this client for this session.
-            await grants.RemoveAllGrantsAsync(subjectId, ct, token.ClientId, token.SessionId);
+            // Revoking the client's grants for this session is one option. You can also revoke only the
+            // session, all of the user's grants, or skip revocation and only raise an alert.
+            await grants.RemoveAllGrantsAsync(subjectId, cancellationToken, token.ClientId, token.SessionId);
         }
 
         context.Result = new TokenRequestValidationResult(request, OidcConstants.TokenErrors.InvalidGrant);
@@ -253,13 +247,16 @@ public class RefreshTokenReplayValidator(IPersistedGrantService grants) : ICusto
 }
 ```
 
-Register both. Register the refresh token service before `AddServerSideSessions()`, which wraps the registered service:
+Register both, with the refresh token service registered before `AddIdentityServer()` and `AddServerSideSessions()`,
+since `AddServerSideSessions()` decorates the registered `IRefreshTokenService`:
 
 ```csharp title="Program.cs"
 builder.Services.AddTransient<IRefreshTokenService, ReplayAwareRefreshTokenService>();
 
+// Register the custom IRefreshTokenService above before calling AddServerSideSessions(), which
+// wraps whichever IRefreshTokenService is already registered.
 builder.Services.AddIdentityServer()
-    .AddServerSideSessions() // if you use server-side sessions, call it after registering the service above
+    .AddServerSideSessions()
     .AddCustomTokenRequestValidator<RefreshTokenReplayValidator>();
 ```
 
@@ -280,7 +277,7 @@ after the binding check:
    issues new tokens for the old refresh token.
 
 The options that interact with accepting consumed tokens also interact with replay detection.
-The `PersistentGrantOptions.DeleteOneTimeOnlyRefreshTokensOnUse` flag needs to be disabled so that used tokens persist
+The `PersistentGrantOptions.DeleteOneTimeOnlyRefreshTokensOnUse` flag needs to be disabled so that used tokens persist 
 and can be used to detect replays. The cleanup job should also be configured to not delete consumed
 tokens.
 
