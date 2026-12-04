@@ -1,7 +1,7 @@
 ---
 title: "IdentityServer Spaces"
-description: "Run multiple isolated IdentityServer security domains in a single deployment using Spaces with per-tenant configuration and operational data"
-date: 2026-11-10
+description: "Serve several isolated IdentityServer environments, such as customers or regions, from one deployment with Spaces."
+date: 2026-12-04
 sidebar:
   label: "Overview"
   order: 1
@@ -9,92 +9,81 @@ sidebar:
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-A space is an isolated IdentityServer environment within one application deployment. Each space has its own configuration
-and operational data, while the application shares the same process, code and database infrastructure.
+If you run IdentityServer for several customers, regions or business units, you may be running a separate deployment
+for each one, with its own process, database, URL and upgrade path.
 
-Use Spaces when you need to host multiple security domains without operating a separate IdentityServer deployment for
-each one. Examples include software-as-a-service tenants, regional environments or independently administered business
-units.
+Spaces let one IdentityServer deployment serve all of them. Each space keeps its own configuration, operational data and
+issuer, and is reached on its own host name, path, or both. You create a new space at runtime with `ISpaceAdmin`,
+without deploying anything, and you run and upgrade one deployment instead of many.
 
-:::note
-Spaces are part of the Multi-Tenancy add-on. All spaces served from one IdentityServer count as a single
-[deployment](/general/licensing.md#deployments).
-:::
+All spaces share one process, so some process-level resources are shared too. Signing keys, for example, are shared
+unless you store them per space. Read [What Is Isolated](#what-is-isolated) before you decide whether Spaces fit your
+setup.
 
-## How Spaces Isolate Data
+## Without Spaces
 
-Spaces build on the pooled storage model in
-[Duende Storage](/identityserver/data/providers/duende-storage/index.mdx). Each space maps to a storage pool, a logical
-partition within the same database identified by a numeric pool ID. This isolates all configuration and operational data
-for that space. IdentityServer resolves the current space at the start of a request and routes all subsequent store
-operations to that pool.
-
-The reserved management pool is separate from every pool that holds IdentityServer data. It stores each space definition,
-including its matching rules and assigned data pool. The default space uses data pool `0`, while configured spaces normally
-use positive pool IDs. Normal IdentityServer requests never use the management pool as their data pool.
+Hosting several independent security domains normally means a separate IdentityServer deployment per domain: its own
+process or host, its own database, and its own URL.
 
 ```mermaid
 flowchart LR
-    admin["ISpaceAdmin"] --> management["Reserved management pool"]
-    management --> definitionA["Space A definition"]
-    management --> definitionB["Space B definition"]
-    default["Default space"] --> pool0["Data pool 0"]
-    definitionA --> pool1["Data pool 1"]
-    definitionB --> pool2["Data pool 2"]
+    subgraph deployA["Deployment: Contoso"]
+        hostA["IdentityServer process"] --> dbA[("Database")]
+    end
+    subgraph deployB["Deployment: Fabrikam"]
+        hostB["IdentityServer process"] --> dbB[("Database")]
+    end
+    subgraph deployC["Deployment: Acme"]
+        hostC["IdentityServer process"] --> dbC[("Database")]
+    end
+    userA["https://login.contoso.com"] --> hostA
+    userB["https://login.fabrikam.com"] --> hostB
+    userC["https://login.example.com"] --> hostC
 ```
 
-Use `ISpaceAdmin` from a protected administration path to create spaces or change their pool assignments. Moving a space
-to another pool changes which data it sees, so authorize and audit these operations as changes to a security boundary.
-Reserve pool reassignment and deletion for break-glass or deliberate deprovisioning procedures.
+Every added domain adds another deployment, database and upgrade path to operate.
 
-### Space Lifecycle: Delete, Undelete, and Purge
+## With Spaces
 
-`ISpaceAdmin` manages the end of a space's life, through delete, undelete, and purge operations. Each method returns a
-`SaveResult<SpaceId>`. Check its success state instead of assuming the call worked.
+With Spaces, one IdentityServer process serves several logical IdentityServers. Each space is still reached on its own
+URL, by host name, by path, or both, and each still gets its
+own configuration, operational data and issuer. By default, all of that data lives in one pooled database, partitioned
+so that each space's data stays in its own pool. You can also map data to separate databases with
+[multiple storage instances](/identityserver/data/providers/duende-storage/multiple-storage-instances.md).
 
-1. `DeleteAsync(SpaceId id, CancellationToken ct)` soft deletes the space. Its pool data is blocked from reads and
-   writes but retained. The space's match patterns and pool ID stay reserved, so no other space can claim them.
-   Deleting a space that is already deleted succeeds without changing anything. It fails with `not_found` for an
-   unknown space and with `version_conflict` when the space was modified concurrently.
-2. `UndeleteAsync(SpaceId id, CancellationToken ct)` restores a deleted space to active, along with its matching
-   rules. Calling it on a space that is already active succeeds without changing anything.
-3. `PurgeAsync(SpaceId id, CancellationToken ct)` permanently removes the space. It purges all data in the space's
-   storage pool and then deletes the space record. A purge can't be undone. It's also the only step that releases the
-   space's match patterns and pool ID for reuse.
+```mermaid
+flowchart LR
+    userA["https://login.contoso.com"] --> spaceA
+    userB["https://login.fabrikam.com"] --> spaceB
+    userC["https://id.example.com/t/acme"] --> spaceC
+    subgraph deploy["One deployment: IdentityServer process"]
+        spaceA["Space: Contoso"]
+        spaceB["Space: Fabrikam"]
+        spaceC["Space: Acme"]
+    end
+    subgraph db["Pooled database"]
+        poolA[("Contoso pool")]
+        poolB[("Fabrikam pool")]
+        poolC[("Acme pool")]
+    end
+    spaceA --> poolA
+    spaceB --> poolB
+    spaceC --> poolC
+```
 
-`PurgeAsync` is only valid for a space that you already deleted with `DeleteAsync`. Otherwise it returns a failed
-result and doesn't throw:
+## Key Concepts
 
-| Situation                                              | Failure                                                                            |
-|--------------------------------------------------------|------------------------------------------------------------------------------------|
-| The space doesn't exist or is already purged           | `not_found`                                                                        |
-| The space is still active                              | `validation_failed`, asking you to call `DeleteAsync` first. No data is removed.   |
-| The space uses the reserved Default or Management pool | `validation_failed`. No data is removed.                                           |
-| Purging failed in one or more storage instances        | `purge_incomplete`. The space record is kept, so call `PurgeAsync` again to retry. |
-| The space was modified concurrently                    | `version_conflict`. The pool data may already be removed.                          |
+* **Space**: an isolated logical IdentityServer, identified per request by a match pattern, with its own
+  configuration, operational data and issuer.
+* **Match pattern**: how a request is matched to a space: by origin, by path segment, or by both.
+* **Default space**: data pool `0`. Requests only reach it when `FallbackToDefault` is enabled and no other space
+  matches.
+* **Storage pool**: a logical partition within the pooled database, assigned to a space when it's created. A space's
+  pool can't change afterward.
+* **Management pool**: a separate, reserved pool that stores space definitions, including their match patterns and
+  assigned data pool. Normal IdentityServer requests never use it as their data pool.
 
-`PurgeAsync` purges the space's pool from every registered storage instance. If any instance fails, it returns
-`purge_incomplete` and keeps the deleted space record, match patterns, and pool ID reserved so the operation can be
-retried. Data may already have been removed from instances that succeeded.
-
-#### Undelete Failures
-
-`UndeleteAsync` returns a failed result and leaves the space deleted in these cases:
-
-| Error code          | Cause                                                                                                                                                                                          |
-|---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `eav_conflict`      | Another space has claimed a unique extended property value that the deleted space held. You get one error per conflicting value, naming the attribute, the value, and the space that holds it. |
-| `schema_drift`      | The current schema no longer has an attribute that the deleted space stored. You get one error per missing attribute.                                                                          |
-| `validation_failed` | Another space now uses one of the space's origins with a different path configuration (with a path where the deleted space has none, or the other way around).                                 |
-| `version_conflict`  | The space was modified concurrently.                                                                                                                                                           |
-| `not_found`         | The space was never created or has already been purged.                                                                                                                                        |
-
-An undelete never partially restores a space. It either fully succeeds or leaves the space deleted.
-
-Deleting a space releases its unique extended property values so other spaces can claim them. That's why a later
-`UndeleteAsync` can fail with `eav_conflict`.
-
-## How Spaces Resolve Incoming Requests
+## How A Request Finds Its Space
 
 A space can match an incoming request by:
 
@@ -102,31 +91,61 @@ A space can match an incoming request by:
 * Path segment, such as `/acme` under the default `/t` prefix
 * Both origin and path
 
-Origin claims take precedence so a path cannot route a request away from a space that owns the host. With the default
-prefix, a space whose path is `/acme` receives requests under `/t/acme`. Middleware moves `/t/acme` to `PathBase` before
-ASP.NET Core routing, leaving the remaining path for IdentityServer endpoints.
+Origin claims take precedence, so a path can't route a request away from a space that owns the host. With the default
+prefix, a space whose path is `/acme` receives requests under `/t/acme`; middleware moves `/t/acme` to `PathBase`
+before ASP.NET Core routing, leaving the remaining path for IdentityServer endpoints. Match patterns must be lowercase;
+see [Choose Match Patterns](/identityserver/spaces/getting-started.mdx#choose-match-patterns) for the exact rules.
 
-Requests that explicitly use the space path prefix but do not match a space receive `404 Not Found`. By default, other
-unmatched requests also receive `404 Not Found`; you can opt into the default space with `FallbackToDefault`.
+Requests that explicitly use the space path prefix but match no space receive `404 Not Found`. By default, other
+unmatched requests also receive `404 Not Found`; you can opt into the Default space with `FallbackToDefault`.
 
 :::caution
-Only enable `FallbackToDefault` when serving an unmatched host or path from the default space is an intentional part of
+Only enable `FallbackToDefault` when serving an unmatched host or path from the Default space is an intentional part of
 your isolation model. A strict `404 Not Found` response is safer for multi-tenant deployments.
 :::
 
-:::caution[Leave `IssuerUri` unset with Spaces]
-Spaces rely on IdentityServer inferring the issuer from each request's origin and path base, which is what gives every
-space its own `iss` claim. Leave `IssuerUri` unset so each space has its own issuer. Setting a fixed value makes every
-space return the same `issuer`/`iss`. If the spaces also share signing keys, a token issued in one space can be accepted
-in another space when the rest of its validation, such as the audience and client ID, also passes there.
+IdentityServer resolves the space at the start of the request, before routing or authentication run. Call
+`UseSpaceResolution()` before `UseRouting()` and before `UseIdentityServer()`. Duende Storage then scopes every store
+operation to the resolved space's pool, so a query issued for one space can't read or write another space's data.
 
-To protect against this, the host fails to start when Spaces is registered and `IssuerUri` is set. If sharing one issuer
-is deliberate, set `SpacesOptions.AllowSharedIssuerUri` to `true` (the default is `false`). See
-[Multi-Issuer](/identityserver/tokens/issuer.mdx#multi-issuer) for how issuer inference works, and
-[What Spaces Does Not Isolate](#what-spaces-does-not-isolate) for which signing key setups are shared.
-:::
+## What Is Isolated
 
-## UI and Application Services
+| Resource                                                                      | Isolated per space by default    | Notes / how to isolate                                                                                                                             |
+|--------------------------------------------------------------------------------|-----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Configuration and operational data                                            | Yes                               | Stored in Duende Storage pools. In-memory operational stores (used when you skip `AddOperationalStorage()`) are also kept per space; see [In-Memory Stores](/identityserver/data/providers/in-memory.mdx#operational-data). |
+| User Management data                                                          | Yes                               | Duende User Management routes to the resolved space's storage pool by default.                                                                       |
+| [Data Protection](/identityserver/spaces/data-protection.md)                  | Yes                               | `SpacesOptions.PartitionDataProtection` is `true` by default.                                                                                        |
+| `HybridCache` via `IHybridCacheFactory`                                       | Yes                               | Keyed cache entries are scoped to the resolved space.                                                                                                |
+| [Cookies](/identityserver/spaces/cookies.md)                                  | Yes                               | Scoped to the space's path.                                                                                                                           |
+| Issuer                                                                        | Yes, unless `IssuerUri` is set    | See [Issuers And Signing Keys](#issuers-and-signing-keys).                                                                                           |
+| Signing keys                                                                  | Depends on configuration          | See [Issuers And Signing Keys](#issuers-and-signing-keys).                                                                                           |
+| External caches, telemetry, rate limits, custom services, custom user stores | No                                | Review these and isolate them yourself if they hold space-specific data.                                                                              |
+
+### Issuers And Signing Keys
+
+Spaces rely on IdentityServer inferring the issuer from each request's origin and path base, which gives every space
+its own `iss` claim. Leave `IssuerUri` unset so each space has its own issuer; setting a fixed value makes every space
+return the same `issuer`/`iss`. To protect against this, the host fails to start when Spaces is registered and
+`IssuerUri` is set. If sharing one issuer is deliberate, set `SpacesOptions.AllowSharedIssuerUri` to `true` (the
+default is `false`). See [Multi-Issuer](/identityserver/tokens/issuer.mdx#multi-issuer) for how issuer inference
+works.
+
+Whether signing keys are shared depends on how you configure them:
+
+* A static signing credential (`AddSigningCredential` or `AddDeveloperSigningCredential`) is shared across spaces.
+* Automatic key management with the file-system key store (the default when you don't call `AddOperationalStorage()`)
+  is shared across spaces, because the process uses one `KeyPath` folder.
+* Automatic key management with `AddOperationalStorage()` stores keys per space.
+* A custom signing key store depends on its implementation.
+
+If spaces share signing keys, a token issued in one space can be accepted in another space when the rest of its
+validation, such as the audience and client ID, also passes there. Shared keys with a separate issuer per space is a
+valid trade-off, because the issuer still keeps spaces apart. IdentityServer protects its own signing keys through the
+unpartitioned Data Protection provider, so they remain valid across every space even when `PartitionDataProtection` is
+enabled. `UseIdentityServer()` logs a warning at startup when Spaces is used with a static signing credential, or with
+automatic key management and the file-system key store. A custom signing key store doesn't trigger the warning.
+
+## UI, Users And Your Own Services
 
 Spaces use the same login, consent, logout and error page implementations. Space resolution runs before ASP.NET Core
 routing and path-based resolution moves the matched prefix into `PathBase`. The shared UI routes therefore run within the
@@ -154,146 +173,25 @@ If users must be shared across spaces, use a deliberately separate user director
 [space-aware User Management storage](/identityserver/data/providers/duende-storage/getting-started.md#use-duende-user-management).
 :::
 
-## Cookies and Space Paths
+## Security Checklist
 
-In a path-based space, IdentityServer sets the `Path` of its cookies to that space's path. For this to work, call
-`UseSpaceResolution()` before `UseIdentityServer()`. Don't use a `__Host-` name for the cookies IdentityServer wraps,
-because that prefix requires `Path=/` (see [Using the __Host- Prefix](#using-the-__host--prefix)).
+* Authorize and audit administrators per space; see [Manage Spaces](/identityserver/spaces/manage-spaces.md).
+* Keep `FallbackToDefault` off unless falling back to the Default space is an intended part of your isolation model.
+* Leave `IssuerUri` unset.
+* Never trust a space identifier supplied by a client; let the resolution middleware validate it against a configured
+  match pattern.
+* Don't host untrusted applications on the same host name as IdentityServer: cookie paths aren't a security boundary;
+  see [Cookies In Spaces](/identityserver/spaces/cookies.md).
+* Review the [What Is Isolated](#what-is-isolated) table for anything that needs its own space-aware configuration.
 
-The cookie `Path` is IdentityServer's base path on each request, which is the hosting `PathBase` plus the matched space
-path. For a space at `/space-a` hosted under `/host`, the path is `/host/space-a`. Spaces matched by origin only have no
-space path, so their cookies use the hosting `PathBase`, or `/` when it is empty.
+## Licensing
 
-`UseIdentityServer()` records the request's `PathBase` as the base path, and `UseSpaceResolution()` is what adds the
-matched space path to `PathBase`. If space resolution runs after `UseIdentityServer()`, or not at all, the cookie path
-is only the hosting `PathBase`, or `/` when it is empty.
+Spaces are part of the Multi-Tenancy add-on. All spaces served from one IdentityServer count as a single
+[deployment](/general/licensing.md#deployments).
 
-### Why Cookies Are Scoped to the Path
-
-Path-based spaces share one host name. If their cookies used `Path=/`, the browser would send each space's cookies to
-every other space on that host, and all spaces would share a single session cookie. Signing in to space B would replace
-the session cookie of space A. With `PartitionDataProtection` set to `false` and a self-contained session cookie, space
-B could also accept the cookie from space A. With server-side sessions, the session is stored per space, so space B
-can't find a session created in space A. Scoping the cookies to the space path gives each space its own cookies, so the
-browser doesn't send one space's session to another space and one space's sign-in doesn't replace another's.
-
-The same reasoning applies when you host IdentityServer under a `PathBase` without Spaces. Hosting under a path usually
-means other applications share the host name. Scoping IdentityServer's cookies to its base path keeps browsers from
-sending them to those applications, and avoids accidental collisions with cookies of the same name.
-
-Path scoping isn't a security boundary. Any application on the same host can set a cookie with the same name and path,
-and cookies scoped to a parent path are also sent to nested paths. Don't host untrusted applications on the same host
-name as IdentityServer.
-
-### Cookies Scoped to the Space Path
-
-IdentityServer sets the space path on these cookies:
-
-* The session cookie. It uses the `idsrv` scheme by default. If you set
-  `IdentityServerOptions.Authentication.CookieAuthenticationScheme`, or rely on the default authenticate or default
-  scheme, that scheme's cookie is used instead, for example ASP.NET Core Identity's `Identity.Application`.
-* The `idsrv.external` cookie for external authentication.
-* The temporary message cookies that carry state between pages, such as consent.
-* The check-session cookie, `idsrv.session` by default.
-
-The check-session cookie is only issued when `Endpoints.EnableCheckSessionEndpoint` is enabled. Its name comes from
-`Authentication.CheckSessionCookieName`, and it keeps using `Domain` and `SameSite` from
-`Authentication.CheckSessionCookieDomain` and `Authentication.CheckSessionCookieSameSiteMode`.
-
-Your other application cookies, and the correlation and nonce cookies of external handlers such as OpenID Connect, are
-not changed.
-
-### Customizing the Session Cookie
-
-For the session cookie, the `idsrv.external` cookie and the cookie of the configured scheme, IdentityServer replaces
-`options.Cookie` on the cookie authentication options with a wrapper around your `CookieBuilder`. The wrapper passes
-`Name`, `Domain`, `SameSite`, `HttpOnly`, `Secure` and your other settings through and replaces only `Path`. A `Path`
-you set on `options.Cookie` is ignored for these cookies. Cookie extensions you add to the wrapper are copied into the
-cookie it builds.
-
-If your code assigns a new `CookieBuilder` to `options.Cookie` after IdentityServer has wrapped it, the new builder
-isn't wrapped. IdentityServer then doesn't set the space path on that cookie.
-
-### Using the __Host- Prefix
-
-:::caution[Don't use the __Host- cookie name prefix with a non-root cookie path]
-The `__Host-` prefix requires the cookie path to be `/`. IdentityServer checks the name of the session cookie, the
-`idsrv.external` cookie and the cookie of the configured scheme. If the name starts with `__Host-` and the resolved
-path for the request isn't `/`, IdentityServer throws an `InvalidOperationException` before it issues the cookie.
-:::
-
-You get this exception in any path-based space, because the cookie path is the space path. You also get it when the
-hosting `PathBase` isn't empty, for example when IdentityServer runs under `/host`. That applies to origin-only spaces
-and to apps that don't use Spaces at all. The message starts with:
-
-```text
-Cookie '<name>' uses the '__Host-' prefix, which requires the cookie path to be '/', but the resolved IdentityServer cookie path is '<path>'.
-```
-
-Use the `__Secure-` prefix instead. It still enforces `Secure` but permits non-root paths.
-
-IdentityServer doesn't run this check for the check-session cookie or the message cookies. They get the same path as
-the other cookies.
-
-### Existing Cookies
-
-IdentityServer doesn't migrate or remove existing cookies. Cookies issued with `Path=/` before IdentityServer scoped
-cookies to the base path stay in the browser until they expire. Browsers still send them to every path, and they can
-exist next to a new cookie with the same name. Changing the path alone doesn't end existing sessions. In a named space
-with data protection partitioning enabled, an older cookie can't be read, so the user signs in again. Otherwise, the
-older cookie can still be accepted. If existing sessions must end, end them explicitly, for example by changing the
-session cookie name.
-
-## What Spaces Does Not Isolate
-
-:::caution[Spaces Do Not Isolate Every Process-Level Dependency]
-Spaces isolate persisted data and, by default, [ASP.NET Core Data Protection](/general/data-protection.md) and keyed
-`HybridCache` entries created through `IHybridCacheFactory`. They do not automatically isolate every process-level
-dependency. Review signing credentials, external caches, telemetry, rate limits and custom services to decide whether
-they also need space-aware configuration.
-
-For example, sharing signing credentials reduces cryptographic separation between spaces. Token validation still checks
-the issuer, audience and other constraints, but when `IssuerUri` is set and spaces share an issuer, the issuer check no
-longer tells spaces apart. Each space should use deliberately scoped credentials when your security model requires
-independent trust boundaries. IdentityServer protects its own signing keys through the unpartitioned Data Protection
-provider, so they remain valid across every space even when `PartitionDataProtection` is enabled.
-
-Whether signing keys are shared depends on how you configure them:
-
-* A static signing credential (`AddSigningCredential` or `AddDeveloperSigningCredential`) is shared across spaces.
-* Automatic key management with the file-system key store (the default when you don't call `AddOperationalStorage()`)
-  is shared across spaces, because the process uses one `KeyPath` folder.
-* Automatic key management with `AddOperationalStorage()` stores keys per space.
-* A custom signing key store depends on its implementation.
-
-Shared keys with a separate issuer per space is a valid trade-off, because the issuer still keeps spaces apart.
-`UseIdentityServer()` logs a warning at startup when Spaces is used with a static signing credential, or with automatic
-key management and the file-system key store. A custom signing key store doesn't trigger the warning.
-:::
-
-To inject the Spaces cache into an application service, use its service key:
-
-```csharp
-// CachedService.cs
-using Duende.IdentityServer.Spaces;
-using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.DependencyInjection;
-
-public sealed class CachedService(
-    [FromKeyedServices(SpacesServiceProviderKeys.SpacesCache)] HybridCache cache)
-{
-}
-```
-
-By default, Spaces partitions Data Protection by space: `SpacesOptions.PartitionDataProtection` is `true`, and a
-protector obtained from the app's `IDataProtectionProvider` binds to the space resolved at the time you call `Protect`
-or `Unprotect`. Data that must be shared across every space, such as IdentityServer's signing keys, uses
-`IUnpartitionedDataProtectionSource.GetUnpartitioned()` (or the `GetUnpartitioned()` extension on
-`IDataProtectionProvider`/`IDataProtector`) to opt out of partitioning for that specific protector. See
-[Data Protection](/general/data-protection.md) for more on how providers and protectors work.
-
-Your administration system must authorize operators for the specific spaces they manage. Never trust a space identifier
-supplied by a client without allowing the resolution middleware to validate it against a configured match pattern.
+Each active space counts toward your license's space entitlement. The check is a soft check: it never fails the
+operation that triggered it, even past the grace threshold. See
+[Runtime Validation](/general/licensing.md#runtime-validation) for how license limits are checked and logged.
 
 <CardGrid>
   <LinkCard
@@ -302,9 +200,19 @@ supplied by a client without allowing the resolution middleware to validate it a
     description="Configure storage, add space resolution and create an initial space."
   />
   <LinkCard
+    href="/identityserver/spaces/manage-spaces/"
+    title="Manage Spaces"
+    description="Update a space, and delete, undelete and purge it."
+  />
+  <LinkCard
+    href="/identityserver/spaces/cookies/"
+    title="Cookies In Spaces"
+    description="How IdentityServer scopes its cookies to a space's path."
+  />
+  <LinkCard
     href="/identityserver/data/providers/duende-storage/"
     title="Duende Storage"
-    description="Understand the storage provider and its preview status."
+    description="Understand the storage provider and what it provides for Spaces."
   />
   <LinkCard
     href="/identityserver/samples/spaces/"

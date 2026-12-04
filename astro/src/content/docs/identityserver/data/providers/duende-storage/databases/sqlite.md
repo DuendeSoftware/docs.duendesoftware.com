@@ -1,7 +1,7 @@
 ---
 title: "SQLite"
 description: "Use SQLite with Duende Storage for local development and automated tests"
-date: 2026-10-19
+date: 2026-12-01
 sidebar:
   label: "SQLite"
   order: 40
@@ -20,7 +20,7 @@ multiple IdentityServer instances.
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.Sqlite --prerelease
+dotnet add package Duende.Storage.Sqlite
 ```
 
 The package is available from the
@@ -71,6 +71,12 @@ if (app.Environment.IsDevelopment())
 }
 ```
 
+:::note
+This sample migrates at startup for local development only. In production, run migrations as a separate deployment
+step. See
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+:::
+
 Or run the schema deployment step with the
 [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate):
 
@@ -84,18 +90,18 @@ The first run against a fresh file creates the schema:
 ```text
 Connecting to sqlite database...
 Current schema version: 0
-Required schema version: 2
-Migrating from version 0 to version 2...
-Migration complete. Schema is now at version 2.
+Required schema version: 4
+Migrating from version 0 to version 4...
+Migration complete. Schema is now at version 4.
 ```
 
 Running the same command again is a no-op:
 
 ```text
 Connecting to sqlite database...
-Current schema version: 2
-Required schema version: 2
-Schema is already up to date (version 2).
+Current schema version: 4
+Required schema version: 4
+Schema is already up to date (version 4).
 ```
 
 SQLite doesn't support schemas, so the CLI rejects `--schema` for the `sqlite` provider. See
@@ -171,8 +177,8 @@ This example uses xUnit v3. Install the test packages:
 dotnet add package xunit.v3
 dotnet add package xunit.runner.visualstudio
 dotnet add package Microsoft.NET.Test.Sdk
-dotnet add package Duende.IdentityServer --prerelease
-dotnet add package Duende.Storage.Sqlite --prerelease
+dotnet add package Duende.IdentityServer
+dotnet add package Duende.Storage.Sqlite
 ```
 
 Each test in this example gets a new in-memory database, migrated in `InitializeAsync`, then stores and reads back a

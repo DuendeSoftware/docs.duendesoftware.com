@@ -1,7 +1,7 @@
 ---
 title: "Duende CLI Reference"
 description: "Install the Duende CLI and use its storage plugin to migrate Duende Storage schemas"
-date: 2026-10-23
+date: 2026-12-04
 sidebar:
   label: "Duende CLI"
   order: 45
@@ -17,18 +17,17 @@ Install the tool as a global tool:
 
 ```bash
 # Terminal
-dotnet tool install --global Duende.Cli --prerelease
+dotnet tool install --global Duende.Cli
 ```
 
-`--prerelease` installs the current preview build. Omitting `--prerelease` also installs a working release of the
-tool, just an older one, so use `--prerelease` to get the latest commands and fixes.
+The Duende CLI requires the .NET 10 runtime; it starts on any .NET 10 patch version.
 
 To pin the tool to a repository instead of installing it globally, use a local tool manifest:
 
 ```bash
 # Terminal
 dotnet new tool-manifest
-dotnet tool install Duende.Cli --prerelease
+dotnet tool install Duende.Cli
 ```
 
 With a local tool manifest, run the tool with `dotnet tool run duende` or `dotnet duende`.
@@ -74,7 +73,8 @@ Options:
 Behavior:
 
 * It reports the current schema version and the required version.
-* If the database is already at the required version, it reports that and makes no changes.
+* If the database is already at the required version, it verifies the schema structure before reporting success. It
+  fails if the schema has drifted, even though its version number is current.
 * If the database's schema version is newer than the version this CLI build knows about, it reports an error instead
   of migrating.
 * `--dry-run` still connects to the database to read its current version, then prints the migration SQL for that
@@ -129,7 +129,7 @@ against a fresh database prints the schema version, then the migration SQL (trim
 ```text
 Connecting to sqlite database...
 Current schema version: 0
-Required schema version: 2
+Required schema version: 4
 -- Migration step: V0 → V1
 -- V0 → V1: initial schema creation
 ...
@@ -137,6 +137,12 @@ CREATE TABLE IF NOT EXISTS __schema_info (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+...
+-- Migration step: V1 → V2
+...
+-- Migration step: V2 → V3
+...
+-- Migration step: V3 → V4
 ...
 Dry run complete. No changes were made.
 ```
@@ -146,18 +152,18 @@ Running the same command without `--dry-run` applies the migration:
 ```text
 Connecting to sqlite database...
 Current schema version: 0
-Required schema version: 2
-Migrating from version 0 to version 2...
-Migration complete. Schema is now at version 2.
+Required schema version: 4
+Migrating from version 0 to version 4...
+Migration complete. Schema is now at version 4.
 ```
 
 Running it again once the schema is current is a no-op:
 
 ```text
 Connecting to sqlite database...
-Current schema version: 2
-Required schema version: 2
-Schema is already up to date (version 2).
+Current schema version: 4
+Required schema version: 4
+Schema is already up to date (version 4).
 ```
 
 Passing `--schema` with `--provider sqlite` is an error, because SQLite doesn't support schemas:
@@ -175,6 +181,45 @@ references `Duende.Storage` directly or through any provider package (`Duende.St
 `Duende.Storage.PostgreSql`, `Duende.Storage.Oracle`, or `Duende.Storage.Sqlite`). If you run the CLI somewhere
 without that project context, such as a deployment agent that only has the CLI installed, pass `--plugin-version`
 explicitly instead.
+
+### storage verify
+
+Checks that a database has the expected Duende Storage schema without changing it. It checks the current version and
+the schema's structure, including nullability, keys, foreign-key delete rules, and ordered index columns.
+
+The options are the same as `storage migrate`: `--provider`, `--connection-string`, and `--schema`. The connection
+string also falls back to `DUENDE_STORAGE_CONNECTION_STRING`. SQLite does not support `--schema`. Because
+`storage verify` never changes the database, it has no `--dry-run` option.
+
+Run `storage verify` with an account that can see the Duende Storage tables, indexes and constraints, such as the
+account you use for migrations. On SQL Server and Oracle, the database catalog only shows objects the account has
+rights on, so `verify` reports objects it can't see as missing.
+
+Set `DUENDE_STORAGE_CONNECTION_STRING` to your PostgreSQL connection string before running this example:
+
+```powershell
+# Terminal
+duende storage verify --provider postgresql
+```
+
+To verify a SQLite database, use:
+
+```powershell
+# Terminal
+$env:DUENDE_STORAGE_CONNECTION_STRING = "Data Source=identityserver.db"
+duende storage verify --provider sqlite
+```
+
+Exit codes:
+
+* `0`: the schema is current and structurally valid.
+* `1`: the schema is newer than the CLI understands, is current but structurally invalid, or the check failed.
+* `2`: the schema is behind and needs a migration. Run `duende storage migrate`. This takes precedence over `1`: while a
+  migration is pending, the CLI returns `2` even if it also reports structural problems. Once the schema version is
+  current, structural drift returns `1`.
+
+A current schema version doesn't prove the tables and indexes are intact. Run `storage verify` during deployment
+validation to detect structural drift.
 
 ### plugin list
 
@@ -210,7 +255,7 @@ duende version
 These options apply to every `duende` command:
 
 * `--plugin-path <plugin-path>`: load a plugin directly from a DLL path, bypassing NuGet resolution.
-* `--plugin-version <plugin-version>`: specify the plugin version to download (for example `2.0.0-preview.3`). Use it
+* `--plugin-version <plugin-version>`: specify the plugin version to download (for example `2.0.0`). Use it
   when there's no project context to detect a version from, or to pin a specific version.
 
 ## Environment Variables
@@ -223,9 +268,13 @@ These options apply to every `duende` command:
 
 ## Exit Codes
 
+For `storage migrate`:
+
 * `0`: success, including when the schema was already up to date and when `--dry-run` completed.
 * `1`: any error, including an unknown provider, a missing connection string, a database newer than the tool
   understands, or `--schema` combined with `--provider sqlite`.
+
+For `storage verify`, see its command-specific exit codes above. It returns `2` when a migration is pending.
 
 Error messages redact connection-string values.
 

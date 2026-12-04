@@ -24,6 +24,8 @@ redirect_from:
   - /identityserver/v7/tokens/authentication/mtls/
 ---
 
+import Version from "~/components/Version.astro";
+
 Confidential and credentialed clients need to authenticate with your IdentityServer before they can request tokens.
 
 Duende IdentityServer has built-in support for various client credential types and authentication methods, and an extensible infrastructure to customize the authentication system.
@@ -334,6 +336,36 @@ static async Task<TokenResponse> RequestTokenAsync(SigningCredentials credential
 
 See [here](/identityserver/samples/basics.mdx#jwt-based-client-authentication) for a sample for using JWT-based authentication.
 
+<Version since="8.1">
+
+### Maximum Assertion Lifetime
+
+`IdentityServerOptions.MaxPrivateKeyJwtLifetime` sets a global limit, in seconds, on how far in the
+future a `private_key_jwt` assertion's `exp` claim may be. Defaults to `null` (no limit), so nothing
+changes until you set it.
+
+When set, an assertion whose `exp` is more than that many seconds after the server's current time is
+rejected with `invalid_client`. No clock skew is added to this check, and the `iat`/`nbf` claims
+aren't used. The same limit also applies to API resource assertions authenticating at the
+introspection endpoint.
+
+`Client.MaxPrivateKeyJwtLifetime` overrides the global value for a specific client, in both
+directions: it can be tighter or looser than `IdentityServerOptions.MaxPrivateKeyJwtLifetime`. An API
+resource has no client-specific override and always uses the global value. A value less than or
+equal to `0`, on either the global option or the client property, is invalid: the global option
+throws when IdentityServer's options are first resolved, and the client property fails client
+validation.
+
+If you implement a custom `ISecretValidator` or `ISecretsListValidator` decorator, pass the
+`SecretValidationContext` through to the inner validator's `ValidateAsync` overload that accepts it.
+Otherwise your decorator is only reached through the context-less overload, and only the global limit
+is applied, even for clients that set a per-client override.
+
+See [RFC 7523 §3, item 4](https://www.rfc-editor.org/rfc/rfc7523.html#section-3) for the underlying
+specification rule.
+
+</Version>
+
 ### Using ASP.NET Core
 
 The OpenID Connect authentication handler in ASP.NET Core allows for replacing a static client secret with a dynamically
@@ -412,7 +444,7 @@ strict validation and applies it to that token.
 
 #### IdentityServer v8
 
-The [`StrictClientAssertionAudienceValidation`](/identityserver/reference/v8/options.md#main) option on
+The [`StrictClientAssertionAudienceValidation`](/identityserver/reference/v8/options.mdx#main) option on
 `IdentityServerOptions` defaults to `false`.
 
 When strict validation doesn't apply, IdentityServer accepts these legacy audience values:

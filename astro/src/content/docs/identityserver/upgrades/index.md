@@ -15,6 +15,28 @@ changes. Some updates contain changes to the stores used by IdentityServer that 
 schema updates. If you are using our Entity Framework based stores we recommend using Entity Framework
 Migrations.
 
+## Rolling Upgrades And Downgrades
+
+A rolling upgrade runs the old and new version of your application side by side against the same database while
+nodes are replaced one by one.
+
+* **Releases that don't change stored data support rolling upgrades.**
+* **Releases that change stored data don't.** That's any release with a new Entity Framework migration, a new Duende
+  Storage schema version or a new version of a stored record. Stop every old instance, migrate the database, then start
+  the new instances. Plan for downtime. A blue-green deployment that briefly runs both versions against the same
+  database counts as a rolling upgrade. Blue-green with separate databases is fine.
+* **Downgrades aren't supported.** Once a newer version has written data, an older version can't reliably read it.
+  Back up the database before upgrading, and restore the backup if you need to go back.
+* **Entity Framework schema changes are backwards compatible on a best-effort basis only.** If you need zero-downtime
+  upgrades, you can engineer for them in your own application, for example with expand/contract migrations, but the
+  libraries don't do this for you.
+
+Each upgrade guide says whether that release changes stored data.
+
+## Upgrading to v8.1
+
+* [**IdentityServer v8.0 to v8.1**](/identityserver/upgrades/v8_0-to-v8_1.md)
+
 ## Upgrading to v8.0
 
 * [**IdentityServer v7.4 to v8.0**](/identityserver/upgrades/v7_4-to-v8_0.md)

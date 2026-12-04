@@ -1,7 +1,7 @@
 ---
 title: "Configuration Admin APIs"
 description: "Create, read, update and delete IdentityServer clients, resources and identity providers using the Duende Storage admin APIs"
-date: 2026-11-10
+date: 2026-12-04
 sidebar:
   label: "Admin APIs"
   order: 30
@@ -40,7 +40,9 @@ The admin interfaces `IClientAdmin`, `IApiScopeAdmin`, `IApiResourceAdmin`, `IId
 `IIdentityProviderAdmin` and `ISamlServiceProviderAdmin` only work when you store configuration with Duende Storage. If you
 use the in-memory stores or the Entity Framework stores, resolving one of these services throws a `NotSupportedException`.
 The message names the interface and the store you use, for example `IClientAdmin is not supported when using in-memory
-stores.` It ends with `Admin services are only available when configuration is registered via AddStorage().`
+stores.` It ends with `Admin services are only available when configuration is stored with Duende Storage: call
+AddStorage(...) to register the database and AddConfigurationStorage() to register the configuration stores and
+admin services.`
 
 `AddStorage(...)` registers the database. The call that registers the admin services is
 [`AddConfigurationStorage()`](/identityserver/data/providers/duende-storage/getting-started.md#configuration-stores), so
@@ -58,18 +60,18 @@ clients that use them.
 // ConfigurationAdmin.cs
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.ApiScopes;
-using Duende.Storage;
+using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ApiScopeId>> CreateApiScope(
     IApiScopeAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateApiScope
         {
             Name = "inventory.read",
             DisplayName = "Read inventory"
         },
-        ct);
+        cancellationToken);
 ```
 
 ### API Resource
@@ -78,11 +80,11 @@ static Task<SaveResult<ApiScopeId>> CreateApiScope(
 // ConfigurationAdmin.cs
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.ApiResources;
-using Duende.Storage;
+using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ApiResourceId>> CreateApiResource(
     IApiResourceAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateApiResource
         {
@@ -90,7 +92,7 @@ static Task<SaveResult<ApiResourceId>> CreateApiResource(
             DisplayName = "Inventory API",
             Scopes = ["inventory.read"]
         },
-        ct);
+        cancellationToken);
 ```
 
 ### Identity Resource
@@ -99,11 +101,11 @@ static Task<SaveResult<ApiResourceId>> CreateApiResource(
 // ConfigurationAdmin.cs
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.IdentityResources;
-using Duende.Storage;
+using Duende.IdentityServer.Models;
 
 static Task<SaveResult<IdentityResourceId>> CreateIdentityResource(
     IIdentityResourceAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateIdentityResource
         {
@@ -111,7 +113,7 @@ static Task<SaveResult<IdentityResourceId>> CreateIdentityResource(
             DisplayName = "Employee profile",
             UserClaims = ["department", "employee_id"]
         },
-        ct);
+        cancellationToken);
 ```
 
 ### Client
@@ -120,11 +122,11 @@ static Task<SaveResult<IdentityResourceId>> CreateIdentityResource(
 // ConfigurationAdmin.cs
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.Clients;
-using Duende.Storage;
+using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ClientId>> CreateClient(
     IClientAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateClient
         {
@@ -142,7 +144,7 @@ static Task<SaveResult<ClientId>> CreateClient(
                 }
             ]
         },
-        ct);
+        cancellationToken);
 ```
 
 The API hashes plaintext shared secret values before storage (see the secret types below). Read secrets from a secret
@@ -159,37 +161,42 @@ the affected secret.
 // ConfigurationAdmin.cs
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.Clients;
-using Duende.Storage;
+using Duende.IdentityServer.Models;
 
 static async Task<SaveResult<SecretId>> RotateClientSecret(
     IClientAdmin admin,
     ClientId clientId,
     SecretId oldSecretId,
     string newSecret,
-    CancellationToken ct)
+    CancellationToken cancellationToken)
 {
     var created = await admin.CreateSecretAsync(
         clientId,
         new CreateClientSecret { PlaintextValue = newSecret },
-        ct);
+        cancellationToken);
 
     if (!created.IsSuccess)
     {
         return created;
     }
 
-    var deleted = await admin.DeleteSecretAsync(clientId, oldSecretId, ct);
+    var deleted = await admin.DeleteSecretAsync(clientId, oldSecretId, cancellationToken);
     return deleted.IsSuccess ? created : deleted;
 }
 ```
 
 `IApiResourceAdmin` also has `CreateSecretAsync` and `DeleteSecretAsync`. `CreateSecretAsync` takes the API resource ID
-and the plaintext value. It also takes an optional hash algorithm, description, expiration, and secret type. It returns an
-`ApiResourceSecretId`.
+and a `CreateApiResourceSecret` with the plaintext value, and optional hash algorithm, description, expiration, and
+secret type. It returns an `ApiResourceSecretId`.
 
 `SharedSecret` values and custom secret types are hashed with SHA-256, or SHA-512 when you pick it, before storage.
 The `X509Thumbprint`, `X509Name`, `X509CertificateBase64`, and `JWK` types are stored verbatim, so you must supply
 appropriate material for them.
+
+For clients, `CreateSecretAsync` and `DeleteSecretAsync` run the registered `IClientConfigurationValidator`, just like
+`UpdateAsync`. If the client is invalid, the operation returns `validation_failed` and does not write the secret change.
+This applies to any client validation failure, not only a missing or invalid secret. The Storage-backed
+`IClientStore` also validates clients when IdentityServer reads them at runtime, so rejected clients are not returned.
 
 ### Dynamic Identity Provider
 
@@ -198,12 +205,12 @@ appropriate material for them.
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.IdentityProviders;
 using Duende.IdentityServer.Stores.Storage.IdentityProviders;
-using Duende.Storage;
+using Duende.IdentityServer.Models;
 
 static Task<SaveResult<IdentityProviderId>> CreateIdentityProvider(
     IIdentityProviderAdmin admin,
     string clientSecret,
-    CancellationToken ct)
+    CancellationToken cancellationToken)
 {
     var provider = new CreateIdentityProvider
     {
@@ -216,7 +223,7 @@ static Task<SaveResult<IdentityProviderId>> CreateIdentityProvider(
     provider.ExtendedProperties.Set(DefaultOidcProviderSchema.ClientId, "identityserver");
     provider.ExtendedProperties.Set(DefaultOidcProviderSchema.ClientSecret, clientSecret);
 
-    return admin.CreateAsync(provider, ct);
+    return admin.CreateAsync(provider, cancellationToken);
 }
 ```
 
@@ -249,11 +256,10 @@ grant direct read access to the configuration store as a substitute for an autho
 using Duende.IdentityServer.Admin;
 using Duende.IdentityServer.Admin.SamlServiceProviders;
 using Duende.IdentityServer.Models;
-using Duende.Storage;
 
 static Task<SaveResult<SamlServiceProviderId>> CreateSamlServiceProvider(
     ISamlServiceProviderAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateSamlServiceProvider
         {
@@ -270,7 +276,7 @@ static Task<SaveResult<SamlServiceProviderId>> CreateSamlServiceProvider(
                 }
             ]
         },
-        ct);
+        cancellationToken);
 ```
 
 Service provider certificates are public key material. Set them with `SamlCertificateInput`, which takes the
@@ -292,7 +298,7 @@ public class RequireHttpsEntityIdValidator : ISamlServiceProviderConfigurationVa
 {
     public Task ValidateAsync(
         SamlServiceProviderConfigurationValidationContext context,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         if (!context.ServiceProvider.EntityId.StartsWith("https://", StringComparison.Ordinal))
         {
@@ -329,7 +335,7 @@ using Duende.IdentityServer.Admin.ApiScopes;
 
 // ID returned by a previous CreateAsync or QueryAsync call.
 ApiScopeId scopeId = /* ... */;
-var current = await apiScopes.GetAsync(scopeId, ct);
+var current = await apiScopes.GetAsync(scopeId, cancellationToken);
 
 if (!current.Found)
 {
@@ -343,7 +349,7 @@ var updated = await apiScopes.UpdateAsync(
     scopeId,
     update,
     current.Version,
-    ct);
+    cancellationToken);
 
 if (!updated.IsSuccess)
 {
@@ -361,56 +367,42 @@ Use `QueryAsync` to list entities. The result contains the current page and pagi
 ```csharp
 // ConfigurationAdmin.cs
 using Duende.IdentityServer.Admin.ApiScopes;
-using Duende.Storage.Querying;
+using Duende.IdentityServer.Models;
 
 var request = QueryRequest.Create<ApiScopeFilter, ApiScopeSortField>(
     new ApiScopeFilter { Name = "inventory" });
 
-var page = await apiScopes.QueryAsync(request, ct);
+var page = await apiScopes.QueryAsync(request, cancellationToken);
 
-foreach (var scope in page.Items)
+foreach (var scope in page.Results)
 {
     Console.WriteLine($"{scope.Id}: {scope.Name}");
 }
 ```
 
-The filters for each service support these properties. Properties you leave `null` do not filter.
-
-| Filter                       | Properties                                                      | Sort fields                                          |
-| ---------------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
-| `ApiScopeFilter`             | `Name`, `Enabled`                                               | `ApiScopeSortField`: `Name`, `Enabled`               |
-| `ApiResourceFilter`          | `Name`, `Scope`, `Enabled`                                      | `ApiResourceSortField`: `Name`, `Enabled`            |
-| `IdentityResourceFilter`     | `Name`, `Enabled`                                               | `IdentityResourceSortField`: `Name`, `Enabled`       |
-| `ClientFilter`               | `ClientId`, `ClientName`, `Enabled`, `GrantType`, `AllowedScope` | `ClientSortField`: `ClientId`, `ClientName`, `Enabled` |
-| `IdentityProviderFilter`     | `Scheme`, `DisplayName`, `Enabled`, `Type`                      | `IdentityProviderSortField`: `Scheme`, `DisplayName`, `Enabled`, `Type` |
-| `SamlServiceProviderFilter`  | `EntityId`, `DisplayName`, `Enabled`                            | `SamlServiceProviderSortField`: `EntityId`, `DisplayName`, `Enabled` |
-
-`ApiResourceFilter.Scope` returns API resources that list exactly that scope name. `ClientFilter.GrantType` returns
-clients that list exactly that grant type, and `ClientFilter.AllowedScope` returns clients that list exactly that scope.
-These three comparisons ignore case. The other string properties match any value that contains the text you provide,
-ignoring case. `Enabled` matches exactly. Multiple properties combine with AND.
-
 Each service returns its own list item type. These carry the typed ID and a few summary values, not the full configuration:
 
 | List item                     | Notable properties                                                                                                     |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `ApiScopeListItem`            | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`                                                                  |
-| `ApiResourceListItem`         | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `ScopeCount`                                                    |
-| `IdentityResourceListItem`    | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`                                                                  |
-| `ClientListItem`              | `Id`, `ClientId`, `ClientName`, `Enabled`, `Description`, `AllowedGrantTypes`, `AllowedScopeCount`, `RedirectUriCount` |
-| `IdentityProviderListItem`    | `Id`, `Scheme`, `DisplayName`, `Enabled`, `Type`                                                                       |
-| `SamlServiceProviderListItem` | `Id`, `EntityId`, `DisplayName`, `Enabled`, `Description`, `CertificateCount`, `AllowedScopeCount`                     |
+| `ApiScopeListItem`            | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `Created`, `LastUpdated`                                                                  |
+| `ApiResourceListItem`         | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `ScopeCount`, `Created`, `LastUpdated`                                                    |
+| `IdentityResourceListItem`    | `Id`, `Name`, `DisplayName`, `Enabled`, `Description`, `Created`, `LastUpdated`                                                                  |
+| `ClientListItem`              | `Id`, `ClientId`, `ClientName`, `Enabled`, `Description`, `AllowedGrantTypes`, `AllowedScopeCount`, `RedirectUriCount`, `Created`, `LastUpdated` |
+| `IdentityProviderListItem`    | `Id`, `Scheme`, `DisplayName`, `Enabled`, `Type`, `Created`, `LastUpdated`                                                                       |
+| `SamlServiceProviderListItem` | `Id`, `EntityId`, `DisplayName`, `Enabled`, `Description`, `CertificateCount`, `AllowedScopeCount`, `Created`, `LastUpdated`                     |
 
 Call `GetAsync`, or the matching get-by-identifier method, when you need the full configuration.
 
-Because text properties match substrings, compare a returned business identifier exactly when you need one specific
-entity. Use the continuation tokens on `QueryResult<T>` to retrieve additional pages.
+The [Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) page covers typed filters and sort
+fields, SCIM filter expressions, paging and lookup by a unique attribute.
+
+### Delete Configuration
 
 Delete an entity by its storage ID:
 
 ```csharp
 // ConfigurationAdmin.cs
-var deleted = await apiScopes.DeleteAsync(scopeId, ct);
+var deleted = await apiScopes.DeleteAsync(scopeId, cancellationToken);
 
 if (!deleted.IsSuccess)
 {

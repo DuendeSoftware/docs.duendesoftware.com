@@ -14,7 +14,8 @@ redirect_from:
 These options are configurable when using the Entity Framework Core for
 the [configuration store](/identityserver/data/configuration.md):
 
-You set the options at startup time in your `AddConfigurationStore` method:
+You set the options at startup time in your `AddConfigurationStore` method (named `AddEntityFrameworkConfigurationStore`
+since IdentityServer 8.1; `AddConfigurationStore` still works but is marked obsolete):
 
 ```csharp
 // Program.cs

@@ -1,13 +1,15 @@
 ---
 title: User Management Operations
 description: Programmatic interfaces for managing user accounts in Duende User Management, including IUserSelfService, IUserAdmin, UserAuthenticators, and value objects.
-date: 2026-04-29
+date: 2026-12-04
 sidebar:
   label: User Management Operations
   order: 6
 redirect_from:
   - /identityserver/usermanagement/fundamentals/user-lifecycle/
 ---
+
+import Version from "~/components/Version.astro";
 
 User Management exposes two service interfaces for managing user accounts: `IUserSelfService` for operations users perform on their own accounts, and `IUserAdmin` for administrative operations. Both interfaces work with strongly-typed value objects and return `bool` results to indicate success or failure.
 
@@ -18,7 +20,7 @@ User Management exposes two service interfaces for managing user accounts: `IUse
 ```csharp
 public interface IUserSelfService
 {
-    Task<bool> TryDeleteAsync(UserSubjectId subjectId, Ct ct);
+    Task<bool> TryDeleteAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
     IUserProfileSelfService Profiles { get; }
     IUserAuthenticatorsSelfService Authenticators { get; }
 }
@@ -37,30 +39,60 @@ public interface IUserSelfService
 
 ```csharp
 // Deregister the user
-var deregistered = await userSelfService.TryDeleteAsync(subjectId, ct);
+var deregistered = await userSelfService.TryDeleteAsync(subjectId, cancellationToken);
 
 // Access sub-services through the parent interface
-var profile = await userSelfService.Profiles.TryGetAsync(subjectId, ct);
-var authenticators = await userSelfService.Authenticators.TryGetAsync(subjectId, ct);
+var profile = await userSelfService.Profiles.TryGetAsync(subjectId, cancellationToken);
+var authenticators = await userSelfService.Authenticators.TryGetAsync(subjectId, cancellationToken);
 ```
 
 ## `IUserAdmin`
 
 `IUserAdmin` is the administrative counterpart. Inject it into admin interfaces or background jobs that manage users on their behalf.
 
+<Version until="8.1">
+
 ```csharp
 public interface IUserAdmin
 {
-    Task<bool> TryRemoveAsync(UserSubjectId subjectId, Ct ct);
+    Task<bool> TryRemoveAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
     IMembershipAdmin Membership { get; }
     IUserProfileAdmin Profiles { get; }
     IUserAuthenticatorsAdmin Authenticators { get; }
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IUserAdmin
+{
+    Task<bool> TryRemoveAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
+    Task<bool> TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, CancellationToken cancellationToken);
+    Task<bool?> TryGetIsActiveAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
+    IMembershipAdmin Membership { get; }
+    IUserProfileAdmin Profiles { get; }
+    IUserAuthenticatorsAdmin Authenticators { get; }
+}
+```
+
+`TrySetIsActiveAsync` and `TryGetIsActiveAsync` are new in 8.1. See
+[Deactivating A User](#deactivating-a-user) below.
+
+</Version>
+
 ### Methods
 
 * **`TryRemoveAsync`**: Permanently removes the user identified by `subjectId` and all associated data. Returns `false` if the user does not exist.
+
+<Version since="8.1">
+
+* **`TrySetIsActiveAsync`**: Marks the user active or inactive. An inactive user can't sign in. Returns `false` if the user does not exist or was changed at the same time. See [Deactivating A User](#deactivating-a-user).
+* **`TryGetIsActiveAsync`**: Returns whether the user is active, or `null` if the user does not exist.
+
+</Version>
 
 ### Properties
 
@@ -71,6 +103,63 @@ public interface IUserAdmin
 ### Difference from `IUserSelfService`
 
 `IUserAdmin` and `IUserSelfService` expose similar capabilities. The difference is who the actor is: admin code managing users on their behalf vs. users managing their own accounts. Apply appropriate authorization to each in your application.
+
+<Version since="8.1">
+
+## Deactivating A User
+
+Whether a user is active is a property of the user itself, stored alongside the user record. Every user is active
+unless explicitly marked inactive; new users are active.
+
+* **`IUserAdmin.TryGetIsActiveAsync(UserSubjectId subjectId, CancellationToken cancellationToken)`** returns `true` or `false` for an existing user,
+  or `null` when the user doesn't exist.
+* **`IUserAdmin.TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, CancellationToken cancellationToken)`** sets the state. It returns
+  `false` if the user doesn't exist or the record changed at the same time. It does not retry.
+
+An inactive user can't sign in with any User Management authenticator (password, passkey, TOTP, recovery code,
+one-time password, or external login): sign-in refuses the attempt after verifying the credential, with the same
+result as a wrong credential, and logs the refusal at `Information`. IdentityServer's default
+`UserManagementProfileService.IsActiveAsync` reports an inactive user as inactive, the same way it reports a user
+that doesn't exist, which is also checked on a refresh token request.
+
+:::caution[Reactivating a user brings back their refresh tokens]
+Marking a user inactive doesn't end their sessions or revoke tokens already issued to them. Their refresh tokens are
+refused while they're inactive, because every refresh request checks `IsActiveAsync` again. Once the user is
+reactivated, through `TrySetIsActiveAsync` or a SCIM `active: true` update, any refresh token that hasn't expired works
+again. If a deactivation must be permanent, also revoke the user's grants and end their sessions, as shown below.
+:::
+
+To make a deactivation permanent, revoke the user's outstanding grants and end their sessions when you deactivate them:
+
+```csharp
+// subjectId is the UserSubjectId of the user to deactivate
+if (!await userAdmin.TrySetIsActiveAsync(subjectId, isActive: false, cancellationToken))
+{
+    // The user doesn't exist, or was changed at the same time. Stop here, or retry the deactivation:
+    // revoking grants while the user is still active doesn't stop them from signing in again.
+    return;
+}
+
+await persistedGrantService.RemoveAllGrantsAsync(subjectId.Value, cancellationToken);
+
+// Only needed when server-side sessions are enabled.
+await sessionManagementService.RemoveSessionsAsync(
+    new RemoveSessionsContext { SubjectId = subjectId.Value },
+    cancellationToken);
+```
+
+`IPersistedGrantService.RemoveAllGrantsAsync` revokes every refresh token, authorization code and other persisted
+grant for the subject (optionally scoped to a client or session). `ISessionManagementService.RemoveSessionsAsync`
+additionally ends the user's server-side sessions, which can also revoke tokens and trigger back-channel logout
+depending on `RemoveSessionsContext`. Reactivating the user afterwards does not restore the removed grants or
+sessions. SCIM's `active` attribute maps to the same state. See [SCIM](/identityserver/identity/user-management/scim.mdx). If you change the active state both through
+`IUserAdmin` and through a SCIM client such as Microsoft Entra ID, the last change wins: the SCIM client can
+reactivate a user you deactivated, so manage the state in one place.
+
+See [User Active State Is Stored On The User](/identityserver/upgrades/v8_0-to-v8_1.md#user-active-state-is-stored-on-the-user)
+for what changed from User Management 1.0.
+
+</Version>
 
 ## `UserAuthenticators` Record
 
@@ -104,7 +193,7 @@ public sealed record UserAuthenticators
 ### Usage
 
 ```csharp
-var authenticators = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
+var authenticators = await userAuthenticatorsSelfService.TryGetAsync(subjectId, cancellationToken);
 
 if (authenticators is not null)
 {
@@ -223,7 +312,7 @@ Knowing what Duende maintains versus what you can customize helps you build inte
 These are implemented and maintained by Duende and updated with each release. You call these interfaces but don't implement them:
 
 * **`IUserSelfService`**: lifecycle operations users perform on their own accounts (`TryDeleteAsync`), with sub-services for profiles (`Profiles`) and authenticators (`Authenticators`)
-* **`IUserAdmin`**: administrative lifecycle operations (`TryRemoveAsync`), with sub-services for membership (`Membership`), profiles (`Profiles`), and authenticators (`Authenticators`)
+* **`IUserAdmin`**: administrative lifecycle operations (`TryRemoveAsync`), <Version until="8.1" inline>with sub-services for membership (`Membership`), profiles (`Profiles`), and authenticators (`Authenticators`)</Version><Version since="8.1" inline>active-state operations (`TryGetIsActiveAsync`, `TrySetIsActiveAsync`), with sub-services for membership (`Membership`), profiles (`Profiles`), and authenticators (`Authenticators`)</Version>
 * **`IUserAuthenticatorsSelfService` / `IUserAuthenticatorsAdmin`**: authenticator management (OTP addresses, TOTP, passkeys, recovery codes), accessible directly or via the parent interfaces
 * **Core storage**: the underlying user store, credential storage, and session state are internal to Duende and not designed for replacement or override
 * **Authentication logic and lifecycle state machine**: the rules governing registration, login, MFA enrollment, and deregistration are managed internally and are not extensible
@@ -238,7 +327,7 @@ These extension points are designed for you to implement or configure:
 |---------------------------|---------------------------|---------------------------------------------------------------------------------------------------------------|
 | OTP delivery              | `IOtpDispatcher`          | Implement to deliver one-time password codes via your preferred channel (email, SMS, push notification, etc.) |
 | Password validation       | `IPasswordValidator`      | Implement custom password strength or policy rules beyond the built-in defaults                               |
-| Custom profile attributes | `BuiltInSchemas.UserProfile.Extend(...)` / `ISchemaAdmin` | Add application-specific attributes to the user profile schema; see [User Profiles — Schema management](/identityserver/identity/user-management/fundamentals/profiles.md#schema-management) |
+| Custom profile attributes | `BuiltInSchemas.UserProfile.Extend(...)` / `ISchemaAdmin` | Add application-specific attributes to the user profile schema; see [User Profiles — Schema management](/identityserver/identity/user-management/fundamentals/profiles.mdx#schema-management) |
 
 Register your implementation with the service provider at startup to override the default behavior.
 

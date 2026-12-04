@@ -1,7 +1,7 @@
 ---
 title: "Getting Started with Duende Storage"
 description: "Configure Duende Storage for IdentityServer configuration and operational data"
-date: 2026-11-10
+date: 2026-12-01
 sidebar:
   label: "Getting Started"
   order: 10
@@ -20,15 +20,15 @@ categories to separate databases.
 
 ## Install Duende Storage NuGet Packages
 
-Install the IdentityServer preview and one database provider. This walkthrough uses SQLite, which is suitable for
+Install IdentityServer and one database provider. This walkthrough uses SQLite, which is suitable for
 automated tests and local development only. For production, use SQL Server, PostgreSQL or Oracle; see the
 [Databases overview](/identityserver/data/providers/duende-storage/databases/index.mdx) for the provider packages and
 registration methods.
 
 ```bash
 # Terminal
-dotnet add package Duende.IdentityServer --prerelease
-dotnet add package Duende.Storage.Sqlite --prerelease
+dotnet add package Duende.IdentityServer
+dotnet add package Duende.Storage.Sqlite
 ```
 
 The packages are available from the
@@ -109,8 +109,8 @@ It also registers the
 [configuration administration APIs](/identityserver/data/providers/duende-storage/admin-apis.md). These admin services
 are only available with Duende Storage. Resolving them throws a `NotSupportedException` when you use the in-memory or
 Entity Framework stores. The exception message says that admin services are only available when configuration is
-registered via `AddStorage()`. `AddStorage(...)` registers the database, and `AddConfigurationStorage()` registers the
-admin services.
+stored with Duende Storage, and names the two calls to make: `AddStorage(...)` to register the database, and
+`AddConfigurationStorage()` to register the configuration stores and admin services.
 
 ### Operational Stores
 
@@ -124,7 +124,7 @@ admin services.
 - `ISamlSigninStateStore`
 - `ISamlLogoutSessionStore`
 
-Call [`AddServerSideSessions`](/identityserver/ui/server-side-sessions/index.md) separately when you want IdentityServer to
+Call [`AddServerSideSessions`](/identityserver/ui/server-side-sessions/index.mdx) separately when you want IdentityServer to
 use server-side sessions.
 
 The provider adds a background purge service that runs against every registered storage instance. Purging is enabled by
@@ -172,10 +172,11 @@ Duende Storage.
 
 :::caution
 Calling `IStorageInstanceSchema.MigrateAsync` from the application at startup, as shown above, is intended for
-development purposes only. When several app instances start together, for example during scale-out or a rolling
-deployment, they can migrate the same database concurrently. Only the SQL Server provider serializes concurrent
-migrations; on the other providers, all but one instance can fail to start. See
-[Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations). A failed
+development purposes only. Don't call it from application startup in any shared environment: when several app
+instances start together, for example during scale-out or a rolling deployment, they can migrate the same database at
+the same time, and the migration scripts aren't guaranteed to be safe when that happens, on any provider, including
+SQL Server. See
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step). A failed
 migration also blocks application startup.
 :::
 
@@ -183,7 +184,7 @@ For local development, you can use the SQLite CLI command:
 
 ```powershell
 # Terminal
-dotnet tool install --global Duende.Cli --prerelease
+dotnet tool install --global Duende.Cli
 
 duende storage migrate --provider sqlite --connection-string "Data Source=identityserver.db"
 ```
@@ -194,7 +195,7 @@ the CLI from a restored application project that references the matching storage
 
 ```powershell
 # Terminal
-dotnet tool install --global Duende.Cli --prerelease
+dotnet tool install --global Duende.Cli
 
 duende storage migrate --provider postgresql
 ```

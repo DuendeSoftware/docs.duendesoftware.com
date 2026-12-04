@@ -39,7 +39,7 @@ implements the corresponding protocol used by the provider.
 
 :::tip[ASP.NET Core authentication handlers]
 IdentityServer includes a built-in SAML 2.0 Service Provider (SP) handler for logging in via a SAML 2.0 identity provider.
-See [SAML SP login](/identityserver/ui/login/saml-provider.md) for details.
+See [SAML SP login](/identityserver/ui/login/saml-provider.mdx) for details.
 
 In addition, many third-party authentication handlers are available as part of ASP.NET Core. You might need to find others
 (both commercial and free) for things like SAML2-P and other social login systems not provided by ASP.NET Core.
@@ -345,7 +345,7 @@ In this section, find a non-exhaustive list of first-party and third-party ASP.N
 | [Facebook / Meta](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/facebook-logins)                                                                                                             | Part of .NET         |
 | [Microsoft Account](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/microsoft-logins)                                                                                                          | Part of .NET         |
 | [Twitter / X](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/twitter-logins)                                                                                                                  | Part of .NET         |
-| [Duende SAML 2.0 Service Provider (SP)](/identityserver/ui/login/saml-provider.md)                                                                                                                                          | Duende               |
+| [Duende SAML 2.0 Service Provider (SP)](/identityserver/ui/login/saml-provider.mdx)                                                                                                                                          | Duende               |
 | [Entra ID / Microsoft Account / ...](https://www.nuget.org/packages/Microsoft.Identity.Web)                                                                                                                                 | Microsoft            |
 | [Google](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/google-logins)                                                                                                                        | Google               |
 | [Sustainsys Saml2](https://sustainsys.com/sustainsyssaml2-libraries)                                                                                                                                                        | Open-source          |

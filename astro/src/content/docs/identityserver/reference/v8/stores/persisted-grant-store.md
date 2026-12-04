@@ -41,11 +41,11 @@ data access for your environment and usage.
 
 | name                                                                                              | description                                                   |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `Task StoreAsync(PersistedGrant grant, CancellationToken ct)`                                      | Stores a grant.                                               |
-| `Task<PersistedGrant?> GetAsync(string key, CancellationToken ct)`                                 | Retrieves a grant by its key.                                 |
-| `Task<IReadOnlyCollection<PersistedGrant>> GetAllAsync(PersistedGrantFilter filter, CancellationToken ct)` | Retrieves all grants that fulfill the conditions of a filter. |
-| `Task RemoveAsync(string key, CancellationToken ct)`                                               | Removes a grant by key.                                       |
-| `Task RemoveAllAsync(PersistedGrantFilter filter, CancellationToken ct)`                           | Removes all grants that fulfill the conditions of a filter.   |
+| `Task StoreAsync(PersistedGrant grant, CancellationToken cancellationToken)`                                      | Stores a grant.                                               |
+| `Task<PersistedGrant?> GetAsync(string key, CancellationToken cancellationToken)`                                 | Retrieves a grant by its key.                                 |
+| `Task<IReadOnlyCollection<PersistedGrant>> GetAllAsync(PersistedGrantFilter filter, CancellationToken cancellationToken)` | Retrieves all grants that fulfill the conditions of a filter. |
+| `Task RemoveAsync(string key, CancellationToken cancellationToken)`                                               | Removes a grant by key.                                       |
+| `Task RemoveAllAsync(PersistedGrantFilter filter, CancellationToken cancellationToken)`                           | Removes all grants that fulfill the conditions of a filter.   |
 
 ### Duende.IdentityServer.Models.PersistedGrant
 
@@ -117,7 +117,7 @@ querying the grants and/or for informational purposes and should be treated as
 read-only.
 
 By default, the `Data` property is encrypted at rest using the ASP.NET Data
-Protection API. The [`DataProtectData` option](/identityserver/reference/v8/options.md#persistentgrants) can be used to
+Protection API. The [`DataProtectData` option](/identityserver/reference/v8/options.mdx#persistentgrants) can be used to
 disable this
 encryption.
 
@@ -129,10 +129,10 @@ Grants that expire set their `Expiration` when they are created as well. Consent
 records only expire if the `ConsentLifetime` property of the `Client` is set. By
 default, `ConsentLifetime` is not set and consent lasts until it is revoked.
 Authorization code records always include an `Expiration`. They expire after the
-[`AuthorizationCodeLifetime`](/identityserver/reference/v8/models/client.md#token) has
+[`AuthorizationCodeLifetime`](/identityserver/reference/v8/models/client.mdx#token) has
 elapsed, so they are initialized with their `Expiration` set that far into the
 future. Reference token records expire in the same way, with their `Expiration`
-controlled by the [`AccessTokenLifetime`](/identityserver/reference/v8/models/client.md#token). Refresh token records also
+controlled by the [`AccessTokenLifetime`](/identityserver/reference/v8/models/client.mdx#token). Refresh token records also
 always include
 `Expiration`, controlled by the `AbsoluteRefreshTokenLifetime` and
 `SlidingRefreshTokenLifetime` [client settings](/identityserver/tokens/refresh.md#sliding-expiration). Custom grant

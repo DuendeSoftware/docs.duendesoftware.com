@@ -1,7 +1,7 @@
 ---
 title: "Reading And Setting The Current Space"
 description: "Read the current space with ISpaceContextAccessor, set it for work outside a request, and look up spaces with ISpaceStore."
-date: 2026-11-10
+date: 2026-12-04
 sidebar:
   label: "Current Space"
   order: 30
@@ -69,9 +69,9 @@ using Duende.Spaces;
 
 public class ReportJob(ISpaceContextAccessor accessor, ISpaceStore store)
 {
-    public async Task Run(SpaceId spaceId, CancellationToken ct)
+    public async Task Run(SpaceId spaceId, CancellationToken cancellationToken)
     {
-        if (await store.TryGetSpace(spaceId, ct) is null)
+        if (await store.TryGetSpace(spaceId, cancellationToken) is null)
         {
             return;
         }
@@ -173,9 +173,9 @@ using Duende.Storage;
 
 public class PoolLookupJob(ISpaceContextAccessor accessor, ISpaceStore store)
 {
-    public async Task Run(PoolId poolId, CancellationToken ct)
+    public async Task Run(PoolId poolId, CancellationToken cancellationToken)
     {
-        var space = await store.TryGetSpaceByPoolId(poolId, ct);
+        var space = await store.TryGetSpaceByPoolId(poolId, cancellationToken);
         if (space is null)
         {
             return;
@@ -186,6 +186,22 @@ public class PoolLookupJob(ISpaceContextAccessor accessor, ISpaceStore store)
             // Code in this block runs in the space that owns the pool.
         }
     }
+}
+```
+
+## Inject The Spaces Cache
+
+To inject the Spaces cache into an application service, use its service key:
+
+```csharp
+// CachedService.cs
+using Duende.Spaces;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
+
+public sealed class CachedService(
+    [FromKeyedServices(SpacesServiceProviderKeys.SpacesCache)] HybridCache cache)
+{
 }
 ```
 

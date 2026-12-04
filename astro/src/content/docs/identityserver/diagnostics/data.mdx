@@ -1,5 +1,6 @@
 ---
 title: Diagnostics Data
+date: 2026-12-04
 sidebar:
   label: Diagnostics Data
   order: 16
@@ -9,11 +10,12 @@ versions:
 
 import { Code } from "@astrojs/starlight/components";
 import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Version from "~/components/Version.astro";
 
 To make troubleshooting easier, newer versions of IdentityServer can collect important configuration and operational
 diagnostics data from your IdentityServer host.
 
-Diagnostics data is [written to logs periodically](/identityserver/reference/v8/options.md#diagnostics), and can be used by
+Diagnostics data is [written to logs periodically](/identityserver/reference/v8/options.mdx#diagnostics), and can be used by
 your operations team to help analyze your IdentityServer configuration.
 
 Diagnostics information is never automatically shared with Duende. In support scenarios, you can choose to manually share
@@ -30,11 +32,11 @@ The diagnostics data contains the following information:
   * .NET runtime version
   * IdentityServer version
   * Assembly name and version
-* Registered authentication schemes (does not include [dynamic providers](/identityserver/ui/login/dynamicproviders.md))
+* Registered authentication schemes (does not include [dynamic providers](/identityserver/ui/login/dynamicproviders.mdx))
   * Name of the scheme and authentication handler type
 * Registered non-default implementations of Duende IdentityServer extension points
   * Extension point type, implementation type, assembly name and version
-* [`IdentityServerOptions`](/identityserver/reference/v8/options.md) configuration
+* [`IdentityServerOptions`](/identityserver/reference/v8/options.mdx) configuration
 * [Data Protection](/identityserver/deployment/index.md#aspnet-core-data-protection) configuration
   * `ApplicationDiscriminator`, `XmlEncryptor` and `XmlRepository`
 * Basic server information
@@ -48,11 +50,45 @@ The diagnostics data contains the following information:
   * API resources
   * API scopes
 
+<Version since="8.1">
+
+When the host registers User Management, Spaces or Duende Storage, the diagnostics data gets an extra top-level section
+for each. A host that doesn't use one of them gets no section for it.
+
+* **`UserManagement`** (when `AddUserManagement(...)` is called) contains:
+  * `FeaturesUsed`: the licensed User Management features used since the process started, each as a `Sku` and `Name`
+    pair. The possible features are profiles, roles and groups, OTP, TOTP, passkeys, recovery codes, password sign-in,
+    external IdP linking, self-service, administration, registration and inbound SCIM.
+  * `UserCount`: the last counted number of users (`Count`) and when it was counted (`CountedAt`). Both are `null`
+    until the first count completes.
+  * `Configuration`: the effective password, passkey, TOTP, recovery code and throttling policies, the registered
+    one-time code dispatchers, password validators, password hash algorithms, passkey attestation trust policies,
+    signature verifiers and attestation format validators, and whether SCIM is enabled (with its settings when it is).
+  * `CustomImplementations`: the User Management extension points that the host replaced.
+* **`Spaces`** (when `AddSpaces(...)` is called) contains whether Spaces is used (`Used`), the Spaces license feature
+  (`Feature`), the active space count and when it was counted (`ActiveSpaceCount`), the effective `SpacesOptions`
+  (`Options`), and the implementation of `ISpaceStore` when the host replaced it (`CustomSpaceStore`).
+* **`Storage`** (when a Duende Storage instance is configured) lists each instance's `Id`, `Engine`, `EngineVersion`
+  and the `DataCategories` mapped to it.
+
+The `LicenseUsageSummary` section also gets SKU ids: `FeatureSkusUsed` lists the SKU id of every licensed feature used,
+including the User Management and Spaces features, and `EntitledSkuIds` sits next to `EntitledSkus`. These two
+properties exist only in the diagnostics output, not on the `LicenseUsageSummary` class.
+
+None of these sections carry personal data (user names, e-mail addresses, profile values or space names), one-time
+code mail settings, SCIM OAuth settings, or secrets such as connection strings.
+
+If a section fails to collect its data, the rest of the summary is still written. The failed section is left out, and
+a top-level `FailedDiagnosticEntries` array lists the type names of the entries that failed. The array is only
+present when at least one entry failed.
+
+</Version>
+
 Diagnostics data [is formatted as JSON](#diagnostics-data-format).
 
 ## Capturing Diagnostics Data
 
-The IdentityServer diagnostics data is [written to logs periodically](/identityserver/reference/v8/options.md#diagnostics).
+The IdentityServer diagnostics data is [written to logs periodically](/identityserver/reference/v8/options.mdx#diagnostics).
 By default, you will see log entries similar to the following in your IdentityServer logs
 
 ```log
@@ -62,7 +98,7 @@ info: Duende.IdentityServer.Diagnostics.Summary[7000]
 Diagnostic data (2 of 2): ... }
 ```
 
-Diagnostics data [may be chunked](/identityserver/reference/v8/options.md#diagnostics), and you will need to concatenate chunks
+Diagnostics data [may be chunked](/identityserver/reference/v8/options.mdx#diagnostics), and you will need to concatenate chunks
 to collect the full diagnostics JSON data.
 
 To capture diagnostics data from your IdentityServer instance, you can log entries written to the
@@ -351,6 +387,8 @@ you can use the configuration pattern to configure a file logger that writes `Du
 ## Diagnostics Data Format
 
 Diagnostics data is written to logs in one or more chunks containing data formatted as JSON.
+
+<Version until="8.1">
 
 <details>
     <summary>Example diagnostics data JSON</summary>
@@ -838,7 +876,7 @@ Diagnostics data is written to logs in one or more chunks containing data format
           "RetentionDuration":"14.00:00:00",
           "DeleteRetiredKeys":true,
           "DataProtectKeys":true,
-          "KeyPath":"/Users/maartenba/Projects/AcmeCorp/AcmeCorp.IdentityServer/keys"
+          "KeyPath":"/app/keys"
         },
         "PersistentGrants":{
           "DataProtectData":true,
@@ -917,7 +955,7 @@ Diagnostics data is written to logs in one or more chunks containing data format
         }
       },
       "DataProtectionConfiguration":{
-        "ApplicationDiscriminator":"/Users/maartenba/Projects/AcmeCorp/AcmeCorp.IdentityServer/",
+        "ApplicationDiscriminator":"/app/",
         "XmlEncryptor":"Not Configured",
         "XmlRepository":"Not Configured"
       },
@@ -951,7 +989,7 @@ Diagnostics data is written to logs in one or more chunks containing data format
         "EntitledSkus":[]
       },
       "BasicServerInfo":{
-        "HostName":"M4-MAARTEN"
+        "HostName":"my-host"
       },
       "EndpointUsage":{
         "/connect/authorize/callback":2,
@@ -1020,6 +1058,853 @@ Diagnostics data is written to logs in one or more chunks containing data format
     }
     ```
 </details>
+
+</Version>
+
+<Version since="8.1">
+
+<details>
+    <summary>Example diagnostics data JSON</summary>
+
+    ```json
+    {
+      "AssemblyInfo":{
+        "DotnetVersion":".NET 10.0.15",
+        "IdentityServerVersion":"8.1.0",
+        "Assemblies":[
+          {
+            "Name":"Duende.IdentityModel",
+            "Version":"8.0.0.0"
+          },
+          {
+            "Name":"Duende.IdentityServer",
+            "Version":"8.0.0.0"
+          },
+          {
+            "Name":"Duende.IdentityServer.Storage",
+            "Version":"8.0.0.0"
+          },
+          {
+            "Name":"Duende.Private.Licensing",
+            "Version":"2.0.0.0"
+          },
+          {
+            "Name":"Duende.Storage",
+            "Version":"2.0.0.0"
+          },
+          {
+            "Name":"Duende.Storage.Sqlite",
+            "Version":"2.0.0.0"
+          },
+          {
+            "Name":"Microsoft.AspNetCore",
+            "Version":"10.0.0.0"
+          },
+          {
+            "Name":"Microsoft.AspNetCore.Authentication.Abstractions",
+            "Version":"10.0.0.0"
+          },
+          {
+            "Name":"Microsoft.AspNetCore.Authentication.Cookies",
+            "Version":"10.0.0.0"
+          },
+          {
+            "Name":"Microsoft.AspNetCore.Authentication.Core",
+            "Version":"10.0.0.0"
+          },
+          {
+            "Name":"Microsoft.AspNetCore.Authentication.OpenIdConnect",
+            "Version":"10.0.14.0"
+          },
+          {
+            "Name":"Microsoft.IdentityModel.Abstractions",
+            "Version":"8.19.2.0"
+          },
+          {
+            "Name":"Microsoft.IdentityModel.JsonWebTokens",
+            "Version":"8.19.2.0"
+          },
+          {
+            "Name":"Microsoft.IdentityModel.Logging",
+            "Version":"8.19.2.0"
+          },
+          {
+            "Name":"Microsoft.IdentityModel.Tokens",
+            "Version":"8.19.2.0"
+          }
+        ]
+      },
+      "AuthSchemeInfo":{
+        "Schemes":[
+          {
+            "idsrv":"Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationHandler"
+          },
+          {
+            "idsrv.external":"Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationHandler"
+          }
+        ]
+      },
+      "RegisteredImplementations":{
+        "Root":[],
+        "Hosting":[],
+        "ResponseHandling":[],
+        "SAML":[],
+        "Services":[
+          {
+            "ICorsPolicyService":[
+              {
+                "TypeName":"Duende.IdentityServer.Services.InMemoryCorsPolicyService",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          }
+        ],
+        "Stores":[
+          {
+            "IClientStore":[
+              {
+                "TypeName":"Duende.IdentityServer.Stores.ValidatingClientStore\u00601[[Duende.IdentityServer.Stores.InMemoryClientStore, Duende.IdentityServer, Version=8.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          },
+          {
+            "IDeviceFlowStore":[
+              {
+                "TypeName":"Duende.IdentityServer.Stores.InMemoryDeviceFlowStore",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          },
+          {
+            "IResourceStore":[
+              {
+                "TypeName":"Duende.IdentityServer.Stores.InMemoryResourcesStore",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          },
+          {
+            "ISchemaAdmin":[
+              {
+                "TypeName":"Duende.Spaces.Internal.Storage.SpaceSchemaAdmin",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          },
+          {
+            "ISchemaStore":[
+              {
+                "TypeName":"Duende.IdentityServer.DataExtensions.Internal.StorageSchemaStore",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          }
+        ],
+        "Validation":[]
+      },
+      "IdentityServerOptions":{
+        "IssuerUri":null,
+        "LowerCaseIssuerUri":true,
+        "AccessTokenJwtType":"at+jwt",
+        "LogoutTokenJwtType":"logout+jwt",
+        "IdentityTokenJwtTypes":[
+          "JWT"
+        ],
+        "EmitStaticAudienceClaim":false,
+        "EmitScopesAsSpaceDelimitedStringInJwt":false,
+        "EmitIssuerIdentificationResponseParameter":true,
+        "EmitStateHash":false,
+        "StrictJarValidation":false,
+        "ValidateTenantOnAuthorization":false,
+        "Endpoints":{
+          "EnableAuthorizeEndpoint":true,
+          "EnableJwtRequestUri":false,
+          "EnableTokenEndpoint":true,
+          "EnableUserInfoEndpoint":true,
+          "EnableDiscoveryEndpoint":true,
+          "EnableEndSessionEndpoint":true,
+          "EnableCheckSessionEndpoint":true,
+          "EnableTokenRevocationEndpoint":true,
+          "EnableIntrospectionEndpoint":true,
+          "EnableDeviceAuthorizationEndpoint":true,
+          "EnableBackchannelAuthenticationEndpoint":true,
+          "EnablePushedAuthorizationEndpoint":true,
+          "EnableOAuth2MetadataEndpoint":true,
+          "EnableSamlMetadataEndpoint":false,
+          "EnableSamlSigninEndpoint":false,
+          "EnableSamlSigninCallbackEndpoint":false,
+          "EnableSamlLogoutEndpoint":false,
+          "EnableSamlLogoutCallbackEndpoint":false
+        },
+        "Discovery":{
+          "ShowEndpoints":true,
+          "ShowKeySet":true,
+          "ShowIdentityScopes":true,
+          "ShowApiScopes":true,
+          "ShowClaims":true,
+          "ShowResponseTypes":true,
+          "ShowResponseModes":true,
+          "ShowGrantTypes":true,
+          "ShowExtensionGrantTypes":true,
+          "ShowTokenEndpointAuthenticationMethods":true,
+          "ShowRevocationEndpointAuthenticationMethods":true,
+          "ShowIntrospectionEndpointAuthenticationMethods":true,
+          "ExpandRelativePathsInCustomEntries":true,
+          "DynamicClientRegistration":{
+            "RegistrationEndpointMode":0,
+            "StaticRegistrationEndpoint":null
+          },
+          "ResponseCacheInterval":null,
+          "EnableDiscoveryDocumentCache":false,
+          "DiscoveryDocumentCacheDuration":"00:01:00",
+          "CustomEntries":{}
+        },
+        "Authentication":{
+          "CookieAuthenticationScheme":null,
+          "CookieLifetime":"10:00:00",
+          "CookieSlidingExpiration":false,
+          "CookieSameSiteMode":0,
+          "RequireAuthenticatedUserForSignOutMessage":false,
+          "CheckSessionCookieName":"idsrv.session",
+          "CheckSessionCookieDomain":null,
+          "CheckSessionCookieSameSiteMode":0,
+          "RequireCspFrameSrcForSignout":true,
+          "CoordinateClientLifetimesWithUserSession":false
+        },
+        "Events":{
+          "RaiseSuccessEvents":false,
+          "RaiseFailureEvents":false,
+          "RaiseInformationEvents":false,
+          "RaiseErrorEvents":false
+        },
+        "InputLengthRestrictions":{
+          "ClientId":100,
+          "ClientSecret":100,
+          "Scope":300,
+          "RedirectUri":400,
+          "Nonce":300,
+          "UiLocale":100,
+          "LoginHint":100,
+          "AcrValues":300,
+          "Prompt":100,
+          "GrantType":100,
+          "UserName":100,
+          "Password":100,
+          "CspReport":2000,
+          "IdentityProvider":100,
+          "ExternalError":100,
+          "AuthorizationCode":100,
+          "DeviceCode":100,
+          "RefreshToken":100,
+          "TokenHandle":100,
+          "Jwt":51200,
+          "CodeChallengeMinLength":43,
+          "CodeChallengeMaxLength":128,
+          "CodeVerifierMinLength":43,
+          "CodeVerifierMaxLength":128,
+          "ResourceIndicatorMaxLength":512,
+          "BindingMessage":100,
+          "UserCode":100,
+          "IdTokenHint":4000,
+          "LoginHintToken":4000,
+          "AuthenticationRequestId":100,
+          "DPoPKeyThumbprint":100,
+          "DPoPProofToken":4000
+        },
+        "UserInteraction":{
+          "LoginUrl":"/Account/Login",
+          "LoginReturnUrlParameter":"ReturnUrl",
+          "LogoutUrl":"/Account/Logout",
+          "LogoutIdParameter":"logoutId",
+          "ConsentUrl":"/consent",
+          "ConsentReturnUrlParameter":"returnUrl",
+          "CreateAccountUrl":null,
+          "CreateAccountReturnUrlParameter":"returnUrl",
+          "ErrorUrl":"/home/error",
+          "ErrorIdParameter":"errorId",
+          "CustomRedirectReturnUrlParameter":"returnUrl",
+          "CookieMessageThreshold":2,
+          "DeviceVerificationUrl":"/device",
+          "DeviceVerificationUserCodeParameter":"userCode",
+          "AllowOriginInReturnUrl":false,
+          "PromptValuesSupported":[
+            "none",
+            "login",
+            "consent",
+            "select_account"
+          ]
+        },
+        "Caching":{
+          "ClientStoreExpiration":"00:15:00",
+          "ResourceStoreExpiration":"00:15:00",
+          "CorsExpiration":"00:15:00",
+          "IdentityProviderCacheDuration":"01:00:00",
+          "SamlServiceProviderStoreExpiration":"00:15:00",
+          "CacheLockTimeout":"00:01:00"
+        },
+        "Cors":{
+          "CorsPolicyName":"Duende.IdentityServer",
+          "PreflightCacheDuration":null,
+          "CorsPaths":[
+            {
+              "Value":"/.well-known/openid-configuration",
+              "HasValue":true
+            },
+            {
+              "Value":"/.well-known/openid-configuration/jwks",
+              "HasValue":true
+            },
+            {
+              "Value":"/connect/token",
+              "HasValue":true
+            },
+            {
+              "Value":"/connect/userinfo",
+              "HasValue":true
+            },
+            {
+              "Value":"/connect/revocation",
+              "HasValue":true
+            }
+          ]
+        },
+        "Csp":{
+          "Level":1,
+          "AddDeprecatedHeader":true
+        },
+        "Validation":{
+          "InvalidRedirectUriPrefixes":[
+            "javascript:",
+            "file:",
+            "data:",
+            "mailto:",
+            "ftp:",
+            "blob:",
+            "about:",
+            "ssh:",
+            "tel:",
+            "view-source:",
+            "ws:",
+            "wss:"
+          ]
+        },
+        "DeviceFlow":{
+          "DefaultUserCodeType":"Numeric",
+          "Interval":5
+        },
+        "Ciba":{
+          "DefaultLifetime":300,
+          "DefaultPollingInterval":5
+        },
+        "Logging":{
+          "BackchannelAuthenticationRequestSensitiveValuesFilter":[
+            "client_secret",
+            "client_assertion",
+            "id_token_hint",
+            "request"
+          ],
+          "TokenRequestSensitiveValuesFilter":[
+            "client_secret",
+            "password",
+            "client_assertion",
+            "refresh_token",
+            "device_code",
+            "code",
+            "subject_token"
+          ],
+          "AuthorizeRequestSensitiveValuesFilter":[
+            "client_secret",
+            "client_assertion",
+            "id_token_hint",
+            "request"
+          ],
+          "PushedAuthorizationSensitiveValuesFilter":[
+            "client_secret",
+            "client_assertion",
+            "id_token_hint",
+            "request"
+          ]
+        },
+        "MutualTls":{
+          "Enabled":false,
+          "ClientCertificateAuthenticationScheme":"Certificate",
+          "DomainName":null,
+          "AlwaysEmitConfirmationClaim":false
+        },
+        "KeyManagement":{
+          "Enabled":true,
+          "RsaKeySize":2048,
+          "SigningAlgorithms":[
+            {
+              "Name":"RS256",
+              "UseX509Certificate":false
+            }
+          ],
+          "InitializationDuration":"00:05:00",
+          "KeyCreationLockTimeout":"00:01:00",
+          "InitializationSynchronizationDelay":"00:00:05",
+          "InitializationKeyCacheDuration":"00:01:00",
+          "KeyCacheDuration":"1.00:00:00",
+          "PropagationTime":"14.00:00:00",
+          "RotationInterval":"90.00:00:00",
+          "RetentionDuration":"14.00:00:00",
+          "DeleteRetiredKeys":true,
+          "DataProtectKeys":true,
+          "KeyPath":"/app/keys"
+        },
+        "PersistentGrants":{
+          "DataProtectData":true,
+          "DeleteOneTimeOnlyRefreshTokensOnUse":true
+        },
+        "DPoP":{
+          "ProofTokenValidityDuration":"00:01:00",
+          "ServerClockSkew":"00:00:00",
+          "SupportedDPoPSigningAlgorithms":[
+            "RS256",
+            "RS384",
+            "RS512",
+            "PS256",
+            "PS384",
+            "PS512",
+            "ES256",
+            "ES384",
+            "ES512"
+          ]
+        },
+        "DynamicProviders":{
+          "PathPrefix":{
+            "Value":"/federation",
+            "HasValue":true
+          },
+          "SignInScheme":"idsrv.external",
+          "SignOutScheme":"idsrv",
+          "SignOutSchemeSetExplicitly":false,
+          "CacheIdleTimeout":"01:00:00"
+        },
+        "ServerSideSessions":{
+          "UserDisplayNameClaimType":null,
+          "RemoveExpiredSessions":true,
+          "ExpiredSessionsTriggerBackchannelLogout":false,
+          "RemoveExpiredSessionsFrequency":"00:10:00",
+          "FuzzExpiredSessionRemovalStart":true,
+          "RemoveExpiredSessionsBatchSize":100,
+          "Lease":{
+            "LeaseDuration":null,
+            "RenewalInterval":null,
+            "CancelBeforeExpiry":null
+          }
+        },
+        "StoragePurge":{
+          "EnablePurge":true,
+          "PurgeInterval":"01:00:00",
+          "BatchSize":100,
+          "FuzzStartup":true,
+          "Lease":{
+            "LeaseDuration":null,
+            "RenewalInterval":null,
+            "CancelBeforeExpiry":null
+          }
+        },
+        "OutboxProcessor":{
+          "EnableProcessor":true,
+          "ProcessInterval":"00:00:30",
+          "FuzzStartup":true,
+          "Lease":{
+            "LeaseDuration":null,
+            "RenewalInterval":null,
+            "CancelBeforeExpiry":null
+          }
+        },
+        "PushedAuthorization":{
+          "Required":false,
+          "Lifetime":600,
+          "AllowUnregisteredPushedRedirectUris":false
+        },
+        "JwtValidationClockSkew":"00:05:00",
+        "StrictClientAssertionAudienceValidation":false,
+        "MaxPrivateKeyJwtLifetime":null,
+        "SupportedRequestObjectSigningAlgorithms":[
+          "RS256",
+          "RS384",
+          "RS512",
+          "PS256",
+          "PS384",
+          "PS512",
+          "ES256",
+          "ES384",
+          "ES512"
+        ],
+        "SupportedClientAssertionSigningAlgorithms":[
+          "RS256",
+          "RS384",
+          "RS512",
+          "PS256",
+          "PS384",
+          "PS512",
+          "ES256",
+          "ES384",
+          "ES512"
+        ],
+        "Diagnostics":{
+          "LogFrequency":"00:00:15",
+          "ChunkSize":1048576
+        },
+        "Saml":{
+          "EntityId":null,
+          "EntityIdPath":"/Saml2",
+          "WantAuthnRequestsSigned":true,
+          "DefaultClaimMappings":{
+            "name":"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name",
+            "email":"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+            "role":"http://schemas.xmlsoap.org/ws/2005/05/identity/role"
+          },
+          "DefaultAuthnContextMappings":{
+            "pwd":"urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport",
+            "external":"urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified"
+          },
+          "SupportedNameIdFormats":[
+            "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+            "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
+          ],
+          "EmailNameIdClaimType":"email",
+          "DefaultClockSkew":"00:05:00",
+          "RequireSignedLogoutResponses":true,
+          "DefaultRequestMaxAge":"00:05:00",
+          "DefaultAssertionLifetime":"00:05:00",
+          "SigninStateLifetime":"00:15:00",
+          "LogoutSessionLifetime":"00:05:00",
+          "DefaultSigningBehavior":2,
+          "MaxRelayStateLength":80,
+          "MaxMessageSize":1048576,
+          "MaxXmlNestingDepth":32,
+          "Endpoints":{
+            "SingleSignOnServicePath":"/Saml2/SSO",
+            "SingleSignOnServiceBindings":[
+              "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
+              "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+            ],
+            "SingleSignOnCallbackPath":"/Saml2/SSO/Callback",
+            "SingleLogoutServiceBindings":[
+              "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
+              "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+            ],
+            "SingleLogoutServicePath":"/Saml2/SLO",
+            "SingleLogoutCallbackPath":"/Saml2/SLO/Callback",
+            "StateIdParameterName":"samlStateId"
+          },
+          "Metadata":{
+            "CacheDuration":"12:00:00",
+            "ExpiryDuration":"5.00:00:00"
+          }
+        }
+      },
+      "DataProtectionConfiguration":{
+        "ApplicationDiscriminator":"/app/",
+        "XmlEncryptor":"Not Configured",
+        "XmlRepository":"Not Configured"
+      },
+      "TokenIssueCounts":{
+        "RequestsByGrantType":{
+          "implicit":0,
+          "hybrid":0,
+          "authorization_code":0,
+          "client_credentials":3,
+          "password":0,
+          "urn:ietf:params:oauth:grant-type:device_code":0,
+          "refresh_token":0,
+          "Other":0
+        },
+        "AccessTokensByType":{
+          "Jwt":3,
+          "Reference":0
+        },
+        "AccessTokensBySenderConstraint":{
+          "None":3,
+          "DPoP":0,
+          "mTLS":0
+        },
+        "TokensByType":{
+          "Access":3,
+          "Refresh":0,
+          "Id":0
+        }
+      },
+      "LicenseUsageSummary":{
+        "ClientsUsedCount":1,
+        "IssuersUsed":[
+          "http://localhost:5123/t/tenant-a"
+        ],
+        "FeaturesUsed":[
+          "Spaces",
+          "Password Authentication",
+          "User Profiles",
+          "Automatic Key Management"
+        ],
+        "FeatureSkusUsed":[
+          "PLT-004",
+          "PLT-024",
+          "UM-002",
+          "UM-008"
+        ],
+        "EntitledSkus":[],
+        "EntitledSkuIds":[]
+      },
+      "BasicServerInfo":{
+        "HostName":"my-host",
+        "ServerStartTime":"2026-12-04T12:46:33.1914150Z",
+        "CurrentServerTime":"2026-12-04T12:47:23.0218410Z"
+      },
+      "EndpointUsage":{
+        "/connect/authorize/callback":0,
+        "/connect/authorize":0,
+        "/connect/ciba":0,
+        "/connect/checksession":0,
+        "/connect/deviceauthorization":0,
+        "/.well-known/openid-configuration/jwks":0,
+        "/.well-known/openid-configuration":1,
+        "/connect/endsession/callback":0,
+        "/connect/endsession":0,
+        "/connect/introspect":0,
+        "/connect/par":0,
+        "/connect/revocation":0,
+        "/connect/token":3,
+        "/connect/userinfo":0,
+        "/.well-known/oauth-authorization-server":0,
+        "/Saml2":0,
+        "/Saml2/SSO":0,
+        "/Saml2/SSO/Callback":0,
+        "/Saml2/SLO":0,
+        "/Saml2/SLO/Callback":0,
+        "/saml/slo/sp-complete":0,
+        "other":0
+      },
+      "Clients":[
+        {
+          "ClientId":"m2m",
+          "SecretTypes":[
+            "SharedSecret"
+          ],
+          "AllowedGrantTypes":[
+            "client_credentials"
+          ],
+          "AllowedScopes":[
+            "api1"
+          ]
+        }
+      ],
+      "Resources":{
+        "ApiScope":[
+          "api1"
+        ]
+      },
+      "Storage":{
+        "Instances":[
+          {
+            "Id":"default",
+            "Engine":"Sqlite",
+            "EngineVersion":"2.0.0",
+            "DataCategories":[
+              "dynamic-schemas",
+              "user-management",
+              "spaces"
+            ]
+          }
+        ]
+      },
+      "UserManagement":{
+        "FeaturesUsed":[
+          {
+            "Sku":"UM-002",
+            "Name":"User Profiles"
+          },
+          {
+            "Sku":"UM-008",
+            "Name":"Password Authentication"
+          }
+        ],
+        "UserCount":{
+          "Count":1,
+          "CountedAt":"2026-12-04T12:46:36.357205+00:00"
+        },
+        "Configuration":{
+          "Authentication":{
+            "Passwords":{
+              "MinLength":15,
+              "MaxLength":64,
+              "MinLower":0,
+              "MinUpper":0,
+              "MinDigits":0,
+              "MinSymbols":0,
+              "PreferredHashAlgorithm":"pbkdf2",
+              "HistoryCount":0,
+              "MaxAgeDays":null
+            },
+            "Passkeys":{
+              "RelyingPartyNameSet":true,
+              "ServerDomainSet":false,
+              "AllowedOrigins":[],
+              "UserVerificationRequirement":"preferred",
+              "AttestationConveyancePreference":"none",
+              "AuthenticatorAttachment":null,
+              "ResidentKeyRequirement":"preferred",
+              "SupportedAlgorithms":[],
+              "ChallengeSize":32,
+              "ChallengeTimeout":"00:05:00"
+            },
+            "Totp":{
+              "ProtectKeys":true
+            },
+            "RecoveryCodes":{
+              "Enabled":true,
+              "Count":10
+            },
+            "Throttling":{
+              "MaxFailedAttempts":5,
+              "FailureWindow":"00:15:00",
+              "ThrottleDuration":"00:05:00",
+              "MaxAttemptsPerWindow":5,
+              "VelocityWindow":"00:00:10",
+              "VelocityThrottleDuration":"00:00:30",
+              "EscalatingThrottleDurations":null
+            }
+          },
+          "OtpDispatcher":{
+            "Dispatchers":[
+              {
+                "Type":{
+                  "TypeName":"Duende.UserManagement.Authentication.Otp.Internal.LogOtpDispatcher",
+                  "Assembly":"Duende.IdentityServer",
+                  "AssemblyVersion":"8.0.0.0"
+                },
+                "BuiltIn":true
+              }
+            ],
+            "LogsCodesOnly":true
+          },
+          "Registered":{
+            "IPasswordValidator":[
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passwords.Internal.PasswordHistoryValidator",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ],
+            "IPasswordHashAlgorithm":[
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passwords.Internal.Pbkdf2Sha512PasswordHashAlgorithm",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ],
+            "IAttestationTrustPolicy":[],
+            "ISignatureVerifier":[
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Es256SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Es384SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Es512SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Rs256SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Rs384SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Rs512SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Ps256SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Ps384SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Ps512SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.Rs1SignatureVerifier",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ],
+            "IAttestationFormatValidator":[
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.NoneAttestationFormatValidator",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.PackedAttestationFormatValidator",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              },
+              {
+                "TypeName":"Duende.UserManagement.Authentication.Passkeys.Internal.TpmAttestationFormatValidator",
+                "Assembly":"Duende.IdentityServer",
+                "AssemblyVersion":"8.0.0.0"
+              }
+            ]
+          },
+          "Scim":{
+            "Enabled":false
+          }
+        },
+        "CustomImplementations":[]
+      },
+      "Spaces":{
+        "Used":true,
+        "Feature":{
+          "Sku":"PLT-024",
+          "Name":"Spaces"
+        },
+        "ActiveSpaceCount":{
+          "Count":1,
+          "CountedAt":"2026-12-04T12:46:36.264577+00:00"
+        },
+        "Options":{
+          "SpacePathPrefix":"/t",
+          "LocalCacheExpiration":"00:00:30",
+          "Expiration":"00:30:00",
+          "FallbackToDefault":false,
+          "PartitionDataProtection":true,
+          "AllowSharedIssuerUri":false
+        },
+        "CustomSpaceStore":null
+      }
+    }
+    ```
+</details>
+
+</Version>
 
 
 :::note[Diagnostics data format]

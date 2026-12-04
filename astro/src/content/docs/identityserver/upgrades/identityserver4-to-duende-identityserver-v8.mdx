@@ -422,7 +422,7 @@ If you're using fully-qualified names in your code, those will need to be update
 
 In your application startup code, typically found in the `ConfigureServices` method in `Startup.cs`, consider removing `AddDeveloperSigningCredential`.
 
-You can use Duende IdentityServer's built-in [manual or automatic key management](/identityserver/fundamentals/key-management.md) instead.
+You can use Duende IdentityServer's built-in [manual or automatic key management](/identityserver/fundamentals/key-management.mdx) instead.
 
 ### Step 5: Update Database Schema
 
@@ -440,7 +440,7 @@ In this section, we'll look at updating the database schema based on the stores 
 - The server-side sessions feature requires a new table ([more details](https://github.com/DuendeSoftware/products/pull/743)).
 - The session coordination feature adds a column to the `Clients` table ([more details](https://github.com/DuendeSoftware/products/pull/820)).
 - Improve primary keys on the persisted grants table ([more details](https://github.com/DuendeSoftware/products/pull/793)).
-- Add new properties to the [`Duende.IdentityServer.Models.Client` model](/identityserver/reference/v8/models/client.md):
+- Add new properties to the [`Duende.IdentityServer.Models.Client` model](/identityserver/reference/v8/models/client.mdx):
 
   - `InitiateLoginUri` is a nullable string used for Third Party Initiated Login.
   - `RequireDPoP` is a non-nullable boolean flag that controls if a client is required to use [DPoP](/identityserver/tokens/pop.md).
@@ -505,9 +505,9 @@ Client apps and APIs typically cache the key material published from IdentitySer
 When upgrading, consider how those applications will handle an upgraded token server with a new and different signing key.
 
 - If you can restart all client apps and APIs that depend on your current signing key, you can remove the old signing key and start to use automatic key management. A restart reloads the discovery document and the new signing key.
-- If you can not restart client apps and APIs, check the [manual and automatic key rotation topics](/identityserver/fundamentals/key-management.md#manual-key-rotation) to learn how to announce new signing key material while still supporting the old signing key for a period of time.
+- If you can not restart client apps and APIs, check the [manual and automatic key rotation topics](/identityserver/fundamentals/key-management.mdx#manual-key-rotation) to learn how to announce new signing key material while still supporting the old signing key for a period of time.
 
-If your IdentityServer4 implementation is using a signing key, consider using [automatic key management](/identityserver/fundamentals/key-management.md).
+If your IdentityServer4 implementation is using a signing key, consider using [automatic key management](/identityserver/fundamentals/key-management.mdx).
 
 :::note
 This feature is part of the [Duende IdentityServer Standard (add-on), Advanced, Business (legacy) and Enterprise (legacy) Edition](https://duendesoftware.com/products/identityserver).

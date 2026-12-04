@@ -77,7 +77,7 @@ This can be helpful when configuring IdentityServer in a multi-tenant scenario w
 identify the tenant.
 
 For a managed multi-tenant model where IdentityServer resolves each tenant and moves the matched
-path prefix into `PathBase` for you, see [Spaces](/identityserver/spaces/index.mdx#how-spaces-resolve-incoming-requests).
+path prefix into `PathBase` for you, see [Spaces](/identityserver/spaces/index.mdx#how-a-request-finds-its-space).
 
 ## .NET Client Library
 

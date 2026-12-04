@@ -21,8 +21,8 @@ you choose:
 
 * **[Entity Framework Core](/identityserver/data/providers/entityframework-core.md)** stores configuration in relational
   tables such as `ApiResources`, `ApiScopes`, `ApiResourceScopes`, and their property tables.
-* **[In-Memory](/identityserver/data/providers/in-memory.md)** loads configuration from objects registered at startup.
-* **[Duende Storage](/identityserver/data/providers/duende-storage/index.mdx)** (preview) persists configuration as
+* **[In-Memory](/identityserver/data/providers/in-memory.mdx)** loads configuration from objects registered at startup.
+* **[Duende Storage](/identityserver/data/providers/duende-storage/index.mdx)** persists configuration as
   versioned documents. It is an opt-in alternative for the EF Core provider.
 * **[Custom](/identityserver/data/providers/custom.md)** implementations back the interface with any store you choose.
 
@@ -38,26 +38,26 @@ public interface IResourceStore
     /// <summary>
     /// Gets identity resources by scope name.
     /// </summary>
-    Task<IReadOnlyCollection<IdentityResource>> FindIdentityResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken ct);
+    Task<IReadOnlyCollection<IdentityResource>> FindIdentityResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets API scopes by scope name.
     /// </summary>
-    Task<IReadOnlyCollection<ApiScope>> FindApiScopesByNameAsync(IEnumerable<string> scopeNames, CancellationToken ct);
+    Task<IReadOnlyCollection<ApiScope>> FindApiScopesByNameAsync(IEnumerable<string> scopeNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets API resources by scope name.
     /// </summary>
-    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken ct);
+    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets API resources by API resource name.
     /// </summary>
-    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByNameAsync(IEnumerable<string> apiResourceNames, CancellationToken ct);
+    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByNameAsync(IEnumerable<string> apiResourceNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets all resources.
     /// </summary>
-    Task<Resources> GetAllResourcesAsync(CancellationToken ct);
+    Task<Resources> GetAllResourcesAsync(CancellationToken cancellationToken);
 }
 ```

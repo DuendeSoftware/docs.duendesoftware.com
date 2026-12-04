@@ -1,6 +1,7 @@
 ---
 title: "IdentityServer Options"
 description: "Configuration options reference for Duende IdentityServer v8, covering keys, endpoints, authentication, events, logging, CORS, CSP, sessions, and mTLS."
+date: 2026-11-18
 sidebar:
   label: Options
   order: 10
@@ -12,6 +13,8 @@ redirect_from:
   - /identityserver/reference/options/
   - /identityserver/reference/
 ---
+
+import Version from "~/components/Version.astro";
 
 #### Duende.IdentityServer.Configuration.IdentityServerOptions
 
@@ -106,7 +109,7 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
 
 - **`StrictClientAssertionAudienceValidation`**
 
-  Controls audience and `typ` validation for [private key JWT](/identityserver/tokens/client-authentication.md#private-key-jwts)
+  Controls audience and `typ` validation for [private key JWT](/identityserver/tokens/client-authentication.mdx#private-key-jwts)
   client assertions, as described in
   [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html). Defaults to `false`.
 
@@ -122,7 +125,28 @@ Top-level settings. Available directly on the `IdentityServerOptions` object.
 
   Update your clients to send the issuer as the audience, with the `typ` header, before you enable
   this option. For details, see
-  [Strict Audience Validation](/identityserver/tokens/client-authentication.md#strict-audience-validation).
+  [Strict Audience Validation](/identityserver/tokens/client-authentication.mdx#strict-audience-validation).
+
+<Version since="8.1">
+
+- **`MaxPrivateKeyJwtLifetime`**
+
+  The maximum lifetime, in seconds, for `private_key_jwt` client assertions and for API resource
+  assertions authenticating at the introspection endpoint. Defaults to `null`, which means no limit.
+  `Client.MaxPrivateKeyJwtLifetime` overrides this value for a specific client. See
+  [Maximum Assertion Lifetime](/identityserver/tokens/client-authentication.mdx#maximum-assertion-lifetime).
+
+</Version>
+
+- **`IdentityTokenJwtTypes`** (IdentityServer 8.0.11 and later)
+
+  The JWT `typ` header values accepted for an `id_token_hint` at the end session endpoint. Defaults
+  to a collection containing only `JWT`, the value IdentityServer writes to the identity tokens it
+  issues. A hint with no `typ` header is always accepted. The values IdentityServer uses for other
+  kinds of tokens (`AccessTokenJwtType`, `LogoutTokenJwtType`, and the token-introspection response
+  type) are never accepted as an identity token hint, even if listed here, except for the generic
+  `JWT` value, which stays accepted even when `AccessTokenJwtType` or `LogoutTokenJwtType` is set to
+  it. See [`id_token_hint` shape checks](/identityserver/reference/v8/endpoints/end-session.mdx#id_token_hint-shape-checks-identityserver-8011-and-later).
 
 ## Key management
 
@@ -200,6 +224,16 @@ must decide whether to continue using it or replace it with a new certificate.
   Delay used when re-loading from the store when the initialization period. It allows
   other servers more time to write new keys so other servers can include them.
   Defaults to 5 seconds.
+
+<Version since="8.1">
+
+* **`KeyCreationLockTimeout`**
+
+  Maximum time to wait for the signing-key creation lock. Defaults to 60 seconds and
+  must be greater than zero. If the lock is not acquired in time, IdentityServer checks the store again and uses an
+  existing usable key if available. If there is no usable key, key retrieval fails.
+
+</Version>
 
 - **`InitializationKeyCacheDuration`**
 
@@ -473,6 +507,17 @@ Settings that control the allowed length of various protocol parameters, such as
 
   Max length for acr_values. Defaults to 300.
 
+<Version since="8.1">
+
+- **`Prompt`**
+
+  Max length for the `prompt` parameter. Defaults to 100. The longest combination of the built-in
+  prompt modes is `login consent select_account`, at 28 characters (`none` and `create` must be used
+  on their own); the default leaves room for custom values configured through
+  `UserInteractionOptions.PromptValuesSupported`.
+
+</Version>
+
 - **`GrantType`**
 
   Max length for grant_type. Defaults to 100.
@@ -631,9 +676,24 @@ Caching settings for the stores. Available on the `Caching` property of the `Ide
 
   Cache duration of identity provider configuration loaded from the identity provider store. Defaults to 60 minutes.
 
-- **`CacheLockTimeout`** *(obsolete)*
+<Version until="8.1">
 
-  The timeout for concurrency locking in `KeyManager` for key-management operations. This property is no longer used by configuration-store caching (`HybridCache` provides built-in stampede protection). Defaults to 60 seconds.
+* **`CacheLockTimeout`** *(obsolete)*
+
+  Lock timeout used by the key manager for key-management operations. It defaults to 60 seconds.
+  Configuration-store caching no longer uses it because `HybridCache` handles stampede protection.
+
+</Version>
+
+<Version since="8.1">
+
+* **`CacheLockTimeout`** *(obsolete)*
+
+  This obsolete property has no effect with the default distributed key manager. The compatibility `KeyManager` still reads it
+  when a host explicitly uses that legacy implementation. Use `KeyManagement.KeyCreationLockTimeout` with the default
+  IdentityServer 8.1 key manager.
+
+</Version>
 
 ## CORS
 
@@ -680,7 +740,7 @@ OAuth device flow settings. Available on the `DeviceFlow` property of the `Ident
 
 ## Mutual TLS
 
-[Mutual TLS](/identityserver/tokens/client-authentication.md) settings. Available on the `MutualTls` property of the `IdentityServerOptions` object.
+[Mutual TLS](/identityserver/tokens/client-authentication.mdx) settings. Available on the `MutualTls` property of the `IdentityServerOptions` object.
 
 ```csharp
 // Program.cs
@@ -730,7 +790,7 @@ Shared settings for persisted grants behavior.
 
 ## Dynamic Providers
 
-Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.md). Available on the `DynamicProviders` property of the `IdentityServerOptions` object.
+Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.mdx). Available on the `DynamicProviders` property of the `IdentityServerOptions` object.
 
 - **`PathPrefix`**
 
@@ -742,6 +802,15 @@ Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.md). 
 
 - **`SignOutScheme`**
   Scheme for signout. Defaults to the constant `IdentityServerConstants.DefaultCookieAuthenticationScheme`, which has the value "idsrv".
+
+<Version since="8.1">
+
+- **`CacheIdleTimeout`**
+
+  `TimeSpan`. Defaults to 1 hour. Entries unused for this long are removed and rebuilt from the store
+  when needed.
+
+</Version>
 
 ## CIBA
 
@@ -756,7 +825,7 @@ Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.md). 
 
 ## Server-Side Sessions
 
-Settings for [server-side sessions](/identityserver/ui/server-side-sessions/index.md). Added in `v6.1`. Available on the `ServerSideSessions` property of the `IdentityServerOptions` object.
+Settings for [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx). Added in `v6.1`. Available on the `ServerSideSessions` property of the `IdentityServerOptions` object.
 
 - **`UserDisplayNameClaimType`**
 
@@ -779,7 +848,7 @@ Settings for [server-side sessions](/identityserver/ui/server-side-sessions/inde
   If enabled, when server-side sessions are removed due to expiration, back-channel logout notifications will be sent
   to all clients that participated in the session.
   This will, in effect, tie a user's session lifetime at a client to their session lifetime at IdentityServer. Defaults to false.
-  Clients with a [coordinated token lifetime](/identityserver/reference/v8/models/client.md#authentication--session-management)
+  Clients with a [coordinated token lifetime](/identityserver/reference/v8/models/client.mdx#authentication--session-management)
   are always sent a back-channel logout notification when the session expires, regardless of this setting.
 
 - **`FuzzExpiredSessionRemovalStart`**
@@ -787,6 +856,24 @@ Settings for [server-side sessions](/identityserver/ui/server-side-sessions/inde
   The background session cleanup job runs at a configured interval. If multiple nodes run the cleanup
   job at the same time update conflicts might occur in the store. To reduce the propability of that happening, the startup time can be fuzzed. The first run is scheduled at a random time between the host startup and the configured RemoveExpiredSessionsFrequency. Subsequent runs are run on the configured RemoveExpiredSessionsFrequency.
   Defaults to `true`.
+
+<Version since="8.1">
+
+## Background Job Leases
+
+`BackgroundJobLeaseOptions` is exposed through the `Lease` property on `StoragePurgeOptions` and
+`ServerSideSessionOptions`. These settings coordinate jobs across nodes only when Duende
+Storage's default instance or Spaces is registered. Without either, the options have no effect.
+
+* **`LeaseDuration`**: Defaults to three times the job's run interval, clamped to 30 seconds through 5 minutes. A
+  crashed node can block takeover for up to this duration.
+* **`RenewalInterval`**: Defaults to one third of `LeaseDuration`.
+* **`CancelBeforeExpiry`**: Defaults to the greater of one tenth of `LeaseDuration` and 5 seconds. It must exceed the
+  clock skew between nodes; IdentityServer does not validate the cluster's clock skew.
+
+Invalid combinations are clamped automatically and logged once as a warning.
+
+</Version>
 
 ## Validation
 

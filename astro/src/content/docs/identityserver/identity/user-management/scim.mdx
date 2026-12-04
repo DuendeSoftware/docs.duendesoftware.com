@@ -1,7 +1,7 @@
 ---
 title: "SCIM Provisioning"
-description: "Use Duende User Management's experimental SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-11-02
+description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
+date: 2026-12-04
 versions:
   since: "8.1"
 sidebar:
@@ -9,6 +9,7 @@ sidebar:
 ---
 
 import { LinkCard } from "@astrojs/starlight/components";
+import Version from "~/components/Version.astro";
 
 :::note
 This feature is part of the [Duende IdentityServer Advanced and Custom Edition](https://duendesoftware.com/products/identityserver).
@@ -20,18 +21,34 @@ Duende User Management includes a SCIM 2.0 **service provider**. When enabled, y
 
 User Management supports inbound SCIM only. It receives provisioning requests from a SCIM client and it does not send changes to other systems.
 
+<Version until="8.1">
+
 :::caution[Experimental]
-SCIM support is experimental and may change in a future release. The SCIM APIs carry the `duende_experimental` diagnostic. Opt in with `#pragma warning disable duende_experimental` around the relevant code, or suppress the diagnostic in your project file.
+In User Management 1.0, used with IdentityServer 8.0, SCIM support is experimental and may change in a future release. The SCIM APIs carry the `duende_experimental` diagnostic, so calls to `Scim(...)` and `MapScim()` need `#pragma warning disable duende_experimental` around them, or the diagnostic suppressed in your project file. IdentityServer 8.1 removes this experimental status.
 :::
+
+</Version>
 
 ## How SCIM Maps To User Management
 
 A SCIM client manages two resource types, which map to User Management concepts:
 
 * **Users** map to a User Management user and its user profile. The SCIM `id` of a user is the user's subject id. SCIM attributes such as `userName`, `name`, and `emails` are stored as user profile attributes, so the profile schema must define them.
-* **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`.
+* **Groups** map to User Management groups. Group `members` are stored as group memberships, using the same data as `IMembershipAdmin`. Groups also have an optional SCIM `externalId`, a client-supplied identifier for the group, exposed through `IGroupAdmin` as `GroupConfiguration.ExternalId` and `GroupListItem.ExternalId`. A value set through either SCIM or `IGroupAdmin` shows up in the other. Unlike `displayName`, group `externalId` is case-exact: filters and comparisons on it are case-sensitive. See [Attribute Casing And Unique Values](/identityserver/upgrades/v8_0-to-v8_1.md#attribute-casing-and-unique-values) in the 8.1 upgrade guide.
 
-Deleting a SCIM user removes the User Management user. SCIM's `active` attribute is stored on the profile as data only. User Management does not use it to block sign-in or revoke existing sessions; your application can apply it in its own business rules if needed.
+Deleting a SCIM user removes the User Management user. SCIM's `active` attribute maps to the user's native active state, the same state `IUserAdmin.TryGetIsActiveAsync` and `TrySetIsActiveAsync` read and write. An inactive user cannot sign in with any User Management authenticator. Marking a user inactive does not end existing sessions. Setting `active` back to `true` makes refresh tokens issued before the deactivation usable again if they haven't expired. To make a deactivation permanent, also revoke the user's grants. See [Deactivating A User](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user).
+
+A user is active by default. Each of these requests sets `active: true`, which reactivates a user that was previously deactivated:
+
+* a `PUT` that omits `active`
+* a `PATCH` `remove` targeting `active`
+* a `PATCH` `replace` or `add` with a `null` value targeting `active`
+
+Send an explicit `active: false` to deactivate.
+
+User `groups` is read-only, as RFC 7643 defines it: group membership changes go through the Groups endpoints. User create and replace requests ignore `groups`, so clients such as Okta that send `"groups": []` work with their default settings. A PATCH operation on `groups` returns `400` with `scimType: mutability`. If your profile schema defines its own attribute named `groups`, SCIM doesn't write it.
+
+SCIM never stores `active` as a profile attribute, so a profile schema attribute named `active` is not read or written by SCIM and its stored value is ignored. User Management rejects a profile schema that defines an attribute named `active`, so hosts must not define one.
 
 When User Management authentication is enabled and a SCIM create request includes a valid `password`, SCIM registers a password authenticator for the new user. Users provisioned without a password do not have an authenticator registered automatically. To let these users sign in, configure an [authentication method](/identityserver/identity/user-management/authentication/overview.mdx) and attach it to the existing provisioned user, for example by looking up the profile by `userName` or email. Some authentication methods, such as [OTP](/identityserver/identity/user-management/authentication/otp.mdx), create a new user on first sign-in by default. If the directory should be the only source of users, make sure your sign-in flow rejects users that were not provisioned.
 
@@ -42,7 +59,6 @@ By default, the SCIM endpoints are mapped under `/scim`. Each route can be chang
 For example, to move the endpoints under `/identity/scim`:
 
 ```csharp title="Program.cs"
-#pragma warning disable duende_experimental
 _ = identityServer.AddUserManagement(users => users.EnableScim(
     _ => { },
     endpoints =>
@@ -52,7 +68,6 @@ _ = identityServer.AddUserManagement(users => users.EnableScim(
         endpoints.MetadataRoute = "/identity/scim";
         endpoints.BulkRoute = "/identity/scim/Bulk";
     }));
-#pragma warning restore duende_experimental
 ```
 
 | Endpoint                                    | Operations                                                             | Authorization      |
@@ -63,24 +78,29 @@ _ = identityServer.AddUserManagement(users => users.EnableScim(
 | `/scim/ServiceProviderConfig`               | Describes the features the service provider supports                   | Anonymous          |
 | `/scim/ResourceTypes`, `/scim/Schemas`      | Describe the available resource types and their schemas                | Anonymous          |
 
-The Users endpoints are enabled when `IUserProfileAdmin` is registered, and the Groups endpoints when `IGroupAdmin` is registered. `ServiceProviderConfig` advertises these capabilities, along with list and Bulk limits, to SCIM clients.
+Discovery always lists both the User and Group resource types. `ServiceProviderConfig` advertises their capabilities, along with list and Bulk limits, to SCIM clients.
+
+SCIM clients that page with cursors receive cursors protected with ASP.NET Core Data Protection. If you run more than one instance, share a persistent Data Protection key ring between them, or a cursor issued by one instance fails on another.
 
 ## Installation
 
-SCIM is part of User Management 2.0 and requires the IdentityServer integration package:
+Install IdentityServer and a Storage provider:
 
 ```bash
-dotnet add package Duende.IdentityServer --version 8.1.0-preview.6
-dotnet add package Duende.UserManagement.IdentityServer8 --version 2.0.0-preview.6
+dotnet add package Duende.IdentityServer --version 8.1.0
+dotnet add package Duende.Storage.Sqlite --version 2.0.0
 ```
 
-Also add a [storage provider](/identityserver/identity/user-management/fundamentals/storage.md). The examples below extend an application configured as described in [IdentityServer Integration](/identityserver/identity/user-management/identityserver-integration.mdx), where `identityServer` is the existing `IIdentityServerBuilder`.
+These commands use SQLite as the Storage provider. For another database, select its
+[Storage provider](/identityserver/identity/user-management/fundamentals/storage.md). The examples below extend an
+application configured as described in [IdentityServer Integration](/identityserver/identity/user-management/identityserver-integration.mdx),
+where `identityServer` is the existing `IIdentityServerBuilder`.
 
 ## Configuration
 
 ### Profile Schema
 
-SCIM User resources require the `userName` attribute, which the default User Management profile schema does not include. Use `DefaultScimUserSchema`, which defines the SCIM core user attributes, or add its attributes to your own [profile schema](/identityserver/identity/user-management/fundamentals/profiles.md):
+SCIM User resources require the `userName` attribute, which the default User Management profile schema does not include. Use `DefaultScimUserSchema`, which defines the SCIM core user attributes, or add its attributes to your own [profile schema](/identityserver/identity/user-management/fundamentals/profiles.mdx):
 
 ```csharp title="Program.cs"
 var profileSchema = new SchemaConfiguration
@@ -99,17 +119,13 @@ _ = identityServer.AddInMemoryDataExtensionSchemas([profileSchema]);
 Call `EnableScim` when registering User Management, then map the endpoints with `MapScim`:
 
 ```csharp title="Program.cs"
-#pragma warning disable duende_experimental
 _ = identityServer.AddUserManagement(users => users.EnableScim(_ => { }));
-#pragma warning restore duende_experimental
 
 var app = builder.Build();
 
 // ...existing middleware and endpoints, including MapUserManagement()
 
-#pragma warning disable duende_experimental
 _ = app.MapScim();
-#pragma warning restore duende_experimental
 ```
 
 `MapScim` requires `EnableScim` to have been called. Keep your existing authentication and authorization middleware in the pipeline.
@@ -117,16 +133,18 @@ _ = app.MapScim();
 Use the `EnableScim` callback to configure `ScimOptions`, for example to limit list and Bulk request sizes:
 
 ```csharp title="Program.cs"
-#pragma warning disable duende_experimental
 _ = identityServer.AddUserManagement(users => users.EnableScim(options =>
 {
     options.MaxResults = 50;
     options.MaxBulkOperations = 20;
 }));
-#pragma warning restore duende_experimental
 ```
 
-`EnableUsers`, `EnableGroups`, and `ChangePassword` default to detecting the registered services. For example, `ChangePassword` is reported as supported when a password authenticator is registered. Set them explicitly to override what `ServiceProviderConfig` reports. See the [SCIM configuration reference](/identityserver/identity/user-management/reference/configuration.md#scim) for all options.
+`ChangePassword` defaults to detecting the registered services: it is reported as supported when a password authenticator is registered. Set it explicitly to override what `ServiceProviderConfig` reports. See the [SCIM configuration reference](/identityserver/identity/user-management/reference/configuration.md#scim) for all options.
+
+User and Group resources are always available when SCIM is enabled. To keep clients from using one of them, block its route (for example `/scim/Groups`) and `/scim/Bulk`, which carries operations for both, in middleware, an authorization policy, or a reverse proxy.
+
+`ChangePassword` only changes what discovery advertises: `changePassword.supported` in `/ServiceProviderConfig`, and the `password` attribute in the User schema. It doesn't stop SCIM clients from setting or removing passwords. While user authentication is enabled, any client with the `scim` scope can still set or remove a password through SCIM, whatever `ChangePassword` is set to, so grant that scope only to clients you trust with your users' passwords.
 
 ## Authorization
 
@@ -142,7 +160,6 @@ Register the SCIM API resource and scopes with IdentityServer, and grant a provi
 If your application already registers in-memory API scopes or clients, merge the SCIM entries into those existing registrations. Calling `AddInMemoryApiScopes` or `AddInMemoryClients` again with only the SCIM entries can replace the configuration used by your existing scopes and clients.
 
 ```csharp title="Program.cs"
-#pragma warning disable duende_experimental
 _ = identityServer
     .AddInMemoryApiResources([ScimResources.ApiResource])
     .AddInMemoryApiScopes([
@@ -158,29 +175,105 @@ _ = identityServer
             AllowedScopes = [ScimResources.FullAccessScope.Name]
         }
     ]);
-#pragma warning restore duende_experimental
 ```
 
-The token authority must match the issuer of the tokens. With the IdentityServer integration, it is resolved from `IdentityServerOptions.IssuerUri`. You can also set it, and other token validation options, with `ConfigureScimOAuth`:
+The token authority must match the issuer of the tokens. With the IdentityServer integration, leave
+`ScimOAuthOptions.Authority` unset to validate against the current space's issuer and signing keys in-process.
+IdentityServer does not copy `IdentityServerOptions.IssuerUri` into `Authority`. You can set a fixed authority and other
+token validation options with `ConfigureScimOAuth`:
 
 ```csharp title="Program.cs"
-#pragma warning disable duende_experimental
 _ = identityServer.AddUserManagement(users => users
     .EnableScim(_ => { })
     .ConfigureScimOAuth(options =>
     {
         options.Authority = "https://identity.example.com";
     }));
-#pragma warning restore duende_experimental
 ```
 
-Startup fails if no authority or audience is configured.
+When using built-in bearer authentication outside the IdentityServer integration, configure an authority and audience.
+
+### IdentityServer Integration And Spaces
+
+With path-based Spaces, call `UseSpaceResolution()` before `UseRouting()`, authentication, and SCIM endpoint handling so
+the rewritten path is used for routing and the space is available to token validation. An unknown space path is rejected
+with `404` before authentication. If a request reaches SCIM authentication without a resolved space, IdentityServer logs
+an error naming `UseSpaceResolution()` and returns `401`. It does not fall back to the Default space.
+
+A token issued in one space is rejected in every other space, including Default. Setting a shared
+`IdentityServerOptions.IssuerUri` and using process-wide signing keys is allowed, but removes this SCIM isolation: tokens
+can then work across spaces. If you set a fixed `Authority` with Spaces, startup fails when either SCIM read or write
+authorization uses a built-in policy. A fixed authority is supported with custom read and write policies that enforce
+which client may provision into each space.
+
+With in-process validation, SCIM only accepts tokens whose `typ` header equals
+`IdentityServerOptions.AccessTokenJwtType` (`at+jwt` by default), so an identity token from the same space isn't accepted.
+If you set `AccessTokenJwtType` to an empty value or `JWT`, access tokens and identity tokens have the same `typ` and
+SCIM can't tell them apart. Keep the default, or make sure the SCIM audience is never used as a client ID.
 
 ### Custom Authorization
 
-If your SCIM client authenticates in a different way, for example with a long-lived bearer token issued by another system, register an ASP.NET Core authorization policy and set `AuthorizationPolicyName` to its name. The policy is applied to all SCIM data endpoints, so it must also implement any read-versus-write distinction you need. Metadata endpoints remain anonymous.
+If your SCIM client authenticates in a different way, for example with a long-lived bearer token issued by another system,
+register an ASP.NET Core authorization policy and set `AuthorizationPolicyName` to its name. This shared policy applies
+to SCIM data endpoints unless you configure `ReadAuthorizationPolicyName` or `WriteAuthorizationPolicyName` for that
+operation. Metadata endpoints remain anonymous.
 
-When a custom policy is configured, the built-in `Authority` and `Audience` validation is skipped. The policy must select and validate its own authentication scheme.
+When writing a custom read or write policy, note that `POST /scim/Users/.search` and `POST /scim/Groups/.search` are
+authorized as **read** operations (they only query, so they use `ReadAuthorizationPolicyName`), and `POST /scim/Bulk`
+is authorized as a **write** operation (`WriteAuthorizationPolicyName`), even though a bulk request can contain `GET`
+operations alongside writes.
+
+:::caution[Custom policies and token validation]
+A custom policy replaces the built-in policy for the relevant operations, including its authentication-scheme selection
+and scope requirements. The selected authentication scheme, or the default scheme if the policy does not specify one,
+determines how credentials are validated. If the policy uses the SCIM bearer scheme, its configured issuer and audience
+checks still apply. Make sure the scheme validates credentials and the policy enforces appropriate scopes and
+read-versus-write access.
+
+Configure that validation through `ScimOAuthOptions` (or a scheme of your own), not by registering your own
+`Configure<JwtBearerOptions>` for the `DuendeScimBearer` scheme: IdentityServer owns that scheme's `JwtBearerOptions`
+and may replace or ignore your configuration, including `ConfigurationManager`, `MetadataAddress`, signing keys and
+token validators.
+:::
+
+A custom policy can restrict a provisioning client to its own space, for example when several tenants each run a
+SCIM provisioning client with a fixed `Authority` (see [IdentityServer Integration And Spaces](#identityserver-integration-and-spaces)):
+
+A `scope` claim's shape in the token depends on `IdentityServerOptions.EmitScopesAsSpaceDelimitedStringInJwt` (default
+`false`): with the default, each scope is its own `scope` claim, so `RequireClaim("scope", "scim")` matches; with the
+option turned on, every scope is emitted as one space-delimited string in a single `scope` claim, which
+`RequireClaim` does not match. Handle both forms by splitting the claim's values on spaces:
+
+```csharp title="Program.cs"
+static bool HasScimScope(AuthorizationHandlerContext ctx, string requiredScope) =>
+    ctx.User.FindAll("scope")
+        .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        .Contains(requiredScope);
+
+_ = services.AddAuthorization(options =>
+{
+    options.AddPolicy("ScimReadForClient", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(ctx => (HasScimScope(ctx, "scim") || HasScimScope(ctx, "scim.read"))
+            && ClientMatchesSpace(ctx))); // your own check
+    options.AddPolicy("ScimWriteForClient", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(ctx => HasScimScope(ctx, "scim")
+            && ClientMatchesSpace(ctx))); // your own check
+});
+
+_ = identityServer.AddUserManagement(users => users
+    .EnableScim(options =>
+    {
+        options.ReadAuthorizationPolicyName = "ScimReadForClient";
+        options.WriteAuthorizationPolicyName = "ScimWriteForClient";
+    }));
+```
+
+`ClientMatchesSpace` stands for your own check, for example comparing the token's `client_id` with the client you
+registered for the current space.
+
+IdentityServer logs a warning at startup for each custom policy that replaces a built-in SCIM policy, so you can confirm which policies are active. See [Troubleshooting](#troubleshooting).
 
 ## Connecting A SCIM Client
 
@@ -193,16 +286,58 @@ Follow the client's own documentation for how it maps its attributes to SCIM att
 
 If you implement your own SCIM client, do not automatically retry `POST` requests, including Bulk requests. The original request may have succeeded before its response was lost, so a retry can create duplicate users or repeat part of a Bulk request.
 
+## PATCH Semantics
+
+User and group PATCH operations follow RFC 7644 section 3.5.2, including a few points worth calling out:
+
+* `add` on a multi-valued attribute (for example `emails`) merges new entries into the existing list instead of replacing it. An entry already present, compared by its full value excluding `primary`, is skipped. `replace` replaces the whole list as sent. `add` of `null` or `[]` changes nothing, and `replace` of `null` or `[]` clears the attribute.
+* `add` or `replace` on a single-valued complex attribute (for example `name`) changes only the sub-attributes you send and leaves the others as they were. Setting a sub-attribute to `null` clears only that sub-attribute.
+* Assigning `null` to any attribute, by path, by value path (for example `emails[type eq "work"].value`), or as a property of a path-less value object, behaves like `remove` on the same target.
+* `remove` of a required attribute, such as `userName`, returns `400` with `scimType: mutability` and leaves the resource unchanged, instead of clearing it.
+* An attribute name with leading or trailing whitespace, such as `" password"`, is rejected with `400` instead of being trimmed onto the attribute it was padded from.
+
+### Primary Values
+
+RFC 7643 section 2.4 allows at most one entry of a multi-valued attribute, such as `emails`, `phoneNumbers` or
+`addresses`, to have `"primary": true`:
+
+* A request whose list marks more than one entry primary is rejected with `400` and `scimType: invalidValue`, and
+  nothing is stored. This applies to `POST`, `PUT`, a PATCH `add` or `replace` of the whole list, and each such
+  operation in a `/scim/Bulk` request.
+* A PATCH `add` with one primary entry merges it into the stored list and sets `primary` to `false` on the stored
+  entries.
+* A PATCH on a value path that sets `primary` to `true`, such as `emails[type eq "work"].primary`, clears it on the
+  other entries. If the filter matches more than one entry, the request is rejected with `400`.
+
+Users already stored with more than one primary entry aren't changed until the next write that replaces the list, adds
+entries to it, or sets an entry's `primary` to `true`. Only top-level multi-valued attributes are checked.
+
 ## Provisioning From Identity Providers
 
-This section describes how to connect Microsoft Entra ID and Okta to an IdentityServer application that uses the default template and the default profile schema. Read [Known Issues](#known-issues) first, because several provider defaults hit current limitations.
+This section walks through connecting Microsoft Entra ID and Okta to an IdentityServer application, using `DefaultScimUserSchema` plus three extra scalar attributes as a worked example profile schema. [Profile Schema And Claims](#profile-schema-and-claims) below explains why those extra attributes are there, and how to adapt the steps to a different schema.
+
+### Profile Schema And Claims
+
+`UserManagementProfileService` issues one claim per scalar profile attribute, named after the attribute's code, from values it reads out of the user's profile. A complex attribute, such as `name` or `emails` on `DefaultScimUserSchema`, is not turned into a claim: it's skipped, with a warning logged. A list of scalar values becomes one claim per element; a list of complex values is skipped the same way a single complex attribute is.
+
+This is why SCIM provisioning and OpenID Connect (OIDC) claims don't line up automatically. A SCIM client sends an email in the `emails` collection and a name in the `name` object, both complex, so by themselves they never produce `email`, `given_name`, or `family_name` claims. The steps below add scalar `email`, `given_name`, and `family_name` attributes to the schema and map the provider's values into them, so those claims get issued.
+
+| Schema                                                       | SCIM provisioning with the provider defaults                                                                 | `email` / `name` OIDC claims                                  |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| Default User Management profile (`BuiltInSchemas.UserProfile`) alone | Fails. It has no `userName` attribute, which SCIM User resources require, so requests are rejected with the error `userName is not defined in the schema.`. | Not applicable: provisioning never succeeds.                   |
+| `DefaultScimUserSchema` alone                                 | Works. `userName` and the other SCIM attributes it defines are present.                                        | None issued: the schema has no `email`, `given_name`, or `family_name` attribute for `UserManagementProfileService` to read. |
+| `DefaultScimUserSchema` plus scalar `email`, `given_name`, `family_name` | Works, same as above.                                                                                           | Issued, but only once the provider mappings below copy values from `emails` and `name` into these scalar attributes. |
+
+With a different profile schema, map each claim you want issued to a scalar attribute your schema defines, and leave out any mapping for an attribute your schema doesn't have; `UserManagementProfileService` only produces claims for scalar attributes that exist and are populated.
+
+If you'd rather not add provider-side mappings, a custom `IProfileService` can derive claims from the complex SCIM attributes directly, for example reading `given_name` and `family_name` out of `name`, or `email` out of the primary entry in `emails`, instead of relying on mapped scalar attributes. `UserManagementProfileService`'s `GetProfileDataAsync(ProfileDataRequestContext, UserProfile, CancellationToken)` overload is `protected virtual`, so a derived class can call the base implementation and add further claims from the profile's complex attributes, or replace the logic entirely. Register it in place of the default with `identityServer.AddProfileService<YourProfileService>()`. See the [Profile Service reference](/identityserver/reference/v8/services/profile-service.md) for the `IProfileService` contract this builds on.
 
 ### Common Setup
 
 * Use `https://<host>/scim` as the SCIM base URL, or the route you configured with `ScimEndpointOptions`.
 * Create a `client_credentials` client with the `scim` scope, as shown in [Authorization](#authorization). The provider uses the token endpoint of your IdentityServer.
-* Define the SCIM User attributes in the profile schema, for example with `DefaultScimUserSchema`. Without them, provisioning fails with errors such as `Attribute 'active' is not defined in the schema`.
-* Add the single-valued attributes `email`, `given_name`, and `family_name` to the profile schema if it doesn't define them. They are the source of the OIDC claims.
+* Define the SCIM User attributes in the profile schema with `DefaultScimUserSchema`, as shown in [Profile Schema](#profile-schema). Without them, provisioning fails with the error `userName is not defined in the schema.`.
+* Add the single-valued attributes `email`, `given_name`, and `family_name` to the profile schema. They are the source of the OIDC claims described in [Profile Schema And Claims](#profile-schema-and-claims) above.
 
 Both providers send the email in the SCIM `emails` collection and the names in the `name` object. User Management does not copy these values into `email`, `given_name`, and `family_name`. Without the attribute mappings below, users are created with these attributes empty.
 
@@ -214,20 +349,14 @@ To check that provisioning works, look at the stored profile attributes or the i
 1. Set the provisioning mode to **Automatic** and the authentication method to **OAuth2 client credentials grant**. Enter the tenant URL (the SCIM base URL), the token endpoint, the client ID, and the client secret. Entra requests and renews tokens itself.
 1. In the classic provisioning UI, edit the attribute mappings:
    * Delete the rows whose target is in `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`.
-   * Delete the default email mapping, whose target is `emails[type eq "work"].value`. User Management rejects this
-     filtered path (see [Known Issues](#filtered-patch-paths-are-rejected)).
    * Under **Show advanced options**, choose **Edit attribute list for** the application and add `email`, `given_name`, and `family_name` with type String.
    * Add Direct mappings from `mail` to `email`, from `givenName` to `given_name`, and from `surname` to `family_name`.
    * Keep the default `active` mapping. Entra sends `active` as the strings `"True"` and `"False"`, and User Management accepts them.
-1. Disable group provisioning unless you need groups.
+   * Keep the default email mapping, whose target is `emails[type eq "work"].value`. User Management accepts this
+     filtered PATCH path.
+1. Disable group provisioning unless you need groups. If you enable it, keep Entra's default `externalId` mapping on the group: User Management supports group `externalId`, including the `Add externalId` / `Replace displayName` PATCH that Entra sends when an administrator renames a group.
 
-:::note
-The `givenName` to `given_name` and `surname` to `family_name` mappings haven't been tested end to end. Check the stored profile attributes after the first provisioning cycle.
-:::
-
-The `email` mapping reads the Entra `mail` attribute, which can be empty even when the user principal name is set. Users without a `mail` value are created without an email.
-
-If you keep Entra's default email mapping, Entra leaves `emails` out of the create request when `mail` is empty. It sends the value later as a PATCH on the filtered path, and that PATCH fails.
+The `email` mapping reads the Entra `mail` attribute, which can be empty even when the user principal name is set. Users without a `mail` value are created without an email. When `mail` is filled in later, Entra sends an `Add` operation on the filtered path (`emails[type eq "work"].value`), which creates the work email entry.
 
 ### Okta
 
@@ -259,8 +388,6 @@ If you keep Entra's default email mapping, Entra leaves `emails` out of the crea
 
 Okta then sends `email`, `given_name`, and `family_name` next to `emails` and `name`.
 
-Okta's default create and replace requests contain `"groups": []`, which this version rejects (see [Known Issues](#groups-in-create-and-replace-requests-is-rejected)).
-
 #### Token Lifetime
 
 Okta stores the bearer token as a fixed value and doesn't renew it. With the default access token lifetime of one hour, provisioning fails after an hour with `Error while verifying if user ... exists: Unauthorized`.
@@ -273,12 +400,29 @@ Use separate Okta groups for application assignment and for Group Push. When one
 
 ### Troubleshooting
 
-Two log categories explain most provisioning failures:
+The `Duende.UserManagement.Scim` category tree logs most provisioning failures, grouped here by level:
 
-* `Duende.UserManagement.Scim` logs rejected create and replace requests with the reason, at `Information`.
-* `Microsoft.AspNetCore.Authentication` logs token validation failures, such as an expired token, at `Information`.
+**`Information`**
 
-If your minimum log level is `Warning` or higher, set both categories to `Information`:
+* Every SCIM response with a `4xx` status, with the method, path, client ID, space ID, status, `scimType`, and detail.
+* A failed User create or replace, with the incoming `userName` (and `externalId`, when present).
+* A rejected filter, on list, search, or PATCH, with the parser's message.
+* Token validation failures, such as an expired token, logged by `Microsoft.AspNetCore.Authentication`.
+* A request whose body names an attribute the schema doesn't define, with the undefined attribute names.
+
+**`Warning`**
+
+* At startup, for each custom authorization policy that replaces the built-in read or write policy, with the policy name. This is expected when you configure a custom policy. Check that the policy requires the `scim` scope and an authentication scheme that validates the token.
+* Each failed operation inside a `/scim/Bulk` request, with its operation index, method, path, `bulkId`, SCIM error type, and detail.
+
+**`Debug`/`Trace`**
+
+* Every SCIM request, at `Debug` with its JSON structure (scalar values replaced by their JSON type, so no data is written at this level) and, at `Trace`, the same request with its actual values. Password values are always redacted as `[redacted]`, as are PATCH values the server can't rule out as a password (for example an ambiguous path-less `value` object).
+* A rejected filter's full text, at `Trace`.
+* A request authorized but rejected for missing scopes, at `Debug` with the required scopes and the token's scopes; this explains a `403` that the `4xx` response log alone doesn't.
+* A request ASP.NET Core itself rejects before it reaches SCIM, such as malformed JSON raising `BadHttpRequestException`, at `Debug` with the status code and exception type.
+
+If your minimum log level is `Warning` or higher, set both categories to `Information` (or `Trace` for `Duende.UserManagement.Scim`, to also see request and response values):
 
 ```json title="appsettings.json"
 {
@@ -293,87 +437,12 @@ If your minimum log level is `Warning` or higher, set both categories to `Inform
 
 If you use Serilog, add the same categories under `Serilog:MinimumLevel:Override`.
 
-#### Logging Request And Response Bodies
-
-The SCIM logs don't contain request bodies. Most failed PATCH requests, such as a request with an unsupported path, aren't logged at all. To see what a provider sends, enable [HTTP logging](https://learn.microsoft.com/aspnet/core/fundamentals/http-logging/) for the SCIM endpoints only:
-
-```csharp
-// Program.cs
-using Microsoft.AspNetCore.HttpLogging;
-
-builder.Services.AddHttpLogging(options =>
-{
-    options.LoggingFields = HttpLoggingFields.RequestMethod
-        | HttpLoggingFields.RequestPath
-        | HttpLoggingFields.RequestBody
-        | HttpLoggingFields.ResponseStatusCode
-        | HttpLoggingFields.ResponseBody;
-});
-
-var app = builder.Build();
-
-app.UseWhen(
-    context => context.Request.Path.StartsWithSegments("/scim"),
-    scim => scim.UseHttpLogging());
-```
-
-HTTP logging writes to the `Microsoft.AspNetCore.HttpLogging` category at `Information`. If your minimum log level is `Warning` or higher, set this category to `Information` as well, or the request and response logs are filtered out:
-
-```json title="appsettings.json"
-{
-  "Logging": {
-    "LogLevel": {
-      "Microsoft.AspNetCore.HttpLogging": "Information"
-    }
-  }
-}
-```
-
-The fields above leave out request headers, so the bearer token in the `Authorization` header isn't logged.
-
 :::caution
-Request bodies contain personal data. Enable HTTP logging for SCIM only while you troubleshoot, and not in production.
+SCIM logs can contain personal data. At `Information`, failed user requests include the `userName` and `externalId`,
+failed group requests include the group's `displayName`, and rejected filters include the filter's values (and
+their messages, which can repeat filter text you supplied). At `Trace`, request logs include every value in the
+request. Passwords are always redacted. Keep `Trace` enabled only while you troubleshoot, and not in production.
 :::
-
-## Known Issues
-
-### Valid Tokens Rejected With An Invalid Issuer Error
-
-The default bearer scheme applies the configured authority too late for ASP.NET Core to load the issuer's discovery document, so valid tokens are rejected with `401 invalid_token`. Until this is fixed, configure the authority directly on the SCIM bearer scheme, which is named `DuendeScimBearer`:
-
-```csharp title="Program.cs"
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-
-builder.Services.Configure<JwtBearerOptions>(
-    "DuendeScimBearer",
-    options => options.Authority = "https://identity.example.com");
-```
-
-Use the issuer URL that IdentityServer publishes. Token issuer, signature, audience, and lifetime validation remain enabled.
-
-### Spaces Are Not Supported For SCIM Authentication
-
-The built-in SCIM bearer authentication uses one authority and one set of signing keys, so it can't validate tokens per space. With Spaces enabled, IdentityServer determines the issuer per request and `IssuerUri` stays empty. The SCIM authority can't be derived from it, and startup fails when you don't set `Authority`. Setting `Authority` to the host root URL or to one space's issuer URL doesn't help: a fixed authority can't validate tokens issued by different spaces, and SCIM requests from those spaces can fail with `401` responses. Don't use the built-in SCIM authentication together with Spaces.
-
-### `groups` In Create And Replace Requests Is Rejected
-
-SCIM defines the User `groups` attribute as read-only, and clients such as Okta send `"groups": []` in create and replace requests. This version rejects these requests with `400` and `scimType: invalidPath`, because `groups` isn't defined in the profile schema. As a result, Okta can't create or replace users with its default settings.
-
-### Filtered PATCH Paths Are Rejected
-
-PATCH paths that contain a filter, such as `emails[type eq "work"].value`, return `400` with `scimType: invalidPath` and the detail `Complex filter path expressions are not supported.` Adding `emails` to the profile schema does not change this. Microsoft Entra ID uses this path in its default email mapping. See [Microsoft Entra ID](#microsoft-entra-id) for the mapping to use instead.
-
-### Group `externalId` PATCH Fails
-
-A PATCH operation with the path `externalId` on a group returns `400` with `scimType: invalidPath`. The PATCH stops at the first failed operation and applies none of the changes. Entra sends `Add externalId` followed by `Replace displayName` when you rename a group, so the rename fails. To avoid this, remove the `externalId` mapping from the group attribute mappings in Entra. This workaround hasn't been tested yet.
-
-### Lookup By `userName` Returns No Result
-
-`IUserProfileAdmin.TryGetAsync` with the `userName` attribute does not find SCIM-provisioned profiles. Use `IUserProfileAdmin.QueryAsync` with a filter on `userName` instead, and check for exactly one exact match.
-
-### `externalId` Is Not Returned
-
-User and Group responses do not include `externalId`, even when the client sent it. SCIM clients that match resources by `externalId` should match on `userName` for users and `displayName` for groups instead.
 
 ## Sample
 

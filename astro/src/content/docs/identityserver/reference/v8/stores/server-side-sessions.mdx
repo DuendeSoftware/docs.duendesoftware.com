@@ -10,10 +10,16 @@ redirect_from:
   - /identityserver/reference/stores/server-side-sessions/
 ---
 
+import Version from "~/components/Version.astro";
+
 #### Duende.IdentityServer.Stores.IServerSideSessionStore
 
 Used to persist users' authentication session data when using
-the [server-side sessions feature](/identityserver/ui/server-side-sessions/index.md).
+the [server-side sessions feature](/identityserver/ui/server-side-sessions/index.mdx).
+
+The interface is the same in IdentityServer 8.0 and 8.1 except for `UpdateSessionAsync`:
+
+<Version until="8.1">
 
 ```csharp
 /// <summary>
@@ -24,44 +30,72 @@ public interface IServerSideSessionStore
     /// <summary>
     /// Retrieves a session
     /// </summary>
-    Task<ServerSideSession?> GetSessionAsync(string key, CancellationToken ct);
+    Task<ServerSideSession?> GetSessionAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates a session
     /// </summary>
-    Task CreateSessionAsync(ServerSideSession session, CancellationToken ct);
+    Task CreateSessionAsync(ServerSideSession session, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Updates a session
+    /// Updates a session.
     /// </summary>
-    Task UpdateSessionAsync(ServerSideSession session, CancellationToken ct);
+    Task UpdateSessionAsync(ServerSideSession session, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes a session
     /// </summary>
-    Task DeleteSessionAsync(string key, CancellationToken ct);
+    Task DeleteSessionAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets sessions for a specific subject id and/or session id
     /// </summary>
-    Task<IReadOnlyCollection<ServerSideSession>> GetSessionsAsync(SessionFilter filter, CancellationToken ct);
+    Task<IReadOnlyCollection<ServerSideSession>> GetSessionsAsync(SessionFilter filter, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes sessions for a specific subject id and/or session id
     /// </summary>
-    Task DeleteSessionsAsync(SessionFilter filter, CancellationToken ct);
+    Task DeleteSessionsAsync(SessionFilter filter, CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes and returns expired sessions
     /// </summary>
-    Task<IReadOnlyCollection<ServerSideSession>> GetAndRemoveExpiredSessionsAsync(int count, CancellationToken ct);
+    Task<IReadOnlyCollection<ServerSideSession>> GetAndRemoveExpiredSessionsAsync(int count, CancellationToken cancellationToken);
 
     /// <summary>
     /// Queries sessions based on filter
     /// </summary>
-    Task<QueryResult<ServerSideSession>> QuerySessionsAsync(CancellationToken ct, SessionQuery? filter = null);
+    Task<QueryResult<ServerSideSession>> QuerySessionsAsync(CancellationToken cancellationToken, SessionQuery? filter = null);
 }
 ```
+
+`UpdateSessionAsync` returns `Task` and does not report whether a concurrent update was rejected.
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+/// <summary>
+/// User session store
+/// </summary>
+public interface IServerSideSessionStore
+{
+    Task<ServerSideSession?> GetSessionAsync(string key, CancellationToken cancellationToken);
+    Task CreateSessionAsync(ServerSideSession session, CancellationToken cancellationToken);
+    Task<bool> UpdateSessionAsync(ServerSideSession session, CancellationToken cancellationToken);
+    Task DeleteSessionAsync(string key, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<ServerSideSession>> GetSessionsAsync(SessionFilter filter, CancellationToken cancellationToken);
+    Task DeleteSessionsAsync(SessionFilter filter, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<ServerSideSession>> GetAndRemoveExpiredSessionsAsync(int count, CancellationToken cancellationToken);
+    Task<QueryResult<ServerSideSession>> QuerySessionsAsync(CancellationToken cancellationToken, SessionQuery? filter = null);
+}
+```
+
+`UpdateSessionAsync` returns `true` when it saves the session and `false` when the version
+changed or the session was removed after it was read.
+
+</Version>
 
 #### ServerSideSession
 
@@ -122,6 +156,35 @@ public class ServerSideSession
 The `Ticket` property contains a copy of all the values (and more) and is considered authoritative by IdentityServer,
 thus most of the other property values are considered informational and read-only.
 :::
+
+<Version since="8.1">
+
+IdentityServer 8.1 adds the `Version` property. The store increments it when an update is saved:
+
+```csharp
+public int Version { get; set; }
+```
+
+</Version>
+
+<Version since="8.1">
+
+#### Concurrent Updates
+
+In IdentityServer 8.1, compare `session.Version` with the stored version atomically. When they match, save the update,
+increment the stored version, and return `true`. If the version changed or the session was removed after it was read,
+do not write or recreate the session; return `false`.
+
+A `Version` of `0` disables the concurrency check. Because query results can also contain `0`, you can't use it to
+tell whether the session came from the store.
+
+The Entity Framework operational store migration adds a non-null `Version` integer column to `ServerSideSessions`,
+with a default value of `1`.
+
+For how IdentityServer handles rejected ticket renewals and session extensions, see
+[Concurrent Session Updates](/identityserver/ui/server-side-sessions/index.mdx#concurrent-session-updates).
+
+</Version>
 
 #### SessionFilter
 
@@ -192,8 +255,7 @@ public class SessionQuery
 public class QueryResult<T>
 {
     /// <summary>
-    /// The token that indicates these results. This is used for more results in subsequent queries.
-    /// If null, then there were no more results.
+    /// The token used to request subsequent results. Check HasNextResults to determine whether another page exists.
     /// </summary>
     public string ResultsToken { get; init; }
 
@@ -228,3 +290,15 @@ public class QueryResult<T>
     public IReadOnlyCollection<T> Results { get; init; } = default!;
 }
 ```
+
+<Version since="8.1">
+
+IdentityServer 8.1 adds `PreviousToken`:
+
+```csharp
+public string? PreviousToken { get; init; }
+```
+
+The `HasPrevResults` property shown above is named `HasPreviousResults` in IdentityServer 8.1.
+
+</Version>
