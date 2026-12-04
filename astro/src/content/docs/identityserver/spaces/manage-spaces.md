@@ -70,11 +70,14 @@ result and doesn't throw:
 | The space is still active                              | `validation_failed`, asking you to call `DeleteAsync` first. No data is removed.   |
 | The space uses the reserved Default or Management pool | `validation_failed`. No data is removed.                                           |
 | Purging failed in one or more storage instances        | `purge_incomplete`. The space record is kept, so call `PurgeAsync` again to retry. |
-| The space was modified concurrently                    | `version_conflict`. The pool data may already be removed.                          |
 
 `PurgeAsync` purges the space's pool from every registered storage instance. If any instance fails, it returns
 `purge_incomplete` and keeps the deleted space record, match patterns, and pool ID reserved so the operation can be
 retried. Data may already have been removed from instances that succeeded.
+
+A purge doesn't check for concurrent changes to the space: it deletes the space record after purging the pool, even
+if another call updated or undeleted the space in the meantime. Don't run a purge at the same time as other
+administrative operations on the same space.
 
 ### Undelete Failures
 
