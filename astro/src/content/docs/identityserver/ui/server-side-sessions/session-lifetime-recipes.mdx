@@ -59,6 +59,14 @@ IdentityServer does the following:
   * If the session is gone or expired, the request fails. A refresh token request returns `invalid_grant`.
   * If the session is valid, IdentityServer **extends the server-side session** by its original duration, counted from now.
 
+<Version since="8.1">
+
+If you use [Duende Storage](/identityserver/data/providers/duende-storage/getting-started.md) as the operational store,
+the expired session cleanup job doesn't run. Duende Storage's background purge deletes expired sessions instead, and
+the `RemoveExpiredSessions*` options have no effect. See [Duende Storage](#duende-storage) under cleaning up sessions.
+
+</Version>
+
 That last point is the one that surprises people: with coordination and server-side sessions enabled, a client that
 keeps refreshing tokens keeps the user's session at IdentityServer alive, even if the user never returns to
 IdentityServer itself. This is what makes the [inactivity timeout](/identityserver/ui/server-side-sessions/inactivity-timeout.md)
