@@ -88,11 +88,13 @@ In _CallApi.cshtml.cs_ update the method body of `OnGet` as follows:
 
 ```csharp
 // CallApi.cshtml.cs
+using Duende.AccessTokenManagement.OpenIdConnect;
+
 public async Task OnGet()
 {
     var tokenInfo = await HttpContext.GetUserAccessTokenAsync();
     var client = new HttpClient();
-    client.SetBearerToken(tokenInfo.AccessToken!);
+    client.SetBearerToken(tokenInfo.Token!.AccessToken);
 
     var content = await client.GetStringAsync("https://localhost:6001/identity");
 
