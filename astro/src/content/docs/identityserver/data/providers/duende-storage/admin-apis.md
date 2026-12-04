@@ -1,7 +1,7 @@
 ---
 title: "Configuration Admin APIs"
 description: "Create, read, update and delete IdentityServer clients, resources and identity providers using the Duende Storage admin APIs"
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: "Admin APIs"
   order: 30
@@ -64,14 +64,14 @@ using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ApiScopeId>> CreateApiScope(
     IApiScopeAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateApiScope
         {
             Name = "inventory.read",
             DisplayName = "Read inventory"
         },
-        ct);
+        cancellationToken);
 ```
 
 ### API Resource
@@ -84,7 +84,7 @@ using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ApiResourceId>> CreateApiResource(
     IApiResourceAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateApiResource
         {
@@ -92,7 +92,7 @@ static Task<SaveResult<ApiResourceId>> CreateApiResource(
             DisplayName = "Inventory API",
             Scopes = ["inventory.read"]
         },
-        ct);
+        cancellationToken);
 ```
 
 ### Identity Resource
@@ -105,7 +105,7 @@ using Duende.IdentityServer.Models;
 
 static Task<SaveResult<IdentityResourceId>> CreateIdentityResource(
     IIdentityResourceAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateIdentityResource
         {
@@ -113,7 +113,7 @@ static Task<SaveResult<IdentityResourceId>> CreateIdentityResource(
             DisplayName = "Employee profile",
             UserClaims = ["department", "employee_id"]
         },
-        ct);
+        cancellationToken);
 ```
 
 ### Client
@@ -126,7 +126,7 @@ using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ClientId>> CreateClient(
     IClientAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateClient
         {
@@ -144,7 +144,7 @@ static Task<SaveResult<ClientId>> CreateClient(
                 }
             ]
         },
-        ct);
+        cancellationToken);
 ```
 
 The API hashes plaintext shared secret values before storage (see the secret types below). Read secrets from a secret
@@ -168,19 +168,19 @@ static async Task<SaveResult<SecretId>> RotateClientSecret(
     ClientId clientId,
     SecretId oldSecretId,
     string newSecret,
-    CancellationToken ct)
+    CancellationToken cancellationToken)
 {
     var created = await admin.CreateSecretAsync(
         clientId,
         new CreateClientSecret { PlaintextValue = newSecret },
-        ct);
+        cancellationToken);
 
     if (!created.IsSuccess)
     {
         return created;
     }
 
-    var deleted = await admin.DeleteSecretAsync(clientId, oldSecretId, ct);
+    var deleted = await admin.DeleteSecretAsync(clientId, oldSecretId, cancellationToken);
     return deleted.IsSuccess ? created : deleted;
 }
 ```
@@ -210,7 +210,7 @@ using Duende.IdentityServer.Models;
 static Task<SaveResult<IdentityProviderId>> CreateIdentityProvider(
     IIdentityProviderAdmin admin,
     string clientSecret,
-    CancellationToken ct)
+    CancellationToken cancellationToken)
 {
     var provider = new CreateIdentityProvider
     {
@@ -223,7 +223,7 @@ static Task<SaveResult<IdentityProviderId>> CreateIdentityProvider(
     provider.ExtendedProperties.Set(DefaultOidcProviderSchema.ClientId, "identityserver");
     provider.ExtendedProperties.Set(DefaultOidcProviderSchema.ClientSecret, clientSecret);
 
-    return admin.CreateAsync(provider, ct);
+    return admin.CreateAsync(provider, cancellationToken);
 }
 ```
 
@@ -259,7 +259,7 @@ using Duende.IdentityServer.Models;
 
 static Task<SaveResult<SamlServiceProviderId>> CreateSamlServiceProvider(
     ISamlServiceProviderAdmin admin,
-    CancellationToken ct) =>
+    CancellationToken cancellationToken) =>
     admin.CreateAsync(
         new CreateSamlServiceProvider
         {
@@ -276,7 +276,7 @@ static Task<SaveResult<SamlServiceProviderId>> CreateSamlServiceProvider(
                 }
             ]
         },
-        ct);
+        cancellationToken);
 ```
 
 Service provider certificates are public key material. Set them with `SamlCertificateInput`, which takes the
@@ -298,7 +298,7 @@ public class RequireHttpsEntityIdValidator : ISamlServiceProviderConfigurationVa
 {
     public Task ValidateAsync(
         SamlServiceProviderConfigurationValidationContext context,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         if (!context.ServiceProvider.EntityId.StartsWith("https://", StringComparison.Ordinal))
         {
@@ -335,7 +335,7 @@ using Duende.IdentityServer.Admin.ApiScopes;
 
 // ID returned by a previous CreateAsync or QueryAsync call.
 ApiScopeId scopeId = /* ... */;
-var current = await apiScopes.GetAsync(scopeId, ct);
+var current = await apiScopes.GetAsync(scopeId, cancellationToken);
 
 if (!current.Found)
 {
@@ -349,7 +349,7 @@ var updated = await apiScopes.UpdateAsync(
     scopeId,
     update,
     current.Version,
-    ct);
+    cancellationToken);
 
 if (!updated.IsSuccess)
 {
@@ -372,7 +372,7 @@ using Duende.IdentityServer.Models;
 var request = QueryRequest.Create<ApiScopeFilter, ApiScopeSortField>(
     new ApiScopeFilter { Name = "inventory" });
 
-var page = await apiScopes.QueryAsync(request, ct);
+var page = await apiScopes.QueryAsync(request, cancellationToken);
 
 foreach (var scope in page.Results)
 {
@@ -402,7 +402,7 @@ Delete an entity by its storage ID:
 
 ```csharp
 // ConfigurationAdmin.cs
-var deleted = await apiScopes.DeleteAsync(scopeId, ct);
+var deleted = await apiScopes.DeleteAsync(scopeId, cancellationToken);
 
 if (!deleted.IsSuccess)
 {

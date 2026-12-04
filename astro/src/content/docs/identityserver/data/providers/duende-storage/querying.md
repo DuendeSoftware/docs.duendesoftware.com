@@ -1,7 +1,7 @@
 ---
 title: "Querying Admin APIs"
 description: "Filter, sort and paginate Duende Storage admin API queries using the SCIM-style filter syntax, typed filters and extended attributes"
-date: 2026-12-03
+date: 2026-12-04
 sidebar:
   label: "Querying Admin APIs"
   order: 35
@@ -76,7 +76,7 @@ using Duende.IdentityServer.Models;
 
 static Task<SaveResult<ClientId>> CreateRegionalClient(
     IClientAdmin admin,
-    CancellationToken ct)
+    CancellationToken cancellationToken)
 {
     var extensions = new AttributeValueCollection();
     extensions.Set(ClientDataExtensions.Region, "emea");
@@ -99,7 +99,7 @@ static Task<SaveResult<ClientId>> CreateRegionalClient(
             ],
             ExtendedProperties = extensions
         },
-        ct);
+        cancellationToken);
 }
 ```
 
@@ -119,7 +119,7 @@ using System.Threading;
 
 public class RegionClaimsProfileService : IProfileService
 {
-    public Task GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct)
+    public Task GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken cancellationToken)
     {
         if (context.Application is Client client &&
             client.Properties.TryGetValue("region", out var region))
@@ -130,7 +130,7 @@ public class RegionClaimsProfileService : IProfileService
         return Task.CompletedTask;
     }
 
-    public Task IsActiveAsync(IsActiveContext context, CancellationToken ct)
+    public Task IsActiveAsync(IsActiveContext context, CancellationToken cancellationToken)
     {
         context.IsActive = true;
         return Task.CompletedTask;
@@ -147,7 +147,7 @@ admin API instead:
 var result = await clientAdmin.GetByAttributeAsync(
     ClientDataExtensions.ExternalCode.Code,
     "crm-0042",
-    ct);
+    cancellationToken);
 
 if (result.Found)
 {
@@ -168,7 +168,7 @@ using Duende.IdentityServer.Models;
 var request = QueryRequest.Create<ClientFilter, ClientSortField>(
     new ClientFilter { ClientName = "worker" });
 
-var page = await clientAdmin.QueryAsync(request, ct);
+var page = await clientAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var client in page.Results)
 {
@@ -194,7 +194,7 @@ SearchExpression filter = SearchExpression.Create("region eq \"emea\"");
 FilterBy<ClientFilter> filterBy = filter;
 
 var page = await clientAdmin.QueryAsync(
-    QueryRequest.Create<ClientFilter, ClientSortField>(filterBy), ct);
+    QueryRequest.Create<ClientFilter, ClientSortField>(filterBy), cancellationToken);
 ```
 
 A `SearchExpression` and a typed `ClientFilter` are mutually exclusive on one request: `FilterBy<TFilter>` carries
@@ -260,7 +260,7 @@ SortBy<ClientSortField> byRegionDirect = SortBy.Attribute(ClientDataExtensions.R
 // QueryRequest.Create(...) only accepts a typed sort field; an attribute sort needs the
 // object initializer instead, since QueryRequest<TFilter, TSort>.Sort accepts both:
 var request = new QueryRequest<ClientFilter, ClientSortField> { Sort = byRegion };
-var page = await clientAdmin.QueryAsync(request, ct);
+var page = await clientAdmin.QueryAsync(request, cancellationToken);
 ```
 
 An attribute sort requires the attribute to be queryable and single-valued; sorting by a multi-valued attribute throws
@@ -292,7 +292,7 @@ var request = new QueryRequest<ClientFilter, ClientSortField>
     Sort = SortBy.Descending(ClientSortField.LastUpdated)
 };
 
-var page = await clientAdmin.QueryAsync(request, ct);
+var page = await clientAdmin.QueryAsync(request, cancellationToken);
 ```
 
 The value a filter expression compares `created_at`/`last_updated_at` against is a string, parsed the same way
@@ -318,7 +318,7 @@ separate read to show them.
 var result = await clientAdmin.GetByAttributeAsync(
     ClientDataExtensions.ExternalCode.Code,
     "crm-0042",
-    ct);
+    cancellationToken);
 
 if (!result.Found)
 {
@@ -331,7 +331,7 @@ current schema. Saving a second entity with a value already held by another one 
 of silently overwriting the first:
 
 ```csharp
-var result = await clientAdmin.CreateAsync(duplicateClient, ct);
+var result = await clientAdmin.CreateAsync(duplicateClient, cancellationToken);
 
 if (!result.IsSuccess)
 {
@@ -369,7 +369,7 @@ var request = new QueryRequest<ClientFilter, ClientSortField>
     Range = DataRange.FromPage(3, 25) // page 3, 25 clients per page
 };
 
-var page = await clientAdmin.QueryAsync(request, ct);
+var page = await clientAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var client in page.Results)
 {
@@ -397,7 +397,7 @@ DataRange range = ContinuationTokenDataRange.Beginning();
 while (true)
 {
     var request = QueryRequest.Create<ApiScopeFilter, ApiScopeSortField>(filter, range);
-    var page = await apiScopes.QueryAsync(request, ct);
+    var page = await apiScopes.QueryAsync(request, cancellationToken);
 
     foreach (var scope in page.Results)
     {
@@ -480,7 +480,7 @@ own built-in field names.
 | `IApiResourceAdmin`          | `ApiResourceFilter`             | `Name`, `Scope`, `Enabled` | `ApiResourceSortField`            | `Name`, `Enabled`, `Created`, `LastUpdated` | `ApiResourceQueryFields`                | `ApiResourceFilter.Scope` (exact scope match) is only available through the typed filter. |
 | `IApiScopeAdmin`             | `ApiScopeFilter`                | `Name`, `Enabled` | `ApiScopeSortField`               | `Name`, `Enabled`, `Created`, `LastUpdated` | `ApiScopeQueryFields`                   | — |
 | `IIdentityResourceAdmin`     | `IdentityResourceFilter`        | `Name`, `Enabled` | `IdentityResourceSortField`       | `Name`, `Enabled`, `Created`, `LastUpdated` | `IdentityResourceQueryFields`           | — |
-| `IIdentityProviderAdmin`     | `IdentityProviderFilter`        | `Scheme`, `DisplayName`, `Enabled`, `Type` | `IdentityProviderSortField`       | `Scheme`, `DisplayName`, `Enabled`, `Type` | `IdentityProviderQueryFields`           | Extended attributes depend on the provider's schema (`SchemaId.OidcIdentityProvider`, `SchemaId.SamlIdentityProvider`, or a custom type's `SchemaId.BuildIdentityProviderId(type)`); to filter or sort by one, call the `QueryAsync(SchemaId, QueryRequest, Ct)` overload that states which schema applies. The plain `QueryAsync(QueryRequest, Ct)` overload throws `InvalidQueryException` with `SchemaTypeRequired` for an unknown name. |
+| `IIdentityProviderAdmin`     | `IdentityProviderFilter`        | `Scheme`, `DisplayName`, `Enabled`, `Type` | `IdentityProviderSortField`       | `Scheme`, `DisplayName`, `Enabled`, `Type` | `IdentityProviderQueryFields`           | Extended attributes depend on the provider's schema (`SchemaId.OidcIdentityProvider`, `SchemaId.SamlIdentityProvider`, or a custom type's `SchemaId.BuildIdentityProviderId(type)`); to filter or sort by one, call the `QueryAsync(SchemaId, QueryRequest, CancellationToken)` overload that states which schema applies. The plain `QueryAsync(QueryRequest, CancellationToken)` overload throws `InvalidQueryException` with `SchemaTypeRequired` for an unknown name. |
 | `ISamlServiceProviderAdmin`  | `SamlServiceProviderFilter`     | `EntityId`, `DisplayName`, `Enabled` | `SamlServiceProviderSortField`    | `EntityId`, `DisplayName`, `Enabled`, `Created`, `LastUpdated` | `SamlServiceProviderQueryFields`        | Extended properties are admin-only. See [SAML Service Provider Extensions Are Admin-Only](/identityserver/data/providers/duende-storage/schemas.md#in-memory-or-storage-backed-schemas). |
 | `IUserProfileAdmin`          | `UserProfileFilter`             | `Active` | `UserProfileSortField`            | `Active`, `Created`, `LastUpdated` | `UserProfileQueryFields`                | The only built-in filter property is `Active` (the user's active state, not a schema attribute). The built-in field name `active` is reserved; a profile schema can't define its own `active` attribute. Every other field name is an extended attribute of the current profile schema. |
 | `IRoleAdmin`                 | `RoleFilter`                    | `Name`, `Description` | `RoleSortField`                   | `Name`, `Description`, `Created`, `LastUpdated` | `RoleQueryFields`                       | Roles have no extended attributes: only `name` and `description` are entity-specific fields. |

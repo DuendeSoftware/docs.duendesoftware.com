@@ -26,25 +26,25 @@ public interface ISigningKeyStore
     /// <summary>
     /// Returns all the keys in storage.
     /// </summary>
-    /// <param name="ct">The cancellation token.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns></returns>
-    Task<IReadOnlyCollection<SerializedKey>> LoadKeysAsync(CancellationToken ct);
+    Task<IReadOnlyCollection<SerializedKey>> LoadKeysAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Persists new key in storage.
     /// </summary>
     /// <param name="key"></param>
-    /// <param name="ct">The cancellation token.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns></returns>
-    Task StoreKeyAsync(SerializedKey key, CancellationToken ct);
+    Task StoreKeyAsync(SerializedKey key, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes key from storage.
     /// </summary>
     /// <param name="id"></param>
-    /// <param name="ct">The cancellation token.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns></returns>
-    Task DeleteKeyAsync(string id, CancellationToken ct);
+    Task DeleteKeyAsync(string id, CancellationToken cancellationToken);
 }
 ```
 

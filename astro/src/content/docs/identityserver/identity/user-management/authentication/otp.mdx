@@ -1,7 +1,7 @@
 ---
 title: OTP Authentication Flow
 description: "Implement one-time password (OTP) authentication in Duende User Management, including code generation, delivery, verification, and auto-registration."
-date: 2026-05-19
+date: 2026-12-04
 sidebar:
   label: OTP Authentication
   order: 2
@@ -92,7 +92,7 @@ sequenceDiagram
 public interface IOtpAuthenticator
 {
     // Verify an OTP code; returns an OtpAuthenticationResult discriminated union
-    Task<OtpAuthenticationResult> TryAuthenticateAsync(PlainTextOtp otp, OtpToken token, CancellationToken ct);
+    Task<OtpAuthenticationResult> TryAuthenticateAsync(PlainTextOtp otp, OtpToken token, CancellationToken cancellationToken);
 }
 ```
 
@@ -108,7 +108,7 @@ public interface IOtpAuthenticator
 public interface IOtpSender
 {
     // Generate and send an OTP code to the given address
-    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, CancellationToken ct);
+    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, CancellationToken cancellationToken);
 }
 ```
 
@@ -190,11 +190,11 @@ public abstract record SendOtpResult
 public interface IUserAuthenticatorsSelfService
 {
     // Look up a user by their subject ID
-    Task<UserAuthenticators?> TryGetAsync(UserSubjectId subjectId, CancellationToken ct);
+    Task<UserAuthenticators?> TryGetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
     // OTP address management
-    Task<bool> TryAddOtpAddressAsync(UserSubjectId subjectId, PlainTextOtp otp, OtpToken token, CancellationToken ct);
-    Task<bool> TryRemoveOtpAddressAsync(UserSubjectId subjectId, OtpAddress address, CancellationToken ct);
+    Task<bool> TryAddOtpAddressAsync(UserSubjectId subjectId, PlainTextOtp otp, OtpToken token, CancellationToken cancellationToken);
+    Task<bool> TryRemoveOtpAddressAsync(UserSubjectId subjectId, OtpAddress address, CancellationToken cancellationToken);
 }
 ```
 
@@ -237,7 +237,7 @@ public interface IOtpDispatcher
 {
     bool CanDispatch(OtpAddress address);
 
-    Task DispatchAsync(OtpAddress address, PlainTextOtp otp, TimeSpan expiresAfter, Ct ct);
+    Task DispatchAsync(OtpAddress address, PlainTextOtp otp, TimeSpan expiresAfter, CancellationToken cancellationToken);
 }
 ```
 
@@ -264,7 +264,7 @@ builder.Services
 ```csharp
 public interface IOtpSender
 {
-    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, Ct ct);
+    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, CancellationToken cancellationToken);
 }
 ```
 

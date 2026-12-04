@@ -1,7 +1,7 @@
 ---
 title: "Profile Service"
 description: Documentation for the IProfileService interface which encapsulates retrieval of user claims and determines if users are active for token issuance.
-date: 2026-05-27
+date: 2026-12-04
 sidebar:
   label: Profile
   order: 40
@@ -31,9 +31,9 @@ public interface IProfileService
     /// This method is called whenever claims about the user are requested (e.g. during token creation or via the userinfo endpoint)
     /// </summary>
     /// <param name="context">The context.</param>
-    /// <param name="ct">The cancellation token.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns></returns>
-    Task GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct);
+    Task GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken cancellationToken);
 
     /// <summary>
     /// This method gets called whenever identity server needs to determine if the user is valid or active (e.g. if the user's account has been deactivated since they logged in).
@@ -41,7 +41,7 @@ public interface IProfileService
     /// </summary>
     /// <param name="context">The context.</param>
     /// <returns></returns>
-    Task IsActiveAsync(IsActiveContext context, CancellationToken ct);
+    Task IsActiveAsync(IsActiveContext context, CancellationToken cancellationToken);
 }
 ```
 

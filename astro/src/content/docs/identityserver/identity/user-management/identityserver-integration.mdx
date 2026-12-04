@@ -1,7 +1,7 @@
 ---
 title: "Enabling User Management in IdentityServer"
 description: "How to add User Management to IdentityServer, including user storage, authentication flows, claims mapping, and role-based authorization."
-date: 2026-12-03
+date: 2026-12-04
 sidebar:
   label: IdentityServer Integration
   order: 3
@@ -189,26 +189,26 @@ subclass with the service provider:
 
 <Version until="8.1">
 
-* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken ct)` - override to customize how claims are built from the profile.
-* `IsActiveAsync(IsActiveContext context, CancellationToken ct)` - the public `IProfileService` entry point for the active-user check; override to intercept before the subject ID is parsed.
-* `IsUserActiveAsync(UserSubjectId subjectId, UserAuthenticators authenticators, CancellationToken ct)` - override to customize the active-user check. The default implementation returns `true` unconditionally; `IsActiveAsync` itself already requires `TryFindUserAuthenticatorsAsync` to find a `UserAuthenticators` record before calling this method, and reports the user inactive otherwise.
-* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user profile is loaded.
-* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user's authenticators are loaded.
-* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to customize how role claims are collected.
+* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken cancellationToken)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken cancellationToken)` - override to customize how claims are built from the profile.
+* `IsActiveAsync(IsActiveContext context, CancellationToken cancellationToken)` - the public `IProfileService` entry point for the active-user check; override to intercept before the subject ID is parsed.
+* `IsUserActiveAsync(UserSubjectId subjectId, UserAuthenticators authenticators, CancellationToken cancellationToken)` - override to customize the active-user check. The default implementation returns `true` unconditionally; `IsActiveAsync` itself already requires `TryFindUserAuthenticatorsAsync` to find a `UserAuthenticators` record before calling this method, and reports the user inactive otherwise.
+* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user profile is loaded.
+* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user's authenticators are loaded.
+* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how role claims are collected.
 
 </Version>
 
 <Version since="8.1">
 
-* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken ct)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken ct)` - override to customize how claims are built from the profile.
-* `IsActiveAsync(IsActiveContext context, CancellationToken ct)` - override to customize the active-user check. The default implementation reports the user's stored active state (`IUserAdmin.TryGetIsActiveAsync`); authenticators play no part. Return `context.IsActive = false` to force IdentityServer to reject tokens for the user.
-* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user profile is loaded.
-* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user's authenticators are loaded.
-* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to customize how role claims are collected.
+* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken cancellationToken)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken cancellationToken)` - override to customize how claims are built from the profile.
+* `IsActiveAsync(IsActiveContext context, CancellationToken cancellationToken)` - override to customize the active-user check. The default implementation reports the user's stored active state (`IUserAdmin.TryGetIsActiveAsync`); authenticators play no part. Return `context.IsActive = false` to force IdentityServer to reject tokens for the user.
+* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user profile is loaded.
+* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user's authenticators are loaded.
+* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how role claims are collected.
 
 There is no `IsUserActiveAsync` hook in 8.1. See
 [`UserManagementProfileService.IsUserActiveAsync` Removed](/identityserver/upgrades/v8_0-to-v8_1.md#usermanagementprofileserviceisuseractiveasync-removed).

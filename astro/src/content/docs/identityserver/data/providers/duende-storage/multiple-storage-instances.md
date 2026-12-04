@@ -1,7 +1,7 @@
 ---
 title: "Multiple Storage Instances"
 description: "Route IdentityServer configuration, operational and other product data to separate Duende Storage databases"
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: "Multiple Instances"
   order: 15
@@ -110,7 +110,7 @@ step. See
 :::
 
 Migrate every instance you register. `IStorageInstanceSchema.MigrateAsync` resolves the default instance only. Use
-`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, ct)` to resolve and migrate each named
+`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, cancellationToken)` to resolve and migrate each named
 instance, as shown above.
 
 ## Cross-Product Example: IdentityServer, User Management and Spaces
@@ -194,6 +194,6 @@ bring its data into scope for both.
 
 Each storage instance has its own schema and is migrated independently. Running `IStorageInstanceSchema.MigrateAsync` only
 migrates the default instance. Resolve and migrate every other instance explicitly with
-`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, ct)`, as shown in the examples above. The
+`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, cancellationToken)`, as shown in the examples above. The
 [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate) migrates one
 connection string at a time, so run it once per instance's connection string in a multi-instance deployment.

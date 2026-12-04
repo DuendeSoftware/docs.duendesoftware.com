@@ -348,9 +348,9 @@ public class KeyVaultTokenCreationService(
     : DefaultTokenCreationService(timeProvider, keys, options, logger)
 {
     protected override async Task<string> CreateJwtAsync(Token token, string payload,
-        Dictionary<string, object> headerElements, CancellationToken ct)
+        Dictionary<string, object> headerElements, CancellationToken cancellationToken)
     {
-        var credential = await Keys.GetSigningCredentialsAsync(token.AllowedSigningAlgorithms, ct);
+        var credential = await Keys.GetSigningCredentialsAsync(token.AllowedSigningAlgorithms, cancellationToken);
 
         headerElements.TryAdd("typ", "JWT");
         headerElements["alg"] = credential.Algorithm;
@@ -361,7 +361,7 @@ public class KeyVaultTokenCreationService(
         var signingInput = $"{header}.{body}";
 
         var result = await crypto.SignDataAsync(
-            new SignatureAlgorithm(credential.Algorithm), Encoding.UTF8.GetBytes(signingInput), ct);
+            new SignatureAlgorithm(credential.Algorithm), Encoding.UTF8.GetBytes(signingInput), cancellationToken);
 
         return $"{signingInput}.{Base64UrlEncoder.Encode(result.Signature)}";
     }

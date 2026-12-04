@@ -1,7 +1,7 @@
 ---
 title: "IdentityServer Spaces"
 description: "Run multiple isolated IdentityServer security domains in a single deployment using Spaces with per-tenant configuration and operational data"
-date: 2026-11-24
+date: 2026-12-04
 sidebar:
   label: "Overview"
   order: 1
@@ -98,13 +98,13 @@ changes to a security boundary, and reserve deletion for deliberate deprovisioni
 `ISpaceAdmin` manages the end of a space's life, through delete, undelete, and purge operations. Each method returns a
 `SaveResult<SpaceId>`. Check its success state instead of assuming the call worked.
 
-1. `DeleteAsync(SpaceId id, CancellationToken ct)` soft deletes the space. Its pool data is retained, but blocked from reads and writes.
+1. `DeleteAsync(SpaceId id, CancellationToken cancellationToken)` soft deletes the space. Its pool data is retained, but blocked from reads and writes.
    The space's match patterns and pool ID stay reserved, so no other space can claim them.
    Deleting a space that is already deleted succeeds without changing anything. It fails with `not_found` for an
    unknown space and with `version_conflict` when the space was modified concurrently.
-2. `UndeleteAsync(SpaceId id, CancellationToken ct)` restores a deleted space to active, along with its matching
+2. `UndeleteAsync(SpaceId id, CancellationToken cancellationToken)` restores a deleted space to active, along with its matching
    rules. Calling it on a space that is already active succeeds without changing anything.
-3. `PurgeAsync(SpaceId id, CancellationToken ct)` permanently removes the space. It purges all data in the space's
+3. `PurgeAsync(SpaceId id, CancellationToken cancellationToken)` permanently removes the space. It purges all data in the space's
    storage pool and then deletes the space record. A purge can't be undone. It releases the space's match patterns so
    another space can claim them. Automatic assignment never reuses a purged pool ID. A caller can still choose it
    explicitly on a later `CreateAsync`. Do that only if you are sure the purge removed every row, because residual
@@ -145,12 +145,12 @@ Deleting a space releases its unique extended property values so other spaces ca
 ### Update a Space
 
 Use `ISpaceAdmin` to change a space's name, enabled state, match patterns or extended properties. Call
-`GetAsync(SpaceId id, CancellationToken ct)` to get the current `SpaceConfiguration`, call its `ToUpdate()` method to
+`GetAsync(SpaceId id, CancellationToken cancellationToken)` to get the current `SpaceConfiguration`, call its `ToUpdate()` method to
 get a mutable `UpdateSpace`, change what you need, then call `UpdateAsync(SpaceId id, UpdateSpace space, DataVersion
-expectedVersion, CancellationToken ct)` with the `DataVersion` from the `SpaceConfiguration` you read:
+expectedVersion, CancellationToken cancellationToken)` with the `DataVersion` from the `SpaceConfiguration` you read:
 
 ```csharp
-var current = await spaceAdmin.GetAsync(spaceId, ct);
+var current = await spaceAdmin.GetAsync(spaceId, cancellationToken);
 if (!current.Found)
 {
     // handle not found
@@ -159,7 +159,7 @@ if (!current.Found)
 var update = current.Item.ToUpdate();
 update.Enabled = false;
 
-var result = await spaceAdmin.UpdateAsync(spaceId, update, current.Version, ct);
+var result = await spaceAdmin.UpdateAsync(spaceId, update, current.Version, cancellationToken);
 if (!result.IsSuccess)
 {
     // handle the failure, for example version_conflict

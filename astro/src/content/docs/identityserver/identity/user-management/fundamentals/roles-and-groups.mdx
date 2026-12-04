@@ -1,7 +1,7 @@
 ---
 title: Roles and Groups
 description: How to manage roles and groups in Duende User Management, including direct and transitive role assignment, CRUD operations, and membership queries.
-date: 2026-11-30
+date: 2026-12-04
 sidebar:
   label: Roles and Groups
   order: 2
@@ -32,12 +32,12 @@ public class RoleSetupService(
     IGroupAdmin groupAdmin,
     IMembershipAdmin membershipAdmin)
 {
-    public async Task SetupEditorRoleAsync(UserSubjectId subjectId, CancellationToken ct)
+    public async Task SetupEditorRoleAsync(UserSubjectId subjectId, CancellationToken cancellationToken)
     {
         // 1. Create a role.
         var roleResult = await roleAdmin.CreateAsync(
             new Role { Name = RoleName.Create("content-editor") },
-            ct);
+            cancellationToken);
         if (!roleResult.IsSuccess || roleResult.Id is not { } roleId)
         {
             throw new InvalidOperationException($"Could not create the content-editor role: {roleResult}");
@@ -46,17 +46,17 @@ public class RoleSetupService(
         // 2. Create a group.
         var groupResult = await groupAdmin.CreateAsync(
             new Group { Name = GroupName.Create("editors") },
-            ct);
+            cancellationToken);
         if (!groupResult.IsSuccess || groupResult.Id is not { } groupId)
         {
             throw new InvalidOperationException($"Could not create the editors group: {groupResult}");
         }
 
         // 3. Assign the role to the group (transitive path).
-        await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, ct);
+        await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, cancellationToken);
 
         // 4. Add the user to the group. Membership is auto-created when assigning roles/groups.
-        await membershipAdmin.AssignGroupAsync(subjectId, groupId, ct);
+        await membershipAdmin.AssignGroupAsync(subjectId, groupId, cancellationToken);
     }
 }
 ```
@@ -75,12 +75,12 @@ public class RoleSetupService(
     IGroupAdmin groupAdmin,
     IMembershipAdmin membershipAdmin)
 {
-    public async Task SetupEditorRoleAsync(UserSubjectId subjectId, CancellationToken ct)
+    public async Task SetupEditorRoleAsync(UserSubjectId subjectId, CancellationToken cancellationToken)
     {
         // 1. Create a role.
         var roleResult = await roleAdmin.CreateAsync(
             new CreateRole { Name = "content-editor" },
-            ct);
+            cancellationToken);
         if (!roleResult.IsSuccess || roleResult.Id is not { } roleId)
         {
             throw new InvalidOperationException($"Could not create the content-editor role: {roleResult}");
@@ -89,17 +89,17 @@ public class RoleSetupService(
         // 2. Create a group.
         var groupResult = await groupAdmin.CreateAsync(
             new CreateGroup { Name = "editors" },
-            ct);
+            cancellationToken);
         if (!groupResult.IsSuccess || groupResult.Id is not { } groupId)
         {
             throw new InvalidOperationException($"Could not create the editors group: {groupResult}");
         }
 
         // 3. Assign the role to the group (transitive path).
-        await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, ct);
+        await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, cancellationToken);
 
         // 4. Add the user to the group. Membership is auto-created when assigning roles/groups.
-        await membershipAdmin.AssignGroupAsync(subjectId, groupId, ct);
+        await membershipAdmin.AssignGroupAsync(subjectId, groupId, cancellationToken);
     }
 }
 ```
@@ -190,13 +190,13 @@ Because the storage layer does not support union operations, direct and transiti
 ```csharp
 public interface IRoleAdmin
 {
-    Task<SaveResult<RoleId>> CreateAsync(Role role, CancellationToken ct);
-    Task<GetResult<Role>> GetAsync(RoleId id, CancellationToken ct);
-    Task<SaveResult<RoleId>> UpdateAsync(RoleId id, Role role, Version expectedVersion, CancellationToken ct);
-    Task<SaveResult<RoleId>> DeleteAsync(RoleId id, CancellationToken ct);
+    Task<SaveResult<RoleId>> CreateAsync(Role role, CancellationToken cancellationToken);
+    Task<GetResult<Role>> GetAsync(RoleId id, CancellationToken cancellationToken);
+    Task<SaveResult<RoleId>> UpdateAsync(RoleId id, Role role, Version expectedVersion, CancellationToken cancellationToken);
+    Task<SaveResult<RoleId>> DeleteAsync(RoleId id, CancellationToken cancellationToken);
     Task<QueryResult<RoleListItem>> QueryAsync(
         QueryRequest<RoleFilter, RoleSortField> request,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -213,13 +213,13 @@ public interface IRoleAdmin
 ```csharp
 public interface IRoleAdmin
 {
-    Task<SaveResult<RoleId>> CreateAsync(CreateRole role, CancellationToken ct);
-    Task<GetResult<RoleConfiguration>> GetAsync(RoleId id, CancellationToken ct);
-    Task<SaveResult<RoleId>> UpdateAsync(RoleId id, UpdateRole role, DataVersion expectedVersion, CancellationToken ct);
-    Task<SaveResult<RoleId>> DeleteAsync(RoleId id, CancellationToken ct);
+    Task<SaveResult<RoleId>> CreateAsync(CreateRole role, CancellationToken cancellationToken);
+    Task<GetResult<RoleConfiguration>> GetAsync(RoleId id, CancellationToken cancellationToken);
+    Task<SaveResult<RoleId>> UpdateAsync(RoleId id, UpdateRole role, DataVersion expectedVersion, CancellationToken cancellationToken);
+    Task<SaveResult<RoleId>> DeleteAsync(RoleId id, CancellationToken cancellationToken);
     Task<QueryResult<RoleListItem>> QueryAsync(
         QueryRequest<RoleFilter, RoleSortField> request,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -244,7 +244,7 @@ var role = new Role
     Description = RoleDescription.Create("Can create and edit content.")
 };
 
-var result = await roleAdmin.CreateAsync(role, ct);
+var result = await roleAdmin.CreateAsync(role, cancellationToken);
 
 if (result.IsSuccess)
 {
@@ -266,7 +266,7 @@ var role = new CreateRole
     Description = "Can create and edit content."
 };
 
-var result = await roleAdmin.CreateAsync(role, ct);
+var result = await roleAdmin.CreateAsync(role, cancellationToken);
 
 if (result.IsSuccess)
 {
@@ -290,7 +290,7 @@ var filter = new RoleFilter { Name = "editor" };
 var sort = SortBy.Field(RoleSortField.Name, SortDirection.Ascending);
 var range = DataRange.FromOffset(0, 20);
 
-var roles = await roleAdmin.QueryAsync(QueryRequest.Create(filter, sort, range), ct);
+var roles = await roleAdmin.QueryAsync(QueryRequest.Create(filter, sort, range), cancellationToken);
 
 foreach (var r in roles.Items)
 {
@@ -312,7 +312,7 @@ var filter = new RoleFilter { Name = "editor" };
 var sort = SortBy.Field(RoleSortField.Name, SortDirection.Ascending);
 var range = DataRange.FromOffset(0, 20);
 
-var roles = await roleAdmin.QueryAsync(QueryRequest.Create(filter, sort, range), ct);
+var roles = await roleAdmin.QueryAsync(QueryRequest.Create(filter, sort, range), cancellationToken);
 
 foreach (var r in roles.Results)
 {
@@ -327,7 +327,7 @@ foreach (var r in roles.Results)
 <Version until="8.1">
 
 ```csharp
-var existing = await roleAdmin.GetAsync(roleId, ct);
+var existing = await roleAdmin.GetAsync(roleId, cancellationToken);
 
 if (existing.IsFound)
 {
@@ -337,7 +337,7 @@ if (existing.IsFound)
         Description = RoleDescription.Create("Updated description.")
     };
 
-    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version, ct);
+    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version, cancellationToken);
 }
 ```
 
@@ -346,14 +346,14 @@ if (existing.IsFound)
 <Version since="8.1">
 
 ```csharp
-var existing = await roleAdmin.GetAsync(roleId, ct);
+var existing = await roleAdmin.GetAsync(roleId, cancellationToken);
 
 if (existing.Found)
 {
     var updated = existing.Item.ToUpdate();
     updated.Description = "Updated description.";
 
-    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version, ct);
+    var result = await roleAdmin.UpdateAsync(roleId, updated, existing.Version, cancellationToken);
 }
 ```
 
@@ -371,13 +371,13 @@ if (existing.Found)
 ```csharp
 public interface IGroupAdmin
 {
-    Task<SaveResult<GroupId>> CreateAsync(Group group, CancellationToken ct);
-    Task<GetResult<Group>> GetAsync(GroupId id, CancellationToken ct);
-    Task<SaveResult<GroupId>> UpdateAsync(GroupId id, Group group, Version expectedVersion, CancellationToken ct);
-    Task<SaveResult<GroupId>> DeleteAsync(GroupId id, CancellationToken ct);
+    Task<SaveResult<GroupId>> CreateAsync(Group group, CancellationToken cancellationToken);
+    Task<GetResult<Group>> GetAsync(GroupId id, CancellationToken cancellationToken);
+    Task<SaveResult<GroupId>> UpdateAsync(GroupId id, Group group, Version expectedVersion, CancellationToken cancellationToken);
+    Task<SaveResult<GroupId>> DeleteAsync(GroupId id, CancellationToken cancellationToken);
     Task<QueryResult<GroupListItem>> QueryAsync(
         QueryRequest<GroupFilter, GroupSortField> request,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -394,13 +394,13 @@ public interface IGroupAdmin
 ```csharp
 public interface IGroupAdmin
 {
-    Task<SaveResult<GroupId>> CreateAsync(CreateGroup group, CancellationToken ct);
-    Task<GetResult<GroupConfiguration>> GetAsync(GroupId id, CancellationToken ct);
-    Task<SaveResult<GroupId>> UpdateAsync(GroupId id, UpdateGroup group, DataVersion expectedVersion, CancellationToken ct);
-    Task<SaveResult<GroupId>> DeleteAsync(GroupId id, CancellationToken ct);
+    Task<SaveResult<GroupId>> CreateAsync(CreateGroup group, CancellationToken cancellationToken);
+    Task<GetResult<GroupConfiguration>> GetAsync(GroupId id, CancellationToken cancellationToken);
+    Task<SaveResult<GroupId>> UpdateAsync(GroupId id, UpdateGroup group, DataVersion expectedVersion, CancellationToken cancellationToken);
+    Task<SaveResult<GroupId>> DeleteAsync(GroupId id, CancellationToken cancellationToken);
     Task<QueryResult<GroupListItem>> QueryAsync(
         QueryRequest<GroupFilter, GroupSortField> request,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
@@ -425,7 +425,7 @@ var group = new Group
     Description = GroupDescription.Create("All content editors.")
 };
 
-var result = await groupAdmin.CreateAsync(group, ct);
+var result = await groupAdmin.CreateAsync(group, cancellationToken);
 
 if (result.IsSuccess)
 {
@@ -447,7 +447,7 @@ var group = new CreateGroup
     Description = "All content editors."
 };
 
-var result = await groupAdmin.CreateAsync(group, ct);
+var result = await groupAdmin.CreateAsync(group, cancellationToken);
 
 if (result.IsSuccess)
 {
@@ -471,7 +471,7 @@ var filter = new GroupFilter
     SearchExpression = SearchExpression.Create("displayName eq \"editors\"")
 };
 
-var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null, range: null), ct);
+var groups = await groupAdmin.QueryAsync(QueryRequest.Create(filter, sort: null, range: null), cancellationToken);
 ```
 
 </Version>
@@ -485,7 +485,7 @@ using Duende.IdentityServer.Models;
 SearchExpression filter = SearchExpression.Create($"{GroupQueryFields.DisplayName} eq \"editors\"");
 FilterBy<GroupFilter> filterBy = filter;
 
-var groups = await groupAdmin.QueryAsync(QueryRequest.Create<GroupFilter, GroupSortField>(filterBy), ct);
+var groups = await groupAdmin.QueryAsync(QueryRequest.Create<GroupFilter, GroupSortField>(filterBy), cancellationToken);
 ```
 
 `GroupFilter` no longer has a `SearchExpression` property; the `FilterBy<GroupFilter>` passed to `QueryRequest` converts
@@ -503,25 +503,25 @@ A user's membership record is automatically created when a role or group is firs
 public interface IMembershipAdmin
 {
     // Direct role assignment
-    Task<SaveResult<RoleId>> AssignRoleAsync(UserSubjectId subjectId, RoleId roleId, CancellationToken ct);
-    Task<SaveResult<RoleId>> RemoveRoleAsync(UserSubjectId subjectId, RoleId roleId, CancellationToken ct);
+    Task<SaveResult<RoleId>> AssignRoleAsync(UserSubjectId subjectId, RoleId roleId, CancellationToken cancellationToken);
+    Task<SaveResult<RoleId>> RemoveRoleAsync(UserSubjectId subjectId, RoleId roleId, CancellationToken cancellationToken);
 
     // Group role assignment
-    Task<SaveResult<RoleId>> AssignRoleToGroupAsync(RoleId roleId, GroupId groupId, CancellationToken ct);
-    Task<SaveResult<RoleId>> RemoveRoleFromGroupAsync(RoleId roleId, GroupId groupId, CancellationToken ct);
+    Task<SaveResult<RoleId>> AssignRoleToGroupAsync(RoleId roleId, GroupId groupId, CancellationToken cancellationToken);
+    Task<SaveResult<RoleId>> RemoveRoleFromGroupAsync(RoleId roleId, GroupId groupId, CancellationToken cancellationToken);
 
     // Group membership
-    Task<SaveResult<GroupId>> AssignGroupAsync(UserSubjectId subjectId, GroupId groupId, CancellationToken ct);
-    Task<SaveResult<GroupId>> RemoveGroupAsync(UserSubjectId subjectId, GroupId groupId, CancellationToken ct);
+    Task<SaveResult<GroupId>> AssignGroupAsync(UserSubjectId subjectId, GroupId groupId, CancellationToken cancellationToken);
+    Task<SaveResult<GroupId>> RemoveGroupAsync(UserSubjectId subjectId, GroupId groupId, CancellationToken cancellationToken);
 
     // Query operations
-    Task<QueryResult<RoleListItem>> GetDirectRolesAsync(UserSubjectId subjectId, DataRange? range, CancellationToken ct);
-    Task<QueryResult<RoleListItem>> GetTransitiveRolesAsync(UserSubjectId subjectId, DataRange? range, CancellationToken ct);
-    Task<QueryResult<RoleListItem>> GetRolesForGroupAsync(GroupId groupId, DataRange? range, CancellationToken ct);
-    Task<QueryResult<GroupListItem>> GetGroupsAsync(UserSubjectId subjectId, DataRange? range, CancellationToken ct);
-    Task<QueryResult<MembershipRoleMemberListItem>> GetMembersInRoleAsync(RoleId roleId, DataRange? range, CancellationToken ct);
-    Task<QueryResult<RoleGroupMemberListItem>> GetGroupsInRoleAsync(RoleId roleId, DataRange? range, CancellationToken ct);
-    Task<QueryResult<MembershipGroupMemberListItem>> GetMembersInGroupAsync(GroupId groupId, DataRange? range, CancellationToken ct);
+    Task<QueryResult<RoleListItem>> GetDirectRolesAsync(UserSubjectId subjectId, DataRange? range, CancellationToken cancellationToken);
+    Task<QueryResult<RoleListItem>> GetTransitiveRolesAsync(UserSubjectId subjectId, DataRange? range, CancellationToken cancellationToken);
+    Task<QueryResult<RoleListItem>> GetRolesForGroupAsync(GroupId groupId, DataRange? range, CancellationToken cancellationToken);
+    Task<QueryResult<GroupListItem>> GetGroupsAsync(UserSubjectId subjectId, DataRange? range, CancellationToken cancellationToken);
+    Task<QueryResult<MembershipRoleMemberListItem>> GetMembersInRoleAsync(RoleId roleId, DataRange? range, CancellationToken cancellationToken);
+    Task<QueryResult<RoleGroupMemberListItem>> GetGroupsInRoleAsync(RoleId roleId, DataRange? range, CancellationToken cancellationToken);
+    Task<QueryResult<MembershipGroupMemberListItem>> GetMembersInGroupAsync(GroupId groupId, DataRange? range, CancellationToken cancellationToken);
 }
 ```
 
@@ -555,7 +555,7 @@ public interface IMembershipAdmin
 ```csharp
 using Duende.UserManagement.Membership;
 
-var result = await membershipAdmin.AssignRoleAsync(subjectId, roleId, ct);
+var result = await membershipAdmin.AssignRoleAsync(subjectId, roleId, cancellationToken);
 
 if (result.IsSuccess)
 {
@@ -566,7 +566,7 @@ if (result.IsSuccess)
 ### Assigning a Role to a Group
 
 ```csharp
-var result = await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, ct);
+var result = await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, cancellationToken);
 ```
 
 ### Adding a User to a Group
@@ -574,7 +574,7 @@ var result = await membershipAdmin.AssignRoleToGroupAsync(roleId, groupId, ct);
 ```csharp
 using Duende.UserManagement.Membership;
 
-var result = await membershipAdmin.AssignGroupAsync(subjectId, groupId, ct);
+var result = await membershipAdmin.AssignGroupAsync(subjectId, groupId, cancellationToken);
 
 if (result.IsSuccess)
 {
@@ -585,7 +585,7 @@ if (result.IsSuccess)
 ### Removing a User from a Group
 
 ```csharp
-var result = await membershipAdmin.RemoveGroupAsync(subjectId, groupId, ct);
+var result = await membershipAdmin.RemoveGroupAsync(subjectId, groupId, cancellationToken);
 ```
 
 ### Querying a User's Effective Roles
@@ -597,8 +597,8 @@ Because direct and transitive roles cannot be combined in a single query, retrie
 ```csharp
 using Duende.UserManagement.Membership;
 
-var directRoles = await membershipAdmin.GetDirectRolesAsync(subjectId, range: null, ct);
-var transitiveRoles = await membershipAdmin.GetTransitiveRolesAsync(subjectId, range: null, ct);
+var directRoles = await membershipAdmin.GetDirectRolesAsync(subjectId, range: null, cancellationToken);
+var transitiveRoles = await membershipAdmin.GetTransitiveRolesAsync(subjectId, range: null, cancellationToken);
 
 var effectiveRoles = directRoles.Items
     .Concat(transitiveRoles.Items)
@@ -622,8 +622,8 @@ than that, pass `DataRange.FromPage(page, size)` (from `Duende.Storage.Paginatio
 ```csharp
 using Duende.UserManagement.Membership;
 
-var directRoles = await membershipAdmin.GetDirectRolesAsync(subjectId, range: null, ct);
-var transitiveRoles = await membershipAdmin.GetTransitiveRolesAsync(subjectId, range: null, ct);
+var directRoles = await membershipAdmin.GetDirectRolesAsync(subjectId, range: null, cancellationToken);
+var transitiveRoles = await membershipAdmin.GetTransitiveRolesAsync(subjectId, range: null, cancellationToken);
 
 var effectiveRoles = directRoles.Results
     .Concat(transitiveRoles.Results)
@@ -648,7 +648,7 @@ than that, fetch every page of the direct and transitive results separately befo
 <Version until="8.1">
 
 ```csharp
-var groups = await membershipAdmin.GetGroupsAsync(subjectId, range: null, ct);
+var groups = await membershipAdmin.GetGroupsAsync(subjectId, range: null, cancellationToken);
 
 foreach (var group in groups.Items)
 {
@@ -661,7 +661,7 @@ foreach (var group in groups.Items)
 <Version since="8.1">
 
 ```csharp
-var groups = await membershipAdmin.GetGroupsAsync(subjectId, range: null, ct);
+var groups = await membershipAdmin.GetGroupsAsync(subjectId, range: null, cancellationToken);
 
 foreach (var group in groups.Results)
 {
@@ -680,7 +680,7 @@ using Duende.Storage.Pagination;
 using Duende.UserManagement.Membership;
 
 var range = DataRange.FromOffset(0, 50);
-var members = await membershipAdmin.GetMembersInGroupAsync(groupId, range, ct);
+var members = await membershipAdmin.GetMembersInGroupAsync(groupId, range, cancellationToken);
 
 foreach (var member in members.Items)
 {
@@ -697,7 +697,7 @@ using Duende.IdentityServer.Models;
 using Duende.UserManagement.Membership;
 
 var range = DataRange.FromOffset(0, 50);
-var members = await membershipAdmin.GetMembersInGroupAsync(groupId, range, ct);
+var members = await membershipAdmin.GetMembersInGroupAsync(groupId, range, cancellationToken);
 
 foreach (var member in members.Results)
 {
@@ -712,7 +712,7 @@ foreach (var member in members.Results)
 <Version until="8.1">
 
 ```csharp
-var members = await membershipAdmin.GetMembersInRoleAsync(roleId, range: null, ct);
+var members = await membershipAdmin.GetMembersInRoleAsync(roleId, range: null, cancellationToken);
 
 foreach (var member in members.Items)
 {
@@ -725,7 +725,7 @@ foreach (var member in members.Items)
 <Version since="8.1">
 
 ```csharp
-var members = await membershipAdmin.GetMembersInRoleAsync(roleId, range: null, ct);
+var members = await membershipAdmin.GetMembersInRoleAsync(roleId, range: null, cancellationToken);
 
 foreach (var member in members.Results)
 {
@@ -742,7 +742,7 @@ When a user is removed from the system, use `IUserAdmin.TryRemoveAsync()` to del
 ```csharp
 using Duende.UserManagement;
 
-var removed = await userAdmin.TryRemoveAsync(subjectId, ct);
+var removed = await userAdmin.TryRemoveAsync(subjectId, cancellationToken);
 
 if (removed)
 {

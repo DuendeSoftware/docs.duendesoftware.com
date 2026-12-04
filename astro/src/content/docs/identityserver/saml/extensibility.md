@@ -1,7 +1,7 @@
 ---
 title: "SAML Extensibility"
 description: "Extensibility interfaces for SAML 2.0 IdP in IdentityServer, covering NameID generation, SSO response creation, metadata, and AuthnRequest validation."
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: Extensibility
   order: 32
@@ -312,7 +312,7 @@ public class MyNameIdGenerator : ISamlNameIdGenerator
 {
     public Task<NameIdGenerationResult> GenerateAsync(
         NameIdGenerationContext context,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         // Example: use a custom "employee_id" claim as the NameID value
         var employeeId = context.Subject.FindFirst("employee_id")?.Value;
@@ -557,10 +557,10 @@ public class MyAuthnRequestValidator : IAuthnRequestValidator
 
     public async Task<AuthnRequestValidationResult> ValidateAsync(
         ValidatedAuthnRequest request,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         // Run default validation first
-        var result = await _default.ValidateAsync(request, ct);
+        var result = await _default.ValidateAsync(request, cancellationToken);
         if (!result.IsError)
         {
             // Add custom rule: only allow SP "https://partner.example.com" during business hours

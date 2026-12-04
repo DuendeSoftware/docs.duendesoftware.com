@@ -1,7 +1,7 @@
 ---
 title: User Management Operations
 description: Programmatic interfaces for managing user accounts in Duende User Management, including IUserSelfService, IUserAdmin, UserAuthenticators, and value objects.
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: User Management Operations
   order: 6
@@ -20,7 +20,7 @@ User Management exposes two service interfaces for managing user accounts: `IUse
 ```csharp
 public interface IUserSelfService
 {
-    Task<bool> TryDeleteAsync(UserSubjectId subjectId, Ct ct);
+    Task<bool> TryDeleteAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
     IUserProfileSelfService Profiles { get; }
     IUserAuthenticatorsSelfService Authenticators { get; }
 }
@@ -39,11 +39,11 @@ public interface IUserSelfService
 
 ```csharp
 // Deregister the user
-var deregistered = await userSelfService.TryDeleteAsync(subjectId, ct);
+var deregistered = await userSelfService.TryDeleteAsync(subjectId, cancellationToken);
 
 // Access sub-services through the parent interface
-var profile = await userSelfService.Profiles.TryGetAsync(subjectId, ct);
-var authenticators = await userSelfService.Authenticators.TryGetAsync(subjectId, ct);
+var profile = await userSelfService.Profiles.TryGetAsync(subjectId, cancellationToken);
+var authenticators = await userSelfService.Authenticators.TryGetAsync(subjectId, cancellationToken);
 ```
 
 ## `IUserAdmin`
@@ -55,7 +55,7 @@ var authenticators = await userSelfService.Authenticators.TryGetAsync(subjectId,
 ```csharp
 public interface IUserAdmin
 {
-    Task<bool> TryRemoveAsync(UserSubjectId subjectId, Ct ct);
+    Task<bool> TryRemoveAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
     IMembershipAdmin Membership { get; }
     IUserProfileAdmin Profiles { get; }
     IUserAuthenticatorsAdmin Authenticators { get; }
@@ -69,9 +69,9 @@ public interface IUserAdmin
 ```csharp
 public interface IUserAdmin
 {
-    Task<bool> TryRemoveAsync(UserSubjectId subjectId, Ct ct);
-    Task<bool> TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, Ct ct);
-    Task<bool?> TryGetIsActiveAsync(UserSubjectId subjectId, Ct ct);
+    Task<bool> TryRemoveAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
+    Task<bool> TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, CancellationToken cancellationToken);
+    Task<bool?> TryGetIsActiveAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
     IMembershipAdmin Membership { get; }
     IUserProfileAdmin Profiles { get; }
     IUserAuthenticatorsAdmin Authenticators { get; }
@@ -111,9 +111,9 @@ public interface IUserAdmin
 Whether a user is active is a property of the user itself, stored alongside the user record. Every user is active
 unless explicitly marked inactive; new users are active.
 
-* **`IUserAdmin.TryGetIsActiveAsync(UserSubjectId subjectId, Ct ct)`** returns `true` or `false` for an existing user,
+* **`IUserAdmin.TryGetIsActiveAsync(UserSubjectId subjectId, CancellationToken cancellationToken)`** returns `true` or `false` for an existing user,
   or `null` when the user doesn't exist.
-* **`IUserAdmin.TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, Ct ct)`** sets the state. It returns
+* **`IUserAdmin.TrySetIsActiveAsync(UserSubjectId subjectId, bool isActive, CancellationToken cancellationToken)`** sets the state. It returns
   `false` if the user doesn't exist or the record changed at the same time. It does not retry.
 
 An inactive user can't sign in with any User Management authenticator (password, passkey, TOTP, recovery code,
@@ -127,7 +127,7 @@ reactivate a user you deactivated, so manage the state in one place.
 
 ```csharp
 // subjectId is the UserSubjectId of the user to deactivate
-if (!await userAdmin.TrySetIsActiveAsync(subjectId, isActive: false, ct))
+if (!await userAdmin.TrySetIsActiveAsync(subjectId, isActive: false, cancellationToken))
 {
     // The user doesn't exist, or was changed at the same time; read it again and retry if needed.
 }
@@ -170,7 +170,7 @@ public sealed record UserAuthenticators
 ### Usage
 
 ```csharp
-var authenticators = await userAuthenticatorsSelfService.TryGetAsync(subjectId, ct);
+var authenticators = await userAuthenticatorsSelfService.TryGetAsync(subjectId, cancellationToken);
 
 if (authenticators is not null)
 {

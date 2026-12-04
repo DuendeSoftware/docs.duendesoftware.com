@@ -41,11 +41,11 @@ data access for your environment and usage.
 
 | name                                                                                              | description                                                   |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `Task StoreAsync(PersistedGrant grant, CancellationToken ct)`                                      | Stores a grant.                                               |
-| `Task<PersistedGrant?> GetAsync(string key, CancellationToken ct)`                                 | Retrieves a grant by its key.                                 |
-| `Task<IReadOnlyCollection<PersistedGrant>> GetAllAsync(PersistedGrantFilter filter, CancellationToken ct)` | Retrieves all grants that fulfill the conditions of a filter. |
-| `Task RemoveAsync(string key, CancellationToken ct)`                                               | Removes a grant by key.                                       |
-| `Task RemoveAllAsync(PersistedGrantFilter filter, CancellationToken ct)`                           | Removes all grants that fulfill the conditions of a filter.   |
+| `Task StoreAsync(PersistedGrant grant, CancellationToken cancellationToken)`                                      | Stores a grant.                                               |
+| `Task<PersistedGrant?> GetAsync(string key, CancellationToken cancellationToken)`                                 | Retrieves a grant by its key.                                 |
+| `Task<IReadOnlyCollection<PersistedGrant>> GetAllAsync(PersistedGrantFilter filter, CancellationToken cancellationToken)` | Retrieves all grants that fulfill the conditions of a filter. |
+| `Task RemoveAsync(string key, CancellationToken cancellationToken)`                                               | Removes a grant by key.                                       |
+| `Task RemoveAllAsync(PersistedGrantFilter filter, CancellationToken cancellationToken)`                           | Removes all grants that fulfill the conditions of a filter.   |
 
 ### Duende.IdentityServer.Models.PersistedGrant
 

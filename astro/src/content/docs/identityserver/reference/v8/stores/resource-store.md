@@ -38,26 +38,26 @@ public interface IResourceStore
     /// <summary>
     /// Gets identity resources by scope name.
     /// </summary>
-    Task<IReadOnlyCollection<IdentityResource>> FindIdentityResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken ct);
+    Task<IReadOnlyCollection<IdentityResource>> FindIdentityResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets API scopes by scope name.
     /// </summary>
-    Task<IReadOnlyCollection<ApiScope>> FindApiScopesByNameAsync(IEnumerable<string> scopeNames, CancellationToken ct);
+    Task<IReadOnlyCollection<ApiScope>> FindApiScopesByNameAsync(IEnumerable<string> scopeNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets API resources by scope name.
     /// </summary>
-    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken ct);
+    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByScopeNameAsync(IEnumerable<string> scopeNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets API resources by API resource name.
     /// </summary>
-    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByNameAsync(IEnumerable<string> apiResourceNames, CancellationToken ct);
+    Task<IReadOnlyCollection<ApiResource>> FindApiResourcesByNameAsync(IEnumerable<string> apiResourceNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets all resources.
     /// </summary>
-    Task<Resources> GetAllResourcesAsync(CancellationToken ct);
+    Task<Resources> GetAllResourcesAsync(CancellationToken cancellationToken);
 }
 ```

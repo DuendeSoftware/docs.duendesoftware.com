@@ -1,7 +1,7 @@
 ---
 title: "Data Extension Schemas"
 description: "Define and validate custom properties on IdentityServer clients, resources and identity providers using Duende Storage data extension schemas"
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: "Schemas"
   order: 40
@@ -312,7 +312,7 @@ var client = new CreateClient
     ExtendedProperties = extensions
 };
 
-var result = await clientAdmin.CreateAsync(client, ct);
+var result = await clientAdmin.CreateAsync(client, cancellationToken);
 ```
 
 The admin API rejects unknown properties, values of the wrong type, missing required properties and duplicate values for

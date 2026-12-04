@@ -1,7 +1,7 @@
 ---
 title: "SAML Service Provider Management"
 description: "How to register and manage SAML 2.0 Service Providers using ISamlServiceProviderStore for read-only lookup."
-date: 2026-12-01
+date: 2026-12-04
 sidebar:
   label: Service Providers
   order: 200
@@ -22,8 +22,8 @@ This interface is used for read-only lookup during request processing. Your stor
 // ISamlServiceProviderStore.cs
 public interface ISamlServiceProviderStore
 {
-    Task<SamlServiceProvider?> FindByEntityIdAsync(string entityId, CancellationToken ct);
-    IAsyncEnumerable<SamlServiceProvider> GetAllSamlServiceProvidersAsync(CancellationToken ct);
+    Task<SamlServiceProvider?> FindByEntityIdAsync(string entityId, CancellationToken cancellationToken);
+    IAsyncEnumerable<SamlServiceProvider> GetAllSamlServiceProvidersAsync(CancellationToken cancellationToken);
 }
 ```
 
@@ -109,9 +109,9 @@ public class MySamlServiceProviderStore : ISamlServiceProviderStore
 
     public async Task<SamlServiceProvider?> FindByEntityIdAsync(
         string entityId,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var record = await _repository.FindByEntityIdAsync(entityId, ct);
+        var record = await _repository.FindByEntityIdAsync(entityId, cancellationToken);
         if (record is null)
             return null;
 
@@ -131,9 +131,9 @@ public class MySamlServiceProviderStore : ISamlServiceProviderStore
     }
 
     public async IAsyncEnumerable<SamlServiceProvider> GetAllSamlServiceProvidersAsync(
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var record in _repository.GetAllAsync(ct))
+        await foreach (var record in _repository.GetAllAsync(cancellationToken))
         {
             yield return new SamlServiceProvider
             {
