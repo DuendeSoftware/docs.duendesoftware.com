@@ -120,15 +120,16 @@ An inactive user can't sign in with any User Management authenticator (password,
 one-time password, or external login): sign-in refuses the attempt after verifying the credential, with the same
 result as a wrong credential, and logs the refusal at `Information`. IdentityServer's default
 `UserManagementProfileService.IsActiveAsync` reports an inactive user as inactive, the same way it reports a user
-that doesn't exist, which is also checked on a refresh token request. Marking a user inactive doesn't end that
-user's existing sessions, and doesn't revoke tokens already issued to them: a refresh token issued before
-deactivation still fails while the user is inactive, because every refresh request re-checks `IsActiveAsync`, but it
-starts working again the moment the user is reactivated, provided it hasn't otherwise expired. Reactivating a user,
-whether through `TrySetIsActiveAsync(subjectId, isActive: true, ct)` or a SCIM `active: true` update, is not a safe
-way to end a deactivation's effect on tokens already issued: it has none.
+that doesn't exist, which is also checked on a refresh token request.
 
-If a deactivation must be permanent, also revoke the user's outstanding grants and end their sessions when you
-deactivate them:
+:::caution[Reactivating a user brings back their refresh tokens]
+Marking a user inactive doesn't end their sessions or revoke tokens already issued to them. Their refresh tokens are
+refused while they're inactive, because every refresh request checks `IsActiveAsync` again. Once the user is
+reactivated, through `TrySetIsActiveAsync` or a SCIM `active: true` update, any refresh token that hasn't expired works
+again. If a deactivation must be permanent, also revoke the user's grants and end their sessions, as shown below.
+:::
+
+To make a deactivation permanent, revoke the user's outstanding grants and end their sessions when you deactivate them:
 
 ```csharp
 // subjectId is the UserSubjectId of the user to deactivate
