@@ -20,6 +20,8 @@ Coordinating all their expirations to become invalid at the same time is not tri
 
 Despite the protocol not providing a formal solution to this requirement, it is still possible to achieve this while using features of the protocols and not resorting to the use of custom, out-of-band techniques.
 
+For a ready-to-use configuration, and how this combines with sliding cookies and refresh token lifetimes, see the [session and token lifetime recipes](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx).
+
 ## Design
 
 To achieve the goal of distributed session management, there must be a single record tracking the user's session.

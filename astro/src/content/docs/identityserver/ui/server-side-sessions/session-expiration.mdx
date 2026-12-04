@@ -17,7 +17,9 @@ need to clean up the server-side session data.
 To remove these expired records, there is an automatic cleanup mechanism that periodically scans for expired
 sessions.
 When these records are cleaned up, you can optionally notify the client that the session has ended via back-channel
-logout. See [what gets cleaned up at logout](/identityserver/ui/logout/cleanup-overview.md) for how this compares to cleanup during an explicit logout.
+logout. See [what gets cleaned up at logout](/identityserver/ui/logout/cleanup-overview.md) for how this compares to cleanup during an explicit logout,
+and the [session and token lifetime recipes](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx) for how expiration
+interacts with sliding cookies, refresh tokens, and multiple nodes.
 
 ## Expiration Configuration
 
