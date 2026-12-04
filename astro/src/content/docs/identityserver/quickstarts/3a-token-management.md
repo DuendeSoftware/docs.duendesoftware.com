@@ -88,6 +88,8 @@ In _CallApi.cshtml.cs_ update the method body of `OnGet` as follows:
 
 ```csharp
 // CallApi.cshtml.cs
+using Duende.AccessTokenManagement.OpenIdConnect;
+
 public async Task OnGet()
 {
     var tokenInfo = await HttpContext.GetUserAccessTokenAsync();
