@@ -1,0 +1,279 @@
+---
+title: "Session And Token Lifetime Recipes"
+description: "How CookieSlidingExpiration, CoordinateClientLifetimesWithUserSession, and refresh token lifetimes interact in IdentityServer, with recipes for common session lifetime requirements and multi-node cleanup."
+sidebar:
+  label: Lifetime Recipes
+  order: 25
+---
+
+import Version from "~/components/Version.astro";
+
+When you use IdentityServer, a user's "session" is made up of several pieces, each with its own lifetime:
+
+* the **authentication cookie** at IdentityServer, and the **server-side session** record behind it (if enabled),
+* the **refresh tokens** and **access tokens** issued to client applications,
+* the **client's own session cookie** in each application.
+
+A handful of settings control how these lifetimes relate to each other. This page explains how they interact, and then
+walks through recipes for the requirements we see most often.
+
+## The Settings Involved
+
+| Setting                                                                                                                          | Where                | What it does                                                                                                                |
+|----------------------------------------------------------------------------------------------------------------------------------|----------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| [`Authentication.CookieLifetime`](/identityserver/reference/v8/options.mdx#authentication)                                        | `IdentityServerOptions` | Lifetime of the IdentityServer authentication cookie, and of the server-side session. Defaults to 10 hours.               |
+| [`Authentication.CookieSlidingExpiration`](/identityserver/reference/v8/options.mdx#authentication)                               | `IdentityServerOptions` | Whether the cookie lifetime slides when the user is active at IdentityServer. Defaults to `false`.                       |
+| [`Authentication.CoordinateClientLifetimesWithUserSession`](/identityserver/reference/v8/options.mdx#authentication)              | `IdentityServerOptions` | Ties client token lifetimes to the user's session, for all clients. Defaults to `false`.                                  |
+| [`CoordinateLifetimeWithUserSession`](/identityserver/reference/v8/models/client.mdx#authentication--session-management)          | `Client`             | Per-client override of the global setting. `true` or `false` wins over the global value; `null` falls back to it.          |
+| [`ServerSideSessions.ExpiredSessionsTriggerBackchannelLogout`](/identityserver/reference/v8/options.mdx#server-side-sessions)     | `IdentityServerOptions` | Sends back-channel logout to all clients in a session when it expires. Defaults to `false`.                              |
+| [`UserSsoLifetime`](/identityserver/reference/v8/models/client.mdx#authentication--session-management)                            | `Client`             | Maximum age of the user's authentication before this client requires an interactive login again.                          |
+| [Refresh token settings](/identityserver/reference/v8/models/client.mdx#refresh-token)                                            | `Client`             | `RefreshTokenExpiration`, `AbsoluteRefreshTokenLifetime` and `SlidingRefreshTokenLifetime`.                                |
+
+If you use ASP.NET Core Identity, the cookie lifetime and sliding behavior come from
+`ConfigureApplicationCookie` (`ExpireTimeSpan` and `SlidingExpiration`) instead of `CookieLifetime` and
+`CookieSlidingExpiration`. See [configuring server-side session lifetime](/identityserver/ui/server-side-sessions/session-expiration.mdx#configuring-server-side-session-lifetime).
+
+## How They Interact
+
+### Without Coordination
+
+By default, refresh tokens live independently of the user's session. When the IdentityServer cookie expires or the user
+logs out, a client can keep using its refresh token until the refresh token itself expires or is revoked. **The refresh
+token settings on the client are the only thing that decides how long it keeps working.**
+
+### With Coordination Enabled
+
+When a client's lifetime is coordinated with the user session (through the global
+`CoordinateClientLifetimesWithUserSession` option or the client's `CoordinateLifetimeWithUserSession` property),
+IdentityServer does the following:
+
+* **At logout**, it removes that client's refresh tokens, reference tokens, authorization codes, and CIBA requests
+  for the session from the [operational store](/identityserver/data/operational.mdx#grants). This works with or without
+  server-side sessions.
+* **When the session expires** (requires server-side sessions), the [expired session cleanup job](/identityserver/ui/server-side-sessions/session-expiration.mdx)
+  removes the same tokens and sends back-channel logout to the coordinated clients, even when
+  `ExpiredSessionsTriggerBackchannelLogout` is `false`.
+* **On token use** (requires server-side sessions), every refresh token request, and every userinfo or introspection
+  request with an access token that carries a `sid` claim, checks that the server-side session still exists and has not
+  expired. That applies to both JWT and reference access tokens:
+  * If the session is gone or expired, the request fails. A refresh token request returns `invalid_grant`.
+  * If the session is valid, IdentityServer **extends the server-side session** by its original duration, counted from now.
+
+<Version since="8.1">
+
+If you use [Duende Storage](/identityserver/data/providers/duende-storage/getting-started.md) as the operational store,
+the expired session cleanup job doesn't run. Duende Storage's background purge deletes expired sessions instead, and
+the `RemoveExpiredSessions*` options have no effect. See [Duende Storage](#duende-storage) under cleaning up sessions.
+
+</Version>
+
+That last point is the one that surprises people: with coordination and server-side sessions enabled, a client that
+keeps refreshing tokens keeps the user's session at IdentityServer alive, even if the user never returns to
+IdentityServer itself. This is what makes the [inactivity timeout](/identityserver/ui/server-side-sessions/inactivity-timeout.md)
+design work.
+
+### Where CookieSlidingExpiration Fits In
+
+`CookieSlidingExpiration` controls what happens when the user makes requests to IdentityServer directly through their browser. With sliding
+enabled, ASP.NET Core re-issues the cookie with a fresh expiration once more than half of its lifetime has passed.
+
+When a coordinated client extends the server-side session through token use, the user's browser isn't involved, so the cookie
+in the browser still carries its old expiration. To keep the two in sync, IdentityServer flags the session so that the
+next time the user makes a request to IdentityServer from their browser, the cookie is renewed with the extended expiration. This only happens when
+`CookieSlidingExpiration` is `true` and the cookie is persistent. With sliding disabled, the server-side session record
+is extended, but a persistent cookie in the browser keeps its original expiration, so the user may need to log in again at
+IdentityServer before the server-side session expires.
+
+Also keep in mind that with server-side sessions, IdentityServer re-issues the cookie whenever the user signs in to an
+additional client, which resets its expiration. See
+[session renewal on client sign-in](/identityserver/ui/server-side-sessions/session-expiration.mdx#session-renewal-on-client-sign-in).
+
+### Refresh Token Lifetime Still Applies
+
+Coordination can end a refresh token *early*, but it never makes one live *longer*. A refresh token stops working at
+whichever comes first: its own expiration, or the end of the user session. If the refresh token's lifetime is shorter
+than the session, the client has to send the user back to IdentityServer to get new tokens once it expires. As long as
+the user's session at IdentityServer is still valid, that happens through single sign-on without asking for credentials
+again, so refresh token expiration on its own doesn't force the user to log in.
+
+## Recipes
+
+### Tokens Should Stop Working When The User Logs Out
+
+Enable coordination. Server-side sessions are optional for this one, since revocation at logout works without them.
+
+```csharp
+// Program.cs
+builder.Services.AddIdentityServer(options =>
+{
+    options.Authentication.CoordinateClientLifetimesWithUserSession = true;
+});
+```
+
+To opt a specific client in or out, set `CoordinateLifetimeWithUserSession` on that client instead.
+
+### Sliding Inactivity Timeout Across All Applications
+
+The user stays signed in while they're active in any application, and gets signed out everywhere after a period of
+inactivity. This is the [inactivity timeout](/identityserver/ui/server-side-sessions/inactivity-timeout.md) design:
+
+```csharp
+// Program.cs
+builder.Services.AddIdentityServer(options =>
+{
+    // inactivity window
+    options.Authentication.CookieLifetime = TimeSpan.FromMinutes(30);
+    options.Authentication.CookieSlidingExpiration = true;
+
+    options.Authentication.CoordinateClientLifetimesWithUserSession = true;
+    options.ServerSideSessions.ExpiredSessionsTriggerBackchannelLogout = true;
+})
+    .AddServerSideSessions();
+```
+
+On the clients:
+
+* Use access tokens that are shorter-lived than the inactivity window, so clients refresh often enough to signal activity.
+* Refresh tokens in response to user activity. A background timer or polling request also extends the session, even
+  after the user has walked away. If your app makes requests like that, track user activity separately and stop
+  refreshing once the user is idle.
+* Use a sliding refresh token, or a long enough absolute one, so the refresh token doesn't expire before the session.
+* Treat a failed refresh token request as "session ended", and implement [back-channel logout](/identityserver/ui/logout/notification.md#back-channel-server-side-clients).
+
+```csharp
+new Client
+{
+    ClientId = "web",
+    // other settings...
+
+    AllowOfflineAccess = true,
+    AccessTokenLifetime = (int)TimeSpan.FromMinutes(5).TotalSeconds,
+    RefreshTokenExpiration = TokenExpiration.Sliding,
+    SlidingRefreshTokenLifetime = (int)TimeSpan.FromMinutes(30).TotalSeconds,
+    // optional overall cap; set to 0 for no cap
+    AbsoluteRefreshTokenLifetime = (int)TimeSpan.FromHours(8).TotalSeconds
+}
+```
+
+Reference access tokens are revoked when the session ends, but JWT access tokens can't be: an API that validates JWTs
+locally keeps accepting one until it expires. Keep `AccessTokenLifetime` short if that matters to you.
+
+None of this ends the client's own authentication cookie. A client only signs the user out when it acts on the signal,
+by handling back-channel logout or a failed refresh token request.
+
+### Hard Maximum Session Length
+
+The user must log in again after a fixed amount of time, no matter how active they are. Because coordinated token use
+extends the session, a sliding session alone doesn't give you a hard cap. Put the cap on the client instead:
+
+```csharp
+new Client
+{
+    ClientId = "web",
+    // other settings...
+
+    UserSsoLifetime = (int)TimeSpan.FromHours(12).TotalSeconds,
+    RefreshTokenExpiration = TokenExpiration.Absolute,
+    AbsoluteRefreshTokenLifetime = (int)TimeSpan.FromHours(12).TotalSeconds
+}
+```
+
+`UserSsoLifetime` is checked at the authorize endpoint: when the client sends the user there and their authentication is
+older than 12 hours, IdentityServer asks them to log in again. The absolute refresh token stops working 12 hours after
+it was issued.
+
+These settings cap how long each client can go without sending the user back to log in, but the cap counts from
+different starting points. `UserSsoLifetime` counts from when the user logged in, and only applies at the authorize
+endpoint. The refresh token counts from when the client was authorized, and is the only limit applied on refresh. So a
+client that's first authorized at hour 11 can keep refreshing until hour 23.
+
+For a strict 12-hour cap measured from login, use `auth_time` plus 12 hours as the deadline, and apply it everywhere:
+
+* Set the client's own authentication cookie to expire at that deadline, rather than giving it a fixed lifetime. A
+  12-hour cookie issued at hour 11 would otherwise last until hour 23.
+* Reject token requests made after the deadline, including refresh token requests, for example in a
+  [custom token request validator](/identityserver/reference/v8/validators/custom-token-request-validator.md).
+* Limit access token lifetimes to the time left before the deadline, so a token issued just before it doesn't
+  outlive it.
+
+You can combine this with the inactivity timeout recipe to get both an idle timeout and a maximum session length.
+
+### Long-Lived Offline Access
+
+Some clients, such as background jobs or mobile apps using `offline_access`, need refresh tokens that outlive the
+browser session. Opt those clients out of coordination, even when it's enabled globally:
+
+```csharp
+new Client
+{
+    ClientId = "mobile",
+    // other settings...
+
+    CoordinateLifetimeWithUserSession = false,
+    AllowOfflineAccess = true
+}
+```
+
+Their refresh tokens are then controlled only by the client's refresh token settings, and survive logout and session
+expiration. You can still revoke them through the [persisted grant service](/identityserver/reference/v8/services/persisted-grant-service.md).
+
+## Cleaning Up Sessions
+
+With server-side sessions, expired sessions are removed by a background job that runs on every IdentityServer instance.
+It removes expired sessions in batches and calls the session coordination service for each one, which revokes tokens and
+sends back-channel logout as described above. You can tune it with these
+[server-side session options](/identityserver/reference/v8/options.mdx#server-side-sessions):
+
+* `RemoveExpiredSessions` turns the job on or off. Defaults to `true`.
+* `RemoveExpiredSessionsFrequency` sets how often it runs. Defaults to 10 minutes.
+* `RemoveExpiredSessionsBatchSize` sets how many sessions are removed per batch. Defaults to 100.
+* `FuzzExpiredSessionRemovalStart` randomizes the first run. Defaults to `true`.
+
+The cleanup frequency affects how quickly back-channel logout is sent after a session expires. A session that expired
+a few minutes ago is already rejected on token use, but clients are only notified once the job picks it up.
+
+<Version since="8.1">
+
+### Duende Storage
+
+When you use [Duende Storage](/identityserver/data/providers/duende-storage/getting-started.md) as the operational
+store, the cleanup job above doesn't run. Expired sessions are deleted by Duende Storage's background purge instead, and
+IdentityServer then revokes tokens and sends back-channel logout for each one, the same way the cleanup job would.
+
+That means `RemoveExpiredSessions`, `RemoveExpiredSessionsFrequency`, `RemoveExpiredSessionsBatchSize`,
+`FuzzExpiredSessionRemovalStart` and `ServerSideSessions.Lease` have no effect. How soon clients are notified depends on
+`StoragePurgeOptions.PurgeInterval`, which defaults to 60 minutes. Lower it if clients need to hear about expired
+sessions sooner.
+
+</Version>
+
+To end sessions on demand, for example from an admin UI, use the
+[session management service](/identityserver/ui/server-side-sessions/session-management.mdx).
+
+### Running Multiple Nodes
+
+When IdentityServer runs on several nodes against a shared session store, every node runs the cleanup job. Two things keep this from causing problems:
+
+* `FuzzExpiredSessionRemovalStart` makes each node start at a random time within the first interval, so nodes don't
+  all hit the database at once.
+* The Entity Framework store handles concurrent deletes: if two nodes try to remove the same session, only the node that
+  actually deletes it processes the expiration. A session is not revoked or notified twice.
+
+<Version since="8.1">
+
+When Spaces is registered, IdentityServer coordinates the cleanup job across nodes: only one node runs a cleanup cycle at
+a time, using a lease you can tune with
+[`ServerSideSessions.Lease`](/identityserver/reference/v8/options.mdx#background-job-leases). With the in-memory session
+store, every node still cleans up its own sessions, since they only live in that node's memory. With Duende Storage,
+the purge handles expiry as described above, and it's coordinated across nodes the same way, using
+[`StoragePurgeOptions.Lease`](/identityserver/reference/v8/options.mdx#background-job-leases).
+
+</Version>
+
+If you'd rather run cleanup in one place, set `RemoveExpiredSessions` to `false` on all nodes but one, or on all
+interactive nodes and enable it on a dedicated instance. If you use a custom
+[session store](/identityserver/data/operational.mdx#server-side-session-store), make sure `GetAndRemoveExpiredSessionsAsync` only returns
+sessions it actually removed, so concurrent nodes don't process the same session twice.
+
+Also make sure all nodes share [data protection keys](/identityserver/deployment/index.md#aspnet-core-data-protection) and the same
+operational store, so a session created on one node is recognized, extended, and cleaned up on any other.
