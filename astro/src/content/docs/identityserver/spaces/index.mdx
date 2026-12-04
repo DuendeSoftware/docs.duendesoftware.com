@@ -1,6 +1,6 @@
 ---
 title: "IdentityServer Spaces"
-description: "Run multiple isolated IdentityServer security domains in a single deployment using Spaces with per-tenant configuration and operational data"
+description: "Serve several isolated IdentityServer environments, such as customers or regions, from one deployment with Spaces."
 date: 2026-12-04
 sidebar:
   label: "Overview"
@@ -17,8 +17,8 @@ issuer, and is reached on its own host name, path, or both. You create a new spa
 without deploying anything, and you run and upgrade one deployment instead of many.
 
 All spaces share one process, so some process-level resources are shared too. Signing keys, for example, are shared
-unless you store them per space. Read [What Spaces Does Not Isolate](#what-spaces-does-not-isolate) before you decide
-whether Spaces fit your setup.
+unless you store them per space. Read [What Is Isolated](#what-is-isolated) before you decide whether Spaces fit your
+setup.
 
 ## Without Spaces
 
@@ -71,32 +71,19 @@ flowchart LR
     spaceC --> poolC
 ```
 
-A space is identified per request by the request's origin (host), path prefix, or both. IdentityServer resolves the
-space at the start of the request, before routing or authentication run. Whichever database holds a space's data,
-Duende Storage scopes every store operation to the resolved space's pool, so a query issued for one
-space cannot read or write another space's data.
+## Key Concepts
 
-## How Spaces Isolate Data
+* **Space**: an isolated logical IdentityServer, identified per request by a match pattern, with its own
+  configuration, operational data and issuer.
+* **Match pattern**: how a request is matched to a space: by origin, by path segment, or by both.
+* **Default space**: data pool `0`. Requests only reach it when `FallbackToDefault` is enabled and no other space
+  matches.
+* **Storage pool**: a logical partition within the pooled database, assigned to a space when it's created. A space's
+  pool can't change afterward.
+* **Management pool**: a separate, reserved pool that stores space definitions, including their match patterns and
+  assigned data pool. Normal IdentityServer requests never use it as their data pool.
 
-Spaces build on the pooled storage model in
-[Duende Storage](/identityserver/data/providers/duende-storage/index.mdx). Each space maps to a storage pool, a logical
-partition within the same database identified by a numeric pool ID. The default space uses data pool `0`, while
-configured spaces normally use positive pool IDs.
-
-The reserved management pool is separate from every pool that holds IdentityServer data. It stores each space definition,
-including its matching rules and assigned data pool. Normal IdentityServer requests never use the management pool as their
-data pool.
-
-### In-Memory Operational Stores
-
-When you register Spaces with `AddSpaces()` without calling `AddOperationalStorage()`, the built-in in-memory
-operational stores keep separate data per space. See [In-Memory Stores](/identityserver/data/providers/in-memory.mdx#operational-data)
-for details and limitations.
-
-See [Manage Spaces](/identityserver/spaces/manage-spaces.md) for how to update a space and for its delete, undelete and
-purge lifecycle.
-
-## How Spaces Resolve Incoming Requests
+## How A Request Finds Its Space
 
 A space can match an incoming request by:
 
@@ -104,31 +91,61 @@ A space can match an incoming request by:
 * Path segment, such as `/acme` under the default `/t` prefix
 * Both origin and path
 
-Origin claims take precedence so a path cannot route a request away from a space that owns the host. With the default
-prefix, a space whose path is `/acme` receives requests under `/t/acme`. Middleware moves `/t/acme` to `PathBase` before
-ASP.NET Core routing, leaving the remaining path for IdentityServer endpoints.
+Origin claims take precedence, so a path can't route a request away from a space that owns the host. With the default
+prefix, a space whose path is `/acme` receives requests under `/t/acme`; middleware moves `/t/acme` to `PathBase`
+before ASP.NET Core routing, leaving the remaining path for IdentityServer endpoints. Match patterns must be lowercase;
+see [Choose Match Patterns](/identityserver/spaces/getting-started.mdx#choose-match-patterns) for the exact rules.
 
-Requests that explicitly use the space path prefix but do not match a space receive `404 Not Found`. By default, other
-unmatched requests also receive `404 Not Found`; you can opt into the default space with `FallbackToDefault`.
+Requests that explicitly use the space path prefix but match no space receive `404 Not Found`. By default, other
+unmatched requests also receive `404 Not Found`; you can opt into the Default space with `FallbackToDefault`.
 
 :::caution
-Only enable `FallbackToDefault` when serving an unmatched host or path from the default space is an intentional part of
+Only enable `FallbackToDefault` when serving an unmatched host or path from the Default space is an intentional part of
 your isolation model. A strict `404 Not Found` response is safer for multi-tenant deployments.
 :::
 
-:::caution[Leave `IssuerUri` unset with Spaces]
-Spaces rely on IdentityServer inferring the issuer from each request's origin and path base, which is what gives every
-space its own `iss` claim. Leave `IssuerUri` unset so each space has its own issuer. Setting a fixed value makes every
-space return the same `issuer`/`iss`. If the spaces also share signing keys, a token issued in one space can be accepted
-in another space when the rest of its validation, such as the audience and client ID, also passes there.
+IdentityServer resolves the space at the start of the request, before routing or authentication run. Call
+`UseSpaceResolution()` before `UseRouting()` and before `UseIdentityServer()`. Duende Storage then scopes every store
+operation to the resolved space's pool, so a query issued for one space can't read or write another space's data.
 
-To protect against this, the host fails to start when Spaces is registered and `IssuerUri` is set. If sharing one issuer
-is deliberate, set `SpacesOptions.AllowSharedIssuerUri` to `true` (the default is `false`). See
-[Multi-Issuer](/identityserver/tokens/issuer.mdx#multi-issuer) for how issuer inference works, and
-[What Spaces Does Not Isolate](#what-spaces-does-not-isolate) for which signing key setups are shared.
-:::
+## What Is Isolated
 
-## UI and Application Services
+| Resource                                                                      | Isolated per space by default    | Notes / how to isolate                                                                                                                             |
+|--------------------------------------------------------------------------------|-----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Configuration and operational data                                            | Yes                               | Stored in Duende Storage pools. In-memory operational stores (used when you skip `AddOperationalStorage()`) are also kept per space; see [In-Memory Stores](/identityserver/data/providers/in-memory.mdx#operational-data). |
+| User Management data                                                          | Yes                               | Duende User Management routes to the resolved space's storage pool by default.                                                                       |
+| [Data Protection](/identityserver/spaces/data-protection.md)                  | Yes                               | `SpacesOptions.PartitionDataProtection` is `true` by default.                                                                                        |
+| `HybridCache` via `IHybridCacheFactory`                                       | Yes                               | Keyed cache entries are scoped to the resolved space.                                                                                                |
+| [Cookies](/identityserver/spaces/cookies.md)                                  | Yes                               | Scoped to the space's path.                                                                                                                           |
+| Issuer                                                                        | Yes, unless `IssuerUri` is set    | See [Issuers And Signing Keys](#issuers-and-signing-keys).                                                                                           |
+| Signing keys                                                                  | Depends on configuration          | See [Issuers And Signing Keys](#issuers-and-signing-keys).                                                                                           |
+| External caches, telemetry, rate limits, custom services, custom user stores | No                                | Review these and isolate them yourself if they hold space-specific data.                                                                              |
+
+### Issuers And Signing Keys
+
+Spaces rely on IdentityServer inferring the issuer from each request's origin and path base, which gives every space
+its own `iss` claim. Leave `IssuerUri` unset so each space has its own issuer; setting a fixed value makes every space
+return the same `issuer`/`iss`. To protect against this, the host fails to start when Spaces is registered and
+`IssuerUri` is set. If sharing one issuer is deliberate, set `SpacesOptions.AllowSharedIssuerUri` to `true` (the
+default is `false`). See [Multi-Issuer](/identityserver/tokens/issuer.mdx#multi-issuer) for how issuer inference
+works.
+
+Whether signing keys are shared depends on how you configure them:
+
+* A static signing credential (`AddSigningCredential` or `AddDeveloperSigningCredential`) is shared across spaces.
+* Automatic key management with the file-system key store (the default when you don't call `AddOperationalStorage()`)
+  is shared across spaces, because the process uses one `KeyPath` folder.
+* Automatic key management with `AddOperationalStorage()` stores keys per space.
+* A custom signing key store depends on its implementation.
+
+If spaces share signing keys, a token issued in one space can be accepted in another space when the rest of its
+validation, such as the audience and client ID, also passes there. Shared keys with a separate issuer per space is a
+valid trade-off, because the issuer still keeps spaces apart. IdentityServer protects its own signing keys through the
+unpartitioned Data Protection provider, so they remain valid across every space even when `PartitionDataProtection` is
+enabled. `UseIdentityServer()` logs a warning at startup when Spaces is used with a static signing credential, or with
+automatic key management and the file-system key store. A custom signing key store doesn't trigger the warning.
+
+## UI, Users And Your Own Services
 
 Spaces use the same login, consent, logout and error page implementations. Space resolution runs before ASP.NET Core
 routing and path-based resolution moves the matched prefix into `PathBase`. The shared UI routes therefore run within the
@@ -156,51 +173,38 @@ If users must be shared across spaces, use a deliberately separate user director
 [space-aware User Management storage](/identityserver/data/providers/duende-storage/getting-started.md#use-duende-user-management).
 :::
 
-## Cookies and Space Paths
+## Security Checklist
 
-See [Cookies In Spaces](/identityserver/spaces/cookies.md) for how IdentityServer scopes its cookies to a space's
-path, customizing the session cookie, the `__Host-` prefix, and existing cookies.
+* Authorize and audit administrators per space; see [Manage Spaces](/identityserver/spaces/manage-spaces.md).
+* Keep `FallbackToDefault` off unless falling back to the Default space is an intended part of your isolation model.
+* Leave `IssuerUri` unset.
+* Never trust a space identifier supplied by a client; let the resolution middleware validate it against a configured
+  match pattern.
+* Don't host untrusted applications on the same host name as IdentityServer: cookie paths aren't a security boundary;
+  see [Cookies In Spaces](/identityserver/spaces/cookies.md).
+* Review the [What Is Isolated](#what-is-isolated) table for anything that needs its own space-aware configuration.
 
-## What Spaces Does Not Isolate
+## Licensing
 
-:::caution[Spaces Do Not Isolate Every Process-Level Dependency]
-Spaces isolate persisted data and, by default, [ASP.NET Core Data Protection](/general/data-protection.md) and keyed
-`HybridCache` entries created through `IHybridCacheFactory`. They do not automatically isolate every process-level
-dependency. Review signing credentials, external caches, telemetry, rate limits and custom services to decide whether
-they also need space-aware configuration.
-
-For example, sharing signing credentials reduces cryptographic separation between spaces. Token validation still checks
-the issuer, audience and other constraints, but when `IssuerUri` is set and spaces share an issuer, the issuer check no
-longer tells spaces apart. Each space should use deliberately scoped credentials when your security model requires
-independent trust boundaries. IdentityServer protects its own signing keys through the unpartitioned Data Protection
-provider, so they remain valid across every space even when `PartitionDataProtection` is enabled.
-
-Whether signing keys are shared depends on how you configure them:
-
-* A static signing credential (`AddSigningCredential` or `AddDeveloperSigningCredential`) is shared across spaces.
-* Automatic key management with the file-system key store (the default when you don't call `AddOperationalStorage()`)
-  is shared across spaces, because the process uses one `KeyPath` folder.
-* Automatic key management with `AddOperationalStorage()` stores keys per space.
-* A custom signing key store depends on its implementation.
-
-Shared keys with a separate issuer per space is a valid trade-off, because the issuer still keeps spaces apart.
-`UseIdentityServer()` logs a warning at startup when Spaces is used with a static signing credential, or with automatic
-key management and the file-system key store. A custom signing key store doesn't trigger the warning.
-:::
-
-See [Data Protection In Spaces](/identityserver/spaces/data-protection.md) for how Spaces partitions
-`IDataProtectionProvider` and how to opt a protector out with `GetUnpartitioned()`. See
-[Reading And Setting The Current Space](/identityserver/spaces/space-context.md#inject-the-spaces-cache) for how to
-inject the Spaces `HybridCache` into an application service.
-
-Your administration system must authorize operators for the specific spaces they manage. Never trust a space identifier
-supplied by a client without allowing the resolution middleware to validate it against a configured match pattern.
+Each active space counts toward your license's space entitlement. The check is a soft check: it never fails the
+operation that triggered it, even past the grace threshold. See
+[Runtime Validation](/general/licensing.md#runtime-validation) for how license limits are checked and logged.
 
 <CardGrid>
   <LinkCard
     href="/identityserver/spaces/getting-started/"
     title="Getting Started"
     description="Configure storage, add space resolution and create an initial space."
+  />
+  <LinkCard
+    href="/identityserver/spaces/manage-spaces/"
+    title="Manage Spaces"
+    description="Update a space, and delete, undelete and purge it."
+  />
+  <LinkCard
+    href="/identityserver/spaces/cookies/"
+    title="Cookies In Spaces"
+    description="How IdentityServer scopes its cookies to a space's path."
   />
   <LinkCard
     href="/identityserver/data/providers/duende-storage/"
