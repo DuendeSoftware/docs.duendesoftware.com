@@ -1,7 +1,7 @@
 ---
 title: "Overview"
 description: "Overview of IdentityServer server-side sessions, storing authentication state on the server rather than cookies for improved control and security."
-date: 2026-11-18
+date: 2026-12-04
 sidebar:
   order: 1
 redirect_from:
@@ -120,8 +120,8 @@ the store.
   handling determines the response.
 * **Token-call extension**: if a token call's session extension loses a race, the token call still succeeds, but that
   extension is skipped. A later token call that qualifies for an extension can try again.
-* **Rolling upgrade**: older nodes do not perform the version check, so the concurrency guarantee applies only after
-  all nodes have been upgraded.
+* **No rolling upgrade**: the Entity Framework migration means all instances must be stopped and upgraded together.
+  See [Deployment: No Rolling Upgrade](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade).
 
 Custom `IServerSideSessionStore` implementations must compare and increment the version atomically when saving. See
 the [store contract](/identityserver/reference/v8/stores/server-side-sessions.mdx#concurrent-updates).
