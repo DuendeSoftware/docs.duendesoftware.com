@@ -199,6 +199,8 @@ Implementing replay detection can be done in a similar way to [accepting consume
 behavior that you choose. Depending on your scenario, overriding the `CreateRefreshTokenAsync`,
 `ValidateRefreshTokenAsync` and `UpdateRefreshTokenAsync` methods may also be desired.
 
+<Version since="8.0">
+
 For example, a custom `IRefreshTokenService` can accept consumed tokens without any side effects, and leave the actual
 revocation to an `ICustomTokenRequestValidator`, which runs after the token's DPoP or mTLS binding has been validated:
 
@@ -259,6 +261,8 @@ builder.Services.AddIdentityServer()
     .AddServerSideSessions()
     .AddCustomTokenRequestValidator<RefreshTokenReplayValidator>();
 ```
+
+</Version>
 
 :::caution[Don't revoke from AcceptConsumedTokenAsync with DPoP or mTLS]
 `AcceptConsumedTokenAsync` runs before IdentityServer checks that the request uses the key the refresh token is
