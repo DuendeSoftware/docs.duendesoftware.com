@@ -177,9 +177,12 @@ new Client
 older than 12 hours, IdentityServer asks them to log in again. The absolute refresh token stops working 12 hours after
 it was issued.
 
-This doesn't give you a strict 12-hour cap measured from login, though. `UserSsoLifetime` isn't checked when a refresh
-token is used, and the refresh token's lifetime starts when the client is authorized, not when the user logged in. A
-client that's first authorized at hour 11 can keep refreshing until hour 23. Add the following if you need a strict cap:
+These settings cap how long each client can go without sending the user back to log in, but the cap counts from
+different starting points. `UserSsoLifetime` counts from when the user logged in, and only applies at the authorize
+endpoint. The refresh token counts from when the client was authorized, and is the only limit applied on refresh. So a
+client that's first authorized at hour 11 can keep refreshing until hour 23.
+
+For a strict 12-hour cap measured from login, also do the following:
 
 * Give the client's own authentication cookie a non-sliding lifetime that matches the cap.
 * Check the `auth_time` claim when issuing or refreshing tokens, for example in a
