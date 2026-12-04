@@ -336,9 +336,15 @@ offending property, element index or type. Nothing is stored when validation fai
 
 Schema changes don't rewrite stored entities. When a change makes an attribute, a nested property or a list element
 type stricter, or removes it, reading an entity leaves out the values that no longer fit its current schema, at any
-nesting depth. For user profiles, this also logs one warning per affected attribute, naming the attribute code, the
-subject ID and the number of values left out. The warning never logs the stored values or the names of undefined
-nested properties.
+nesting depth.
+
+Every entity type with extended attributes reads through one shared reader: user profiles, clients, API scopes, API
+resources, identity resources, dynamic identity providers, SAML service providers and Spaces. When that reader skips
+at least one value, it logs a single `Warning`-level entry per entity read (once per cache fill, for a runtime store
+registered with a caching wrapper such as `AddClientStoreCache<T>`), naming the entity type, its natural key (the
+identifier an administrator recognizes, such as a client ID or a subject ID, not its storage ID), the schema ID, and
+the affected paths (`code` for a top-level attribute, `code.prop` for a nested property, `code[2]` for a list
+element), up to 20 paths before the message switches to "and N more". The warning never logs the stored values.
 
 ### Saving An Entity After A Schema Change
 
@@ -347,4 +353,29 @@ Saving an entity stores only what the read returned. Any value the read left out
 :::
 
 If the value left out was for a required attribute, the entity reads back without it. Saving it unchanged then fails
-with `validation_failed` until you supply a value for that attribute.
+with `validation_failed` ("Required attribute ... is missing") until you supply a value for that attribute.
+
+### Date And DateTime Text Format
+
+Date and DateTime attribute values share one text format everywhere a value is written or read, except the internal
+unique-key representation used for uniqueness and lookups:
+
+* **Date:** `yyyy-MM-dd`.
+* **DateTime:** ISO 8601 with the value's offset always explicit, and the fractional-second part trimmed of
+  trailing zeros (left out entirely when it is zero), for example `2026-01-01T00:00:00+00:00` rather than
+  `2026-01-01T00:00:00.0000000+00:00`.
+
+This format is used for storage, SCIM input and output, ID token and userinfo claims, and runtime `Properties`.
+Reading a stored DateTime value without an explicit offset is always rejected, since nothing that writes a stored
+value produces one. SCIM input follows `xsd:dateTime`: a value without an offset is accepted and read as UTC, and a
+value that isn't valid `xsd:dateTime` is rejected with a 400 response and `scimType` `invalidValue`.
+
+### Null Handling: SCIM Compared To The Admin, Self-Service And Import APIs
+
+SCIM input (`POST`, `PUT` and `PATCH`, including a value-filter `PATCH` path) treats a `null` — at the top level, for
+a nested sub-attribute, or for a list element — as unassigned: the key or element is left out instead of producing
+a stored null, per [RFC 7643 section 2.5](https://www.rfc-editor.org/rfc/rfc7643#section-2.5).
+
+The admin, self-service and import APIs take built values, not a wire format, so they reject a `null` instead: a
+top-level `null`, a nested property that is `null`, or a list element that is `null` all fail the save with
+`validation_failed`.
