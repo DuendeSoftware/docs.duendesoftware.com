@@ -50,7 +50,7 @@ This sample signs access tokens with ML-DSA-65, the post-quantum signature algor
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and defined for JWTs in [RFC 9964](https://www.rfc-editor.org/info/rfc9964).
 One API resource requires ML-DSA signed access tokens with `AllowedAccessTokenSigningAlgorithms`, while another
 keeps receiving RS256 tokens. The ML-DSA keys are static keys loaded from configuration and rotated by hand, and they are
-published in the JWKS as `AKP` keys. The RS256 key still comes from [automatic key management](/identityserver/fundamentals/key-management.md).
+published in the JWKS as `AKP` keys. The RS256 key still comes from [automatic key management](/identityserver/fundamentals/key-management.mdx).
 For background and the limitations to plan for, see [Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
 
 
