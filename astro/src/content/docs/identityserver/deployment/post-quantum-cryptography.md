@@ -69,8 +69,8 @@ the first two gaps. It signs access tokens with `ML-DSA-65` for one API and `RS2
 IdentityServer.
 
 :::caution[Configured keys become the default]
-IdentityServer prefers configured signing credentials over keys from automatic key management. When you add an ML-DSA
-signing credential, every client and API that doesn't restrict its signing algorithms receives ML-DSA signed tokens.
+IdentityServer prefers configured signing credentials over keys from automatic key management. If ML-DSA is your first
+or only configured signing credential, clients and APIs that don't restrict their signing algorithms receive ML-DSA signed tokens.
 Set `AllowedAccessTokenSigningAlgorithms` on the APIs that need to stay on `RS256` or `ES256`.
 
 On deployments that also use [SAML](#saml), the default `ISamlSigningService` picks up the ML-DSA credential too, and
