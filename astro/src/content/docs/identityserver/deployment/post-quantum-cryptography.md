@@ -52,7 +52,7 @@ The same requirements apply to every API and client that validates ML-DSA signat
 IdentityServer 8.1 has these gaps for ML-DSA:
 
 * **Automatic key management** only creates and rotates RSA (`RS*`, `PS*`) and ECDSA (`ES*`) keys. Load ML-DSA keys as
-  static [signing credentials](/identityserver/fundamentals/key-management.md#static-key-management) instead, and
+  static [signing credentials](/identityserver/fundamentals/key-management.mdx#static-key-management) instead, and
   rotate them by hand.
 * **The JWKS endpoint** skips unknown key types, and IdentityServer's JWK model lacks the `pub` member required by
   `AKP` keys. Override `DiscoveryResponseGenerator.CreateJwkDocumentAsync` to add them using an extended JWK model,
