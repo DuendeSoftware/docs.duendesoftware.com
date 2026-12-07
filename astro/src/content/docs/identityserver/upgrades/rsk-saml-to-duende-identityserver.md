@@ -20,9 +20,9 @@ This guide walks through migrating from **Rock Solid Knowledge (RSK) SAML** (`Rs
 | License      | Separate RSK SAML license                  | Included in Advanced/Custom; add-on for Standard                                         |
 | Registration | `.AddSamlPlugin()`                         | `.AddSaml()`                                                                             |
 | Middleware   | `.UseIdentityServerSamlPlugin()` required  | Not needed                                                                               |
-| SSO Endpoint | `/saml/sso`                                | `/Saml2/SSO` ([configurable](/identityserver/saml/configuration.md#samlendpointoptions)) |
-| SLO Endpoint | `/saml/slo`                                | `/Saml2/SLO` ([configurable](/identityserver/saml/configuration.md#samlendpointoptions)) |
-| Metadata     | `/saml/metadata`                           | `/Saml2` ([configurable](/identityserver/saml/configuration.md#samlendpointoptions))     |
+| SSO Endpoint | `/saml/sso`                                | `/Saml2/SSO` ([configurable](/identityserver/saml/configuration.mdx#samlendpointoptions)) |
+| SLO Endpoint | `/saml/slo`                                | `/Saml2/SLO` ([configurable](/identityserver/saml/configuration.mdx#samlendpointoptions)) |
+| Metadata     | `/saml/metadata`                           | `/Saml2` ([configurable](/identityserver/saml/configuration.mdx#samlendpointoptions))     |
 
 
 ## Migration Guide
@@ -337,7 +337,7 @@ If your RSK configuration used `HttpPost` for SLO, change it to `HttpRedirect`:
 | `/saml/slo`      | `/Saml2/SLO` |
 | `/saml/metadata` | `/Saml2`     |
 
-These paths are [configurable via `SamlOptions.Endpoints`](/identityserver/saml/configuration.md#samlendpointoptions). You have two options:
+These paths are [configurable via `SamlOptions.Endpoints`](/identityserver/saml/configuration.mdx#samlendpointoptions). You have two options:
 
 1. **Update external Service Providers** to use the new Duende endpoint paths
 2. **Configure Duende to use the legacy RSK paths** — this is useful when you have external SPs that you don't control or cannot easily update
@@ -352,7 +352,7 @@ If not all integrations are under your control, configuring IdentityServer to us
 + SigningBehavior = SamlSigningBehavior.SignAssertion
 ```
 
-Available values: `SignAssertion`, `SignResponse`, `SignBoth`, `DoNotSign`. See [SAML Configuration](/identityserver/saml/configuration.md) for details.
+Available values: `SignAssertion`, `SignResponse`, `SignBoth`, `DoNotSign`. See [SAML Configuration](/identityserver/saml/configuration.mdx) for details.
 
 ### License Configuration Changed
 
@@ -402,7 +402,7 @@ Verify the metadata endpoint returns valid SAML metadata:
 curl -k https://localhost:5001/Saml2
 ```
 
-You should receive an XML document starting with `<EntityDescriptor>` containing your IdP's entity ID, signing certificates, and endpoint locations. If you've [configured custom endpoint paths](/identityserver/saml/configuration.md#samlendpointoptions), adjust the URL accordingly.
+You should receive an XML document starting with `<EntityDescriptor>` containing your IdP's entity ID, signing certificates, and endpoint locations. If you've [configured custom endpoint paths](/identityserver/saml/configuration.mdx#samlendpointoptions), adjust the URL accordingly.
 
 ## Troubleshooting
 

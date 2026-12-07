@@ -1,7 +1,7 @@
 ---
 title: "Dynamic Providers"
 description: "Configure external authentication providers from a dynamic store at runtime without performance penalties or application recompilation in IdentityServer."
-date: 2026-09-01
+date: 2026-12-04
 sidebar:
   label: Dynamic Providers
   order: 65
@@ -10,6 +10,8 @@ redirect_from:
   - /identityserver/v6/ui/login/dynamicproviders/
   - /identityserver/v7/ui/login/dynamicproviders/
 ---
+
+import Version from "~/components/Version.astro";
 
 Dynamic Identity Providers are a scalable solution for managing authentication with lots of external providers, without
 incurring performance penalties or requiring application recompilation. This feature enables providers to be configured dynamically from a store at runtime.
@@ -58,6 +60,28 @@ The identity provider store only provides an interface to query dynamic provider
 implementations need a separate mechanism for adding, updating or deleting them. Duende Storage includes an
 [`IIdentityProviderAdmin`](/identityserver/data/providers/duende-storage/admin-apis.md#dynamic-identity-provider)
 implementation for those operations.
+
+<Version since="8.1">
+
+### Dynamic Providers With Spaces
+
+When Spaces is enabled, IdentityServer keeps dynamic provider options and change tracking in a separate in-process
+cache partition for each space. Two spaces can use the same provider scheme with different settings, and a challenge
+uses the configuration for the current space. Scheme names remain unchanged.
+
+Provider changes made through the store take effect without restarting the host. A framework options reload evicts the
+named provider from every space.
+
+With Spaces, register custom dynamic provider types through `AddDynamicProvider`, rather than calling
+`DynamicProviders.AddProviderType` alone. Keep the `IOptionsMonitorCache<TOptions>` registered by IdentityServer.
+Replacing it would share a provider's options between spaces, so when Spaces is configured IdentityServer fails at
+startup with an `OptionsValidationException` that identifies the provider options type. Without Spaces, nothing fails.
+
+If a handler for a scheme was already created in the current request, ASP.NET Core reuses it by scheme name with the
+options it was created with. Changing the current space later in the same request doesn't switch the existing handler
+to the other space's provider configuration.
+
+</Version>
 
 ## OIDC Providers
 
@@ -261,7 +285,7 @@ SAML dynamic providers use the `SamlProvider` model, which extends `IdentityProv
 * `IdpEntityId` (`string?`, default `null`) — The entity ID of the remote SAML Identity Provider.
 * `SingleSignOnServiceUrl` (`string?`, default `null`) — The URL of the IdP's SSO endpoint.
 * `SingleLogoutServiceUrl` (`string?`, default `null`) — The URL of the IdP's SLO endpoint. When `null`, outbound logout is disabled.
-* `SigningCertificateBase64` (`string?`, default `null`) — Base64-encoded X.509 certificate for validating IdP signatures. This is singular because each dynamic provider record represents one IdP configuration. For key rollover with dynamic providers, update the record with the new certificate. In contrast, the [static SAML provider](/identityserver/ui/login/saml-provider.md) uses `SigningCertificatesBase64` (a list) to support multiple certificates simultaneously during rollover periods.
+* `SigningCertificateBase64` (`string?`, default `null`) — Base64-encoded X.509 certificate for validating IdP signatures. This is singular because each dynamic provider record represents one IdP configuration. For key rollover with dynamic providers, update the record with the new certificate. In contrast, the [static SAML provider](/identityserver/ui/login/saml-provider.mdx) uses `SigningCertificatesBase64` (a list) to support multiple certificates simultaneously during rollover periods.
 * `BindingType` (`string`, default `"redirect"`) — The SAML binding type (`"redirect"` or `"post"`).
 * `SpEntityId` (`string?`, default `null`) — The entity ID of your application (the SP). When `null`, derived from the IdentityServer issuer.
 * `AllowUnsolicitedAuthnResponse` (`bool`, default `false`) — Whether to accept IdP-initiated (unsolicited) responses. When `true`, also set `IdpInitiatedCallbackUrl`.
@@ -310,7 +334,14 @@ For your IdentityServer running at `https://sample.duendesoftware.com` and a SAM
 scheme is "corporate-idp", the ACS endpoint would be at `https://sample.duendesoftware.com/federation/corporate-idp/Saml2/Acs`.
 
 For static SAML provider registration (when you have a small, fixed set of SAML IdPs),
-see [SAML 2.0 External Provider](/identityserver/ui/login/saml-provider.md) instead.
+see [SAML 2.0 External Provider](/identityserver/ui/login/saml-provider.mdx) instead.
+
+Since IdentityServer 8.0.11, dynamic SAML providers are subject to the same single logout session binding as static
+ones: your external login callback must copy the `https://duendesoftware.com/Saml2/Scheme`,
+`.../LogoutNameIdentifier` and `.../SessionIndex` claims into the session for an IdP-initiated `LogoutRequest` to end
+only the session it names. See
+[Single Logout And The External Login Callback](/identityserver/ui/login/saml-provider.mdx#single-logout-and-the-external-login-callback)
+for the claim names and a callback example.
 
 ### Accessing SamlProvider Data in IConfigureNamedOptions
 
@@ -367,7 +398,7 @@ public interface IIdentityProviderStore
     /// <summary>
     /// Gets the display names and scheme names of all registered identity providers.
     /// </summary>
-    Task<IReadOnlyCollection<IdentityProviderName>> GetAllSchemeNamesAsync(CancellationToken ct);
+    Task<IReadOnlyCollection<IdentityProviderName>> GetAllSchemeNamesAsync(CancellationToken cancellationToken);
 
     // other APIs omitted
 }
@@ -417,7 +448,7 @@ few social providers statically configured that you would want to display.
 ## Dynamic Provider Options
 
 The `DynamicProviderOptions` is an options class in the IdentityServer options object model, and provides
-[shared configuration options](/identityserver/reference/v8/options.md#dynamic-providers) for the dynamic identity providers
+[shared configuration options](/identityserver/reference/v8/options.mdx#dynamic-providers) for the dynamic identity providers
 feature. For example, you can customize the path prefix for the dynamic providers callback path:
 
 ```csharp title="Program.cs"

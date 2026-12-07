@@ -17,12 +17,14 @@ need to clean up the server-side session data.
 To remove these expired records, there is an automatic cleanup mechanism that periodically scans for expired
 sessions.
 When these records are cleaned up, you can optionally notify the client that the session has ended via back-channel
-logout. See [what gets cleaned up at logout](/identityserver/ui/logout/cleanup-overview.md) for how this compares to cleanup during an explicit logout.
+logout. See [what gets cleaned up at logout](/identityserver/ui/logout/cleanup-overview.md) for how this compares to cleanup during an explicit logout,
+and the [session and token lifetime recipes](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx) for how expiration
+interacts with sliding cookies, refresh tokens, and multiple nodes.
 
 ## Expiration Configuration
 
 The expiration configuration features can be configured with
-the [server-side session options](/identityserver/reference/v8/options.md#server-side-sessions).
+the [server-side session options](/identityserver/reference/v8/options.mdx#server-side-sessions).
 It is enabled by default, but if you wish to disable it or change how often IdentityServer will check for expired
 sessions, you can.
 
@@ -68,15 +70,17 @@ authentication cookie, which resets the expiration timer.
 This is different from the behavior without server-side sessions, where the cookie expiration is set once at login
 and does not change when the user signs into additional clients.
 
-If you need to enforce an absolute session duration regardless of client sign-in activity, you can configure
-[`UserSsoLifetime`](/identityserver/reference/v8/models/client.md#authentication--session-management) on the client.
-This setting forces the user to re-authenticate interactively after the specified number of seconds, even if they
-have an active IdentityServer session. Combined with
-[`AbsoluteRefreshTokenLifetime`](/identityserver/reference/v8/models/client.md#refresh-token) and setting
-`RefreshTokenExpiration` to `TokenExpiration.Absolute`, you can align the refresh token expiration with the session
-duration.
+To limit how long a client can rely on a login regardless of client sign-in activity, configure two separate limits
+on the client:
 
-For example, to enforce a 12-hour absolute session and token lifetime on a client:
+* [`UserSsoLifetime`](/identityserver/reference/v8/models/client.mdx#authentication--session-management) makes the
+  user log in interactively again when the client sends them to the authorize endpoint and their authentication is
+  older than the specified number of seconds, even if they have an active IdentityServer session.
+* [`AbsoluteRefreshTokenLifetime`](/identityserver/reference/v8/models/client.mdx#refresh-token), with
+  `RefreshTokenExpiration` set to `TokenExpiration.Absolute`, limits how long a refresh token works, counted from when
+  it was issued.
+
+For example, to apply both limits at 12 hours:
 
 ```csharp
 new Client
@@ -90,6 +94,10 @@ new Client
 }
 ```
 
+Because the two limits count from different starting points, together they don't add up to a strict cap measured
+from login. See [hard maximum session length](/identityserver/ui/server-side-sessions/session-lifetime-recipes.mdx#hard-maximum-session-length)
+for what a strict cap takes.
+
 ### Configuring Server-Side Session Lifetime
 
 If you need to change the default lifetime of server-side sessions, there are two ways to do so, depending on whether
@@ -97,7 +105,7 @@ you're using ASP.NET Core Identity or not.
 
 <Tabs>
     <TabItem label="Default behavior">
-        The default session lifetime of 10 hours is inherited from the [`IdentityServerOptions.Authentication.CookieLifetime`](/identityserver/reference/v8/options.md#authentication) property.
+        The default session lifetime of 10 hours is inherited from the [`IdentityServerOptions.Authentication.CookieLifetime`](/identityserver/reference/v8/options.mdx#authentication) property.
         When configuring IdentityServer, you can override this default:
 
         <Code

@@ -608,7 +608,7 @@ OAuth device flow settings. Available on the `DeviceFlow` property of the `Ident
 
 ## Mutual TLS
 
-[Mutual TLS](/identityserver/tokens/client-authentication.md) settings. Available on the `MutualTls` property of the `IdentityServerOptions` object.
+[Mutual TLS](/identityserver/tokens/client-authentication.mdx) settings. Available on the `MutualTls` property of the `IdentityServerOptions` object.
 
 ```csharp
 // Program.cs
@@ -658,7 +658,7 @@ Shared settings for persisted grants behavior.
 
 ## Dynamic Providers
 
-Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.md). Available on the `DynamicProviders` property of the `IdentityServerOptions` object.
+Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.mdx). Available on the `DynamicProviders` property of the `IdentityServerOptions` object.
 
 - **`PathPrefix`**
 
@@ -684,7 +684,7 @@ Settings for [dynamic providers](/identityserver/ui/login/dynamicproviders.md). 
 
 ## Server-Side Sessions
 
-Settings for [server-side sessions](/identityserver/ui/server-side-sessions/index.md). Added in `v6.1`. Available on the `ServerSideSessions` property of the `IdentityServerOptions` object.
+Settings for [server-side sessions](/identityserver/ui/server-side-sessions/index.mdx). Added in `v6.1`. Available on the `ServerSideSessions` property of the `IdentityServerOptions` object.
 
 - **`UserDisplayNameClaimType`**
 
@@ -784,9 +784,9 @@ discovery document or implement a custom _`IDiscoveryResponseGenerator`_.
 
 #### Strict Audience Validation
 
-For [private key JWTs](/identityserver/tokens/client-authentication.md#private-key-jwts), [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html) requires the authorization
+For [private key JWTs](/identityserver/tokens/client-authentication.mdx#private-key-jwts), [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html) requires the authorization
 server's issuer identifier as the only audience and recommends setting the `typ` header to `client-authentication+jwt`.
 
-You can [enable strict audience validation in Duende IdentityServer](/identityserver/tokens/client-authentication.md#strict-audience-validation)
+You can [enable strict audience validation in Duende IdentityServer](/identityserver/tokens/client-authentication.mdx#strict-audience-validation)
 using the _`StrictClientAssertionAudienceValidation`_ flag, which strictly validates that
 the audience is equal to the issuer. The strict validator also requires the token's `typ` header.

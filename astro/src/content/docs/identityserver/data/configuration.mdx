@@ -1,7 +1,7 @@
 ---
 title: Configuration Data
 description: "Documentation about configuration data models and stores in Duende IdentityServer, including client, resource, and identity provider stores"
-date: 2026-09-01
+date: 2026-12-01
 sidebar:
   order: 10
 redirect_from:
@@ -77,12 +77,14 @@ For Entity Framework users, there is a convenience method `AddConfigurationStore
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
-    .AddConfigurationStore(...)
+    .AddEntityFrameworkConfigurationStore(...)
     .AddConfigurationStoreCache();
 ```
 
+On IdentityServer versions before 8.1, call `AddConfigurationStore` instead. It still works in 8.1 but is marked obsolete.
+
 The duration of the data in the default cache is configurable on
-the [`IdentityServerOptions`](/identityserver/reference/v8/options.md#caching).
+the [`IdentityServerOptions`](/identityserver/reference/v8/options.mdx#caching).
 For example:
 
 ```csharp
@@ -128,7 +130,7 @@ builder.Services.AddIdentityServer()
 ```
 
 The duration of the data in the default cache is configurable on
-the [`IdentityServerOptions`](/identityserver/reference/v8/options.md#caching).
+the [`IdentityServerOptions`](/identityserver/reference/v8/options.mdx#caching).
 For example:
 
 ```csharp
@@ -159,4 +161,4 @@ Further customization of the cache is possible:
 
 ## In-Memory Stores
 
-IdentityServer includes in-memory store implementations for configuration data that are useful during development and testing. For full details, see [In-Memory Stores](/identityserver/data/providers/in-memory.md).
+IdentityServer includes in-memory store implementations for configuration data that are useful during development and testing. For full details, see [In-Memory Stores](/identityserver/data/providers/in-memory.mdx).

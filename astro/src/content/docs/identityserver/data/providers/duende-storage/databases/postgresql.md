@@ -1,7 +1,7 @@
 ---
 title: "PostgreSQL"
 description: "Install, register and configure Duende Storage with PostgreSQL"
-date: 2026-10-19
+date: 2026-12-03
 sidebar:
   label: "PostgreSQL"
   order: 20
@@ -11,7 +11,7 @@ sidebar:
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.PostgreSql --prerelease
+dotnet add package Duende.Storage.PostgreSql
 ```
 
 The package is available from the
@@ -160,8 +160,6 @@ for the schema APIs behind it.
 
 * Duende Storage requires PostgreSQL 13 or later.
 * Documents are stored as `jsonb` columns.
-* There's no migration lock on PostgreSQL. When several processes migrate the same database at the same time, one
-  completes the migration and the others typically fail, for example with `23505` (duplicate key) or `42701`
-  (column already exists). Their changes roll back, and running the migration again completes. In production,
+* Don't run migrations from several processes at the same time: concurrent migration isn't a supported pattern. In production,
   migrate with the Duende CLI as a single deployment step before your app instances start, as described in
-  [Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations).
+  [Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).

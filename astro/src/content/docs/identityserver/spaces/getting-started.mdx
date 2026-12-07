@@ -1,7 +1,7 @@
 ---
 title: "Getting Started With Spaces"
-description: "Step-by-step guide to installing Duende.Spaces, configuring space resolution by origin or path and creating your first IdentityServer space"
-date: 2026-11-02
+description: "Step-by-step guide to installing IdentityServer and Storage with Spaces, configuring space resolution by origin or path, and creating your first space"
+date: 2026-12-01
 sidebar:
   label: "Getting Started"
   order: 10
@@ -10,18 +10,17 @@ sidebar:
 Spaces require [Duende Storage](/identityserver/data/providers/duende-storage/index.mdx) for their management data and
 isolated storage pools.
 
-## Install Duende.Spaces Packages
+## Install IdentityServer And Storage
 
 This example uses SQLite:
 
 ```bash
 # Terminal
-dotnet add package Duende.IdentityServer --prerelease
-dotnet add package Duende.Storage.Sqlite --prerelease
-dotnet add package Duende.Spaces --prerelease
+dotnet add package Duende.IdentityServer
+dotnet add package Duende.Storage.Sqlite
 ```
 
-See the [Duende.Spaces](https://www.nuget.org/packages/Duende.Spaces) NuGet Gallery page for package versions.
+`Duende.IdentityServer` includes Spaces.
 
 ## Add a Connection String
 
@@ -93,15 +92,22 @@ await app.Services
     .MigrateAsync(CancellationToken.None);
 ```
 
+:::note
+This sample migrates at startup for local development only. In production, run migrations as a separate deployment
+step. See
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+:::
+
 `FallbackToDefault` is already `false`; setting it explicitly makes the intended isolation behavior visible during review.
 
 ## Create A Space
 
-Use `ISpaceAdmin` from a trusted provisioning or administration path. Query by name before creating the space:
+Use `ISpaceAdmin` from a trusted provisioning or administration path. This example queries by name
+before creating the space:
 
 ```csharp
 // Program.cs
-using Duende.Storage.Querying;
+using Duende.IdentityServer.Models;
 
 var spaces = app.Services.GetRequiredService<ISpaceAdmin>();
 
@@ -110,11 +116,11 @@ var existing = await spaces.QueryAsync(
         new SpaceFilter { Name = "Acme" }),
     CancellationToken.None);
 
-if (!existing.Items.Any(space =>
+if (!existing.Results.Any(space =>
     string.Equals(space.Name, "Acme", StringComparison.Ordinal)))
 {
     var result = await spaces.CreateAsync(
-        new CreateSpaceConfiguration
+        new CreateSpace
         {
             Name = "Acme",
             MatchPatterns =
@@ -136,6 +142,10 @@ if (!existing.Items.Any(space =>
 }
 ```
 
+`ISpaceAdmin.QueryAsync` uses the same [cursor paging as the Storage admin APIs](/identityserver/data/providers/duende-storage/admin-apis.md#query-and-delete-configuration).
+To page backwards, follow the returned `PreviousToken` with the same sort. Do not reverse the sort or the rows: a
+cursor is bound to the query's sort order.
+
 The `Acme` space created in this example requires both the origin and path to match. A request to
 `https://login.example.com/t/acme/.well-known/openid-configuration` resolves to the Acme pool.
 
@@ -147,7 +157,8 @@ instances racing between the query and create operations.
 ## Add Space Resolution Middleware
 
 Forwarded headers must run before space resolution so the resolver sees the public scheme and host. Space resolution must
-then run before ASP.NET Core routing because path-based matches rewrite `PathBase` and `Path`:
+then run before ASP.NET Core routing and authentication middleware because path-based matches rewrite `PathBase` and
+`Path`:
 
 ```csharp
 // Program.cs
@@ -178,9 +189,26 @@ for more configuration options.
 
 Origins must include the scheme and host, plus the port when it is not the scheme default.
 
+Match patterns must be lowercase:
+
+- A path is `/` followed by a single segment of lowercase ASCII letters (`a-z`), digits and hyphens, for example
+  `/contoso`.
+- An origin is `http://` or `https://` followed by a host name of lowercase ASCII letters, digits, hyphens and dots,
+  and an optional port, with no path or trailing slash, for example `https://contoso.example.com`. Leave out the
+  scheme's default port, and give internationalized host names in their punycode (`xn--`) form.
+- `SpacesOptions.SpacePathPrefix` must be lowercase too; startup fails otherwise.
+
+`ISpaceAdmin` rejects a pattern that doesn't follow these rules with a `validation_failed` error. A request whose
+space path isn't lowercase, such as `/t/Contoso`, is rejected with `404` and a warning in the log; it isn't
+resolved to the `/t/contoso` space.
+
+Cookie paths are case-sensitive, but URL paths are often treated as case-insensitive. Without a lowercase rule,
+`/t/Contoso` and `/t/contoso` would resolve to the same space and get different cookies, which causes sign-in
+problems that are hard to diagnose.
+
 ## Before Deployment
 
-Review [what Spaces does not isolate](/identityserver/spaces/index.mdx#what-spaces-does-not-isolate) before deploying.
+Review [what is isolated](/identityserver/spaces/index.mdx#what-is-isolated) before deploying.
 Confirm whether signing credentials, Data Protection, caches, telemetry, rate limits and custom services require
 space-aware configuration.
 

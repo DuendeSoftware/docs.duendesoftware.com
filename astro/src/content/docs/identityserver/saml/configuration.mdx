@@ -7,6 +7,8 @@ sidebar:
   order: 30
 ---
 
+import Version from "~/components/Version.astro";
+
 This page documents the configuration options and models for the SAML 2.0 Identity Provider feature.
 
 ## Setup
@@ -60,6 +62,9 @@ Available options:
 * **`MaxMessageSize`**
   Maximum size (in characters) of inbound SAML messages that IdentityServer will accept. Messages exceeding this limit are rejected. Defaults to 1,048,576 (1 MB).
 
+* **`MaxXmlNestingDepth`** (IdentityServer 8.0.11 and later)
+  Maximum element nesting depth of an inbound SAML message. The root is depth 0; text, comments and attributes don't add element depth. Messages nested deeper than this are rejected. Defaults to 32.
+
 * **`Endpoints`**
   Configures the URL paths and supported bindings for SAML endpoints. See [`SamlEndpointOptions`](#samlendpointoptions) below.
 
@@ -95,7 +100,7 @@ Available options:
   :::note
   SAML signing requires an X.509 certificate. When you use Automatic Key Management with RSA keys, IdentityServer automatically generates an X.509 container that wraps the managed key material. You do not need to create or provide a certificate manually. Manually registered raw RSA keys, including keys registered by `AddDeveloperSigningCredential()`, cannot be wrapped automatically; use an X.509 certificate with a private key instead.
 
-  See [Using The Same Signing Keys For OIDC And SAML](/identityserver/fundamentals/key-management.md#using-the-same-signing-keys-for-oidc-and-saml) for rotation, metadata refresh, and custom key requirements.
+  See [Using The Same Signing Keys For OIDC And SAML](/identityserver/fundamentals/key-management.mdx#using-the-same-signing-keys-for-oidc-and-saml) for rotation, metadata refresh, and custom key requirements.
   :::
 
 * **`MaxRelayStateLength`**

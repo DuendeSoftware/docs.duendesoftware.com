@@ -1,7 +1,7 @@
 ---
 title: "SAML Extensibility"
 description: "Extensibility interfaces for SAML 2.0 IdP in IdentityServer, covering NameID generation, SSO response creation, metadata, and AuthnRequest validation."
-date: 2026-11-16
+date: 2026-12-04
 sidebar:
   label: Extensibility
   order: 32
@@ -189,7 +189,7 @@ Redis or DynamoDB, or when you're not using the EF operational store.
 
 Expired logout sessions are removed automatically by `TokenCleanupService`. The lifetime of each
 session is controlled by `LogoutSessionLifetime` in `SamlOptions` (see
-[configuration](/identityserver/saml/configuration.md)).
+[configuration](/identityserver/saml/configuration.mdx)).
 
 If you implement `IOperationalStoreNotification`, the new `SamlLogoutSessionsRemovedAsync()`
 callback is invoked each time `TokenCleanupService` removes a batch of expired logout sessions.
@@ -312,7 +312,7 @@ public class MyNameIdGenerator : ISamlNameIdGenerator
 {
     public Task<NameIdGenerationResult> GenerateAsync(
         NameIdGenerationContext context,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         // Example: use a custom "employee_id" claim as the NameID value
         var employeeId = context.Subject.FindFirst("employee_id")?.Value;
@@ -557,10 +557,10 @@ public class MyAuthnRequestValidator : IAuthnRequestValidator
 
     public async Task<AuthnRequestValidationResult> ValidateAsync(
         ValidatedAuthnRequest request,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         // Run default validation first
-        var result = await _default.ValidateAsync(request, ct);
+        var result = await _default.ValidateAsync(request, cancellationToken);
         if (!result.IsError)
         {
             // Add custom rule: only allow SP "https://partner.example.com" during business hours
@@ -618,12 +618,12 @@ For the full interface and the `SamlAuthenticationState` model, see [SAML Sign-i
 
 ### Registration
 
-To use the EF Core store, call `AddOperationalStore()` as part of your IdentityServer setup:
+To use the EF Core store, call `AddEntityFrameworkOperationalStore()` as part of your IdentityServer setup (`AddOperationalStore()` before 8.1; it still works in 8.1 but is marked obsolete):
 
 ```csharp
 // Program.cs
 builder.Services.AddIdentityServer()
-    .AddOperationalStore(options => { /* ... */ })
+    .AddEntityFrameworkOperationalStore(options => { /* ... */ })
     .AddSaml();
 ```
 

@@ -1,7 +1,7 @@
 ---
 title: "Signing Key Management And Rotation In IdentityServer"
 description: "How to create, store, rotate, and retire signing keys in IdentityServer using automatic or static key management."
-date: 2026-10-13
+date: 2026-12-04
 sidebar:
   label: Key Management
   order: 50
@@ -16,6 +16,8 @@ redirect_from:
   - /identityserver/v7/fundamentals/keys/automatic_key_management/
   - /identityserver/v7/fundamentals/keys/static_key_management/
 ---
+
+import Version from "~/components/Version.astro";
 
 Duende IdentityServer issues several types of tokens that are cryptographically
 signed, including identity tokens, JWT access tokens, and logout tokens. To
@@ -64,7 +66,7 @@ Legacy customers need a [compatible license key](/general/licensing.md#new-licen
 ### Configuration
 
 Automatic Key Management is configured by the options in the `KeyManagement`
-property on the [`IdentityServerOptions`](/identityserver/reference/v8/options.md#key-management).
+property on the [`IdentityServerOptions`](/identityserver/reference/v8/options.mdx#key-management).
 
 ### Managed Key Lifecycle
 
@@ -148,6 +150,19 @@ vault of some kind) or use one of the implementations of the
 * The [Duende Storage provider](/identityserver/data/providers/duende-storage/getting-started.md#operational-stores),
   which writes keys through the common Duende storage layer.
 
+<Version since="8.1">
+
+When Spaces is enabled, a custom `ISigningKeyStore` must keep keys per space and treat work that runs without a
+space as the Default space, the same convention Spaces-aware storage follows. IdentityServer resolves the store
+instance itself (not per space); the store's own implementation is responsible for partitioning the keys it loads,
+stores, and deletes by the current space. IdentityServer caches keys and synchronizes their creation per space to
+match, so a store that doesn't follow this convention causes work without a space and work in the Default space to
+share one cache entry and creation lock while actually reading and writing different keys. There is no startup
+validation for a custom store: a store that keeps a single, unpartitioned set of keys across spaces will not be
+rejected, but spaces will see each other's signing keys.
+
+</Version>
+
 The default `FileSystemKeyStore` writes keys to the `KeyPath` directory
 configured in your IdentityServer host, which defaults to the directory
 `~/keys`. This directory should be excluded from source control.
@@ -164,6 +179,28 @@ var idsvrBuilder = builder.Services.AddIdentityServer(options =>
     options.KeyManagement.KeyPath = "/home/shared/keys";
 });
 ```
+
+<Version since="8.1">
+
+### Key Creation Across Nodes
+
+When Duende Storage's default instance or Spaces is registered, IdentityServer uses a Storage-backed lock so only one
+node can create or rotate signing keys at a time while the distributed lease is held, per space. With neither Storage
+nor Spaces registered, key creation uses a process-local lock. A shared file-system or Entity Framework key store alone
+does not coordinate key creation between nodes.
+
+:::caution[Lease expiry during key creation]
+If a node pauses until its lease expires during key creation, another node can create a second key. Both keys may
+persist, leaving nodes with different published JSON Web Key Sets (JWKS). A token signed by one node may fail
+validation against another node's currently published key set. Client refresh timing is independent, so there is no
+guaranteed recovery window.
+:::
+
+`KeyManagementOptions.KeyCreationLockTimeout` controls how long a node waits for that lock. It defaults to 60 seconds
+and must be greater than zero. If the wait times out, IdentityServer reads the store again and uses an existing usable
+key if one is available; otherwise key retrieval fails. See the [options reference](/identityserver/reference/v8/options.mdx#key-management).
+
+</Version>
 
 ### Encryption Of Keys at Rest
 
@@ -311,9 +348,9 @@ public class KeyVaultTokenCreationService(
     : DefaultTokenCreationService(timeProvider, keys, options, logger)
 {
     protected override async Task<string> CreateJwtAsync(Token token, string payload,
-        Dictionary<string, object> headerElements, CancellationToken ct)
+        Dictionary<string, object> headerElements, CancellationToken cancellationToken)
     {
-        var credential = await Keys.GetSigningCredentialsAsync(token.AllowedSigningAlgorithms, ct);
+        var credential = await Keys.GetSigningCredentialsAsync(token.AllowedSigningAlgorithms, cancellationToken);
 
         headerElements.TryAdd("typ", "JWT");
         headerElements["alg"] = credential.Algorithm;
@@ -324,7 +361,7 @@ public class KeyVaultTokenCreationService(
         var signingInput = $"{header}.{body}";
 
         var result = await crypto.SignDataAsync(
-            new SignatureAlgorithm(credential.Algorithm), Encoding.UTF8.GetBytes(signingInput), ct);
+            new SignatureAlgorithm(credential.Algorithm), Encoding.UTF8.GetBytes(signingInput), cancellationToken);
 
         return $"{signingInput}.{Base64UrlEncoder.Encode(result.Signature)}";
     }
@@ -384,7 +421,7 @@ When you take this approach, keep in mind:
 
 The automatic key management feature can be disabled by setting the `Enabled`
 flag to `false` on the `KeyManagement` property of
-[`IdentityServerOptions`](/identityserver/reference/v8/options.md#key-management):
+[`IdentityServerOptions`](/identityserver/reference/v8/options.mdx#key-management):
 
 ```csharp
 // Program.cs
@@ -638,7 +675,7 @@ If you suspect a signing key has been exposed, rotate immediately rather than wa
    this deliberately skips.
    * With automatic key management, delete the compromised key from the key store. Don't just retire it: retired keys
      stay published in discovery for `RetentionDuration`. Each instance also caches keys from the store for
-     `KeyManagement.KeyCacheDuration` (see [Key Management options](/identityserver/reference/v8/options.md#key-management)),
+     `KeyManagement.KeyCacheDuration` (see [Key Management options](/identityserver/reference/v8/options.mdx#key-management)),
      so restart every instance after deleting the key rather than waiting for the cache to expire.
    * With static keys, remove the compromised key from `AddSigningCredential` and from any `AddValidationKey`
      registration, then redeploy every instance.

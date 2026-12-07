@@ -1,13 +1,15 @@
 ---
 title: User Profiles and Attributes
-description: "Store, retrieve, and manage user profile attributes in Duende User Management using IUserProfileSelfServic, IUserProfileAdmin, and the BuiltInSchemas.UserProfile and profile administration APIs."
-date: 2026-05-19
+description: "Store, retrieve, and manage user profile attributes in Duende User Management."
+date: 2026-12-04
 sidebar:
   label: User Profiles and Attributes
   order: 1
 redirect_from:
   - /identityserver/usermanagement/fundamentals/profiles/
 ---
+
+import Version from "~/components/Version.astro";
 
 User Management provides a flexible, schema-driven profile system that lets you attach typed attributes to every user. The design follows an **Entity-Attribute-Value (EAV)** model: instead of extending a base class or adding columns to a table, you define attributes in a schema at runtime and store values against individual user profiles.
 
@@ -21,7 +23,13 @@ public sealed record UserProfile
 }
 ```
 
-All extensibility happens through the `Attributes` dictionary. You define which attributes exist by registering a schema (a `SchemaConfiguration`); the system then validates values against that schema at write time.
+All extensibility happens through the `Attributes` dictionary. You define which attributes exist in a schema; the system then validates values against that schema at write time.
+
+<Version since="8.1">
+
+Validation on save checks nested properties and list elements too, and reading a profile after a schema change leaves out values that no longer fit. See [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas/#validation-on-save-and-after-a-schema-change).
+
+</Version>
 
 The system exposes two interfaces covering different access levels: self-service operations performed by the authenticated user, and administrative operations performed by back-end code. Schema management — defining which attributes exist — is a separate concern, covered in [Schema management](#schema-management) below.
 
@@ -32,7 +40,7 @@ Both interfaces are registered with the service provider by `AddUserManagement(.
 * **Razor Pages**: inject into page models to read or update the current user's profile.
 * **MVC controllers**: inject into controllers for profile endpoints.
 * **Backend services / hosted services**: inject into `IHostedService` implementations for background provisioning or migration tasks.
-* **Seed scripts / startup code**: register a schema with `AddInMemoryDataExtensionSchemas()` at startup, or, when using [storage-backed schemas](/identityserver/data/providers/duende-storage/schemas.md), inject `ISchemaAdmin` into an `IHostedService` to create or update the schema before the application starts serving requests.
+* **Seed scripts / startup code**: initialize the schema before the application starts serving requests.
 
 ## Registration
 
@@ -47,9 +55,43 @@ builder.Services
     .AddUserManagement(_ => { });
 ```
 
-This makes `IUserProfileSelfService` and `IUserProfileAdmin` available for injection. You can also access them as properties on `IUserSelfService.Profiles` and `IUserAdmin.Profiles` respectively (see [User Lifecycle](/identityserver/identity/user-management/fundamentals/user-lifecycle.md)). `AddUserManagement(...)` also registers the default profile schema, `BuiltInSchemas.UserProfile`; see [Schema management](#schema-management) below. Schema *administration* at runtime (`ISchemaAdmin`) is separate and requires `AddDynamicSchemas()` — see below.
+This makes `IUserProfileSelfService` and `IUserProfileAdmin` available for injection. You can also access them as properties on `IUserSelfService.Profiles` and `IUserAdmin.Profiles` respectively (see [User Lifecycle](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx)). See [Schema management](#schema-management) for version-specific setup.
 
 ## Schema management
+
+<Version until="8.1">
+
+In 8.0, `AddUserManagement(...)` registers `IUserProfileSchemaAdmin` for managing the stored profile schema. A new store starts with an empty schema. Add definitions before storing profile attributes, using the configured User Management storage.
+
+```csharp
+// ProfileSchemaSetup.cs
+using Duende.Storage.EntityAttributeValue;
+using Duende.UserManagement.Profiles;
+
+public class ProfileSchemaSetup(IUserProfileSchemaAdmin schemaAdmin)
+{
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        var department = new AttributeDefinition
+        {
+            Code = AttributeCode.Create("department"),
+            AttributeType = new ScalarAttributeType(ScalarDataType.String),
+            Description = AttributeDescription.Create("The department the user belongs to.")
+        };
+
+        if (!await schemaAdmin.TryAddAttributeDefinitionAsync(department, cancellationToken))
+        {
+            throw new InvalidOperationException("Could not add the department attribute.");
+        }
+    }
+}
+```
+
+`TryAddAttributeDefinitionAsync` returns `false` if the definition cannot be added, for example when its code already exists or a concurrent update conflicts. The operation creates a schema if none exists. For an existing store, inspect its definitions with `GetAllAttributeDefinitionsAsync` before deciding what to add. The calls are separate writes, not an atomic replacement of the schema.
+
+</Version>
+
+<Version since="8.1">
 
 Before storing attributes you must define them in the schema. The schema is a `SchemaConfiguration` — a `SchemaId`, display metadata, and a collection of `AttributeDefinition`s (and optional `AttributeGroup`s) that describes every attribute the system accepts, its data type, and optional uniqueness constraints. Schema configuration is shared with the rest of the platform; see [Data Extension Schemas](/identityserver/data/providers/duende-storage/schemas.md) for the underlying model, `ISchemaAdmin`, and in-memory vs. storage-backed tradeoffs.
 
@@ -80,7 +122,7 @@ Each access to `BuiltInSchemas.UserProfile` returns a new instance, so you can s
 To add attributes to the default profile, derive a new schema with `Extend` and register it with `AddInMemoryDataExtensionSchemas`:
 
 ```csharp title="Program.cs"
-using Duende.Storage.EntityAttributeValue;
+using Duende.IdentityServer.DataExtensions;
 using Duende.UserManagement.Profiles;
 
 var department = new AttributeDefinition
@@ -111,7 +153,7 @@ The call to `AddInMemoryDataExtensionSchemas` can come before or after `AddUserM
 To replace the default profile entirely — for example, to log in by a custom attribute instead of `email` — register a full `SchemaConfiguration` that uses `SchemaId.UserProfile`:
 
 ```csharp title="Program.cs"
-using Duende.Storage.EntityAttributeValue;
+using Duende.IdentityServer.DataExtensions;
 using Duende.UserManagement.Profiles;
 
 var username = new AttributeDefinition
@@ -128,11 +170,25 @@ builder.Services
     .AddInMemoryDataExtensionSchemas([new SchemaConfiguration
     {
         SchemaId = SchemaId.UserProfile,
-        AttributeDefinitions = [username, department]
+        AttributeDefinitions = [username]
     }]);
 ```
 
 None of the built-in attributes (`email`, `name`, `given_name`, `family_name`) are present unless you add them back explicitly. Replacing the schema is also order-independent relative to `AddUserManagement(...)`.
+
+### Reserved Attribute Names
+
+Some attribute codes name built-in fields that the system maintains next to your schema-defined attributes. You can't
+define them yourself:
+
+* `active`: the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user), read and set through `IUserAdmin.TryGetIsActiveAsync`/`TrySetIsActiveAsync`. It isn't stored as a profile attribute.
+* `created_at` and `last_updated_at`: the system-maintained creation and last-update timestamps.
+
+Defining any of these codes on the profile schema fails: an in-memory schema (`AddInMemoryDataExtensionSchemas`)
+throws `InvalidOperationException` when the service provider is built, and `ISchemaAdmin.CreateAsync`/`UpdateAsync`
+return a `SaveResult` with a `StorageErrorCodes.ValidationFailed` error naming the attribute and the built-in field it
+collides with. This also applies to configuration entities and Spaces, each with their own reserved, built-in field
+names (for example `clientId` on the client schema); `created_at`/`last_updated_at` are reserved on every schema.
 
 ### Editing the schema at runtime
 
@@ -149,19 +205,19 @@ builder.Services
 ```
 
 :::caution[In-memory schemas are not used in this mode]
-With `AddDynamicSchemas()`, in-memory schemas — including `BuiltInSchemas.UserProfile` and anything passed to `AddInMemoryDataExtensionSchemas` — are not used, and the built-in profile is **not** seeded into the database. `ISchemaAdmin.GetAsync(SchemaId.UserProfile, ct)` returns "not found" until you create the schema yourself.
+With `AddDynamicSchemas()`, in-memory schemas — including `BuiltInSchemas.UserProfile` and anything passed to `AddInMemoryDataExtensionSchemas` — are not used, and the built-in profile is **not** seeded into the database. `ISchemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken)` returns "not found" until you create the schema yourself.
 :::
 
-`ISchemaAdmin` (from `Duende.Storage.EntityAttributeValue`) is the interface for managing the schema at runtime:
+`ISchemaAdmin` (from `Duende.IdentityServer.DataExtensions`) is the interface for managing the schema at runtime:
 
 ```csharp
 public interface ISchemaAdmin
 {
-    Task<SaveResult<SchemaId>> CreateAsync(SchemaConfiguration schema, CancellationToken ct);
-    Task<GetResult<SchemaConfiguration>> GetAsync(SchemaId schemaId, CancellationToken ct);
-    Task<SaveResult<SchemaId>> UpdateAsync(SchemaId schemaId, SchemaConfiguration schema, DataVersion expectedVersion, CancellationToken ct);
-    Task<SaveResult<SchemaId>> DeleteAsync(SchemaId schemaId, CancellationToken ct);
-    Task<QueryResult<SchemaSummary>> QueryAsync(CancellationToken ct);
+    Task<SaveResult<SchemaId>> CreateAsync(SchemaConfiguration schema, CancellationToken cancellationToken);
+    Task<GetResult<SchemaConfiguration>> GetAsync(SchemaId schemaId, CancellationToken cancellationToken);
+    Task<SaveResult<SchemaId>> UpdateAsync(SchemaId schemaId, SchemaConfiguration schema, DataVersion expectedVersion, CancellationToken cancellationToken);
+    Task<SaveResult<SchemaId>> DeleteAsync(SchemaId schemaId, CancellationToken cancellationToken);
+    Task<QueryResult<SchemaSummary>> QueryAsync(CancellationToken cancellationToken);
 }
 ```
 
@@ -169,28 +225,31 @@ The typical pattern is get-modify-save, using `GetResult<T>.Version` as the `exp
 
 ```csharp
 // SchemaSetup.cs
-using Duende.Storage.EntityAttributeValue;
+using Duende.IdentityServer.DataExtensions;
 using Duende.UserManagement.Profiles;
 
 public class SchemaSetup(ISchemaAdmin schemaAdmin)
 {
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
-        var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+        var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
         var schema = getResult.Found
             ? getResult.Item
             : BuiltInSchemas.UserProfile;
 
-        schema.AttributeDefinitions.Add(new AttributeDefinition
+        if (schema.AttributeDefinitions.All(a => a.Code != AttributeCode.Create("department")))
         {
-            Code = AttributeCode.Create("department"),
-            AttributeType = new ScalarAttributeType(ScalarDataType.String),
-            Description = AttributeDescription.Create("The department the user belongs to.")
-        });
+            schema.AttributeDefinitions.Add(new AttributeDefinition
+            {
+                Code = AttributeCode.Create("department"),
+                AttributeType = new ScalarAttributeType(ScalarDataType.String),
+                Description = AttributeDescription.Create("The department the user belongs to.")
+            });
+        }
 
         var result = getResult.Found
-            ? await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version!, ct)
-            : await schemaAdmin.CreateAsync(schema, ct);
+            ? await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, cancellationToken)
+            : await schemaAdmin.CreateAsync(schema, cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -201,6 +260,8 @@ public class SchemaSetup(ISchemaAdmin schemaAdmin)
 ```
 
 Starting from `BuiltInSchemas.UserProfile` when no schema exists yet is a choice, not a requirement — build any `SchemaConfiguration` you want for `SchemaId.UserProfile`.
+
+</Version>
 
 ### `AttributeDefinition`
 
@@ -235,7 +296,7 @@ public sealed record AttributeDefinition
 * `GroupCode`: The code of the group this attribute belongs to. `null` means the attribute is ungrouped.
 * `Order`: Sort weight within the group. Lower values appear first.
 
-To organize attributes into groups and control their display order, see [Attribute groups and ordering](/identityserver/identity/user-management/fundamentals/attribute-groups.md).
+To organize attributes into groups and control their display order, see [Attribute groups and ordering](/identityserver/identity/user-management/fundamentals/attribute-groups.mdx).
 
 ### Attribute Types
 
@@ -267,11 +328,10 @@ public enum ScalarDataType
 Value objects like `AttributeCode` and `AttributeGroupCode` support implicit conversion from `string`, so you can write `AttributeCode code = "department"` instead of `AttributeCode.Create("department")`. The examples in this documentation use the explicit `Create` method for clarity.
 :::
 
-The following example defines a custom `department` string attribute and a unique `employee_id` integer attribute. Add them to the schema either at compile time with `Extend` (see [Extending the built-in profile](#extending-the-built-in-profile)), or at runtime through the `ISchemaAdmin` get-modify-save pattern shown above:
+The following example defines a custom `department` string attribute and a unique `employee_id` integer attribute.
 
 ```csharp
-using Duende.Storage.EntityAttributeValue;
-
+// custom-attributes.cs
 var department = new AttributeDefinition
 {
     Code = AttributeCode.Create("department"),
@@ -286,10 +346,19 @@ var employeeId = new AttributeDefinition
     Description = AttributeDescription.Create("The unique employee identifier."),
     IsUnique = true
 };
-
-// Compile-time: builder.AddInMemoryDataExtensionSchemas([BuiltInSchemas.UserProfile.Extend(department, employeeId)]);
-// Runtime: add both to schema.AttributeDefinitions in the get-modify-save pattern, then Update/CreateAsync.
 ```
+
+<Version until="8.1">
+
+Add these definitions using `IUserProfileSchemaAdmin.TryAddAttributeDefinitionAsync`, as shown in [Schema management](#schema-management).
+
+</Version>
+
+<Version since="8.1">
+
+Add them with `Extend` or the `ISchemaAdmin` get-modify-save pattern shown above.
+
+</Version>
 
 ### Defining Complex Attributes
 
@@ -311,7 +380,6 @@ var address = new AttributeDefinition
     Description = AttributeDescription.Create("The user's postal address.")
 };
 
-// Add to the schema with Extend(address) or via ISchemaAdmin, as shown above.
 ```
 
 Complex types can be nested. For example, an address with a geo-location sub-object:
@@ -344,7 +412,6 @@ var tags = new AttributeDefinition
     Description = AttributeDescription.Create("User tags.")
 };
 
-// Add to the schema with Extend(tags) or via ISchemaAdmin, as shown above.
 ```
 
 A list of complex objects (e.g., phone numbers with type and number):
@@ -362,8 +429,9 @@ var phoneNumbers = new AttributeDefinition
     Description = AttributeDescription.Create("Phone numbers for the user.")
 };
 
-// Add to the schema with Extend(phoneNumbers) or via ISchemaAdmin, as shown above.
 ```
+
+Add these definitions to the schema using the version-specific approach in [Schema management](#schema-management).
 
 ### Setting Complex and List Values
 
@@ -372,7 +440,7 @@ Once the schema is defined, use the `Set` overloads on `AttributeValueCollection
 #### Complex attribute
 
 ```csharp
-var schema = await selfService.GetSchemaAsync(ct);
+var schema = await selfService.GetSchemaAsync(cancellationToken);
 var attributes = new AttributeValueCollection(schema);
 
 attributes.Set(
@@ -384,7 +452,7 @@ attributes.Set(
         ["country"] = "US"
     });
 
-var profile = await selfService.TryCreateAsync(subjectId, attributes.Validate(), ct);
+var profile = await selfService.TryCreateAsync(subjectId, attributes.Validate(), cancellationToken);
 ```
 
 For nested complex types, nest dictionaries:
@@ -424,7 +492,7 @@ attributes.Set(
 When you read a profile back, complex attributes are returned as `IReadOnlyDictionary<string, object>` and list attributes as `IReadOnlyList<object>`. Cast the value from the `Attributes` dictionary:
 
 ```csharp
-var profile = await selfService.TryGetAsync(subjectId, ct);
+var profile = await selfService.TryGetAsync(subjectId, cancellationToken);
 
 // Complex attribute
 var address = (IReadOnlyDictionary<string, object>)profile!.Attributes[AttributeCode.Create("address")].UntypedValue;
@@ -442,13 +510,14 @@ foreach (var item in phones)
 ### Updating an Attribute
 
 To update an existing attribute value, you must read the profile back first. You can then create a new `AttributeValueCollection` from the `profile.Attributes.Values` collection, and make updates atributes.
-Make sure to store the updated attribute values using `IProfileSelfService.TryUpdateAsync()`.
+Make sure to store the updated attribute values using `IUserProfileSelfService.TryUpdateAsync()`.
 
 ```csharp
 if (await profileSelfService.TryGetAsync(subjectId, HttpContext.RequestAborted) is { } profile)
 {
     // Pass in profile.Attributes.Values to build an updated AttributeValueCollection
-    var updatedAttributes = new AttributeValueCollection(profile.Schema, profile.Attributes.Values);
+    var schema = await profileSelfService.GetSchemaAsync(HttpContext.RequestAborted);
+    var updatedAttributes = new AttributeValueCollection(schema, profile.Attributes.Values);
     updatedAttributes.Set(AttributeCode.Create("given_name"), givenName);
     updatedAttributes.Set(AttributeCode.Create("department"), department);
 
@@ -456,6 +525,7 @@ if (await profileSelfService.TryGetAsync(subjectId, HttpContext.RequestAborted) 
     if (!updatedAttributes.TryValidate(out var validatedUpdatedAttributes, out var errors))
     {
         // handle validation errors
+        return;
     }
 
     // Store AttributeValueCollection
@@ -468,26 +538,59 @@ if (await profileSelfService.TryGetAsync(subjectId, HttpContext.RequestAborted) 
 
 ### Removing an Attribute
 
+<Version until="8.1">
+
+Remove a definition from the stored schema with `IUserProfileSchemaAdmin`:
+
+```csharp
+// remove-attribute.cs
+if (!await schemaAdmin.TryRemoveAttributeDefinitionAsync(AttributeCode.Create("department"), cancellationToken))
+{
+    throw new InvalidOperationException("Could not remove the department attribute.");
+}
+```
+
+</Version>
+
+<Version since="8.1">
+
 Removing an attribute means registering a schema without it. With in-memory schemas, build the replacement `SchemaConfiguration` yourself (see [Replacing the built-in profile](#replacing-the-built-in-profile)) and omit the attribute. With storage-backed schemas, use the get-modify-save pattern and remove the definition from the `ICollection<AttributeDefinition>` before calling `UpdateAsync`:
 
 ```csharp
-var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
 if (getResult.Found)
 {
     var schema = getResult.Item;
     var toRemove = schema.AttributeDefinitions.Single(a => a.Code == AttributeCode.Create("department"));
     schema.AttributeDefinitions.Remove(toRemove);
 
-    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version!, ct);
+    await schemaAdmin.UpdateAsync(SchemaId.UserProfile, schema, getResult.Version, cancellationToken);
 }
 ```
 
-Removing a definition does **not** purge existing attribute values from stored profiles — values are not validated against the schema on read, only on write.
+</Version>
+
+Removing a definition does not immediately purge values from stored profiles. Values whose codes are absent from the schema are omitted when profiles are read, and a subsequent profile update can overwrite them.
 
 ### Inspecting the Schema
 
+<Version until="8.1">
+
 ```csharp
-var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, ct);
+// inspect-schema.cs
+var definitions = await schemaAdmin.GetAllAttributeDefinitionsAsync(cancellationToken);
+foreach (var definition in definitions.Values)
+{
+    Console.WriteLine($"{definition.Code}: {definition.Description}");
+}
+```
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+var getResult = await schemaAdmin.GetAsync(SchemaId.UserProfile, cancellationToken);
 
 if (getResult.Found)
 {
@@ -498,7 +601,9 @@ if (getResult.Found)
 }
 ```
 
-At runtime, `IUserProfileSelfService.GetSchemaAsync` and `IUserProfileAdmin.GetSchemaAsync` return the effective `IReadOnlyAttributeSchema` (see [Data Types](#data-types) below) rather than the raw `SchemaConfiguration`.
+</Version>
+
+Both `IUserProfileSelfService.GetSchemaAsync` and `IUserProfileAdmin.GetSchemaAsync` return the effective `IReadOnlyAttributeSchema` (see [Data Types](#data-types)).
 
 ## OIDC Standard Attributes
 
@@ -532,7 +637,24 @@ Each member maps to the corresponding OpenID Connect (OIDC) claim name (for exam
 
 ### Adding OIDC Standard Attributes to the Schema
 
-Use `OidcStandardAttributes` members anywhere an `AttributeDefinition` is expected — for example, with `Extend`:
+<Version until="8.1">
+
+Add OIDC definitions to the stored schema with `IUserProfileSchemaAdmin`:
+
+```csharp
+// oidc-attributes.cs
+if (!await schemaAdmin.TryAddAttributeDefinitionAsync(OidcStandardAttributes.MiddleName, cancellationToken) ||
+    !await schemaAdmin.TryAddAttributeDefinitionAsync(OidcStandardAttributes.Nickname, cancellationToken))
+{
+    throw new InvalidOperationException("Could not add the OIDC attributes.");
+}
+```
+
+</Version>
+
+<Version since="8.1">
+
+Use `OidcStandardAttributes` members anywhere an `AttributeDefinition` is expected, for example, with `Extend`:
 
 ```csharp
 builder.AddInMemoryDataExtensionSchemas([BuiltInSchemas.UserProfile.Extend(
@@ -549,6 +671,8 @@ schema.AttributeDefinitions.Add(OidcStandardAttributes.Nickname);
 
 `BuiltInSchemas.UserProfile` already includes `OidcStandardAttributes.Email` (with `IsUnique` and `IsRequired` overridden to `true`), `Name`, `GivenName`, and `FamilyName` — adding them again with `Extend` throws `InvalidOperationException` because their codes already exist.
 
+</Version>
+
 ## Data Types
 
 ### `UserProfile`
@@ -559,26 +683,31 @@ schema.AttributeDefinitions.Add(OidcStandardAttributes.Nickname);
 public sealed record UserProfile
 {
     public UserSubjectId SubjectId { get; }
-    public IReadOnlyAttributeSchema Schema { get; }
     public IReadOnlyDictionary<AttributeCode, AttributeValue> Attributes { get; }
-    public AttributeValueCollection ToUpdate();
 }
 ```
 
 * `SubjectId`: The unique subject identifier for the user.
-* `Schema`: The current `IReadOnlyAttributeSchema`, read when the profile was loaded. Stored values are not revalidated on read, so after a schema change some values may no longer match it. Use it to build further updates without a separate call to `GetSchemaAsync`.
 * `Attributes`: All stored attribute values keyed by `AttributeCode`.
+
+<Version since="8.1">
+
+`UserProfile` also exposes:
+
+* `Schema`: The `IReadOnlyAttributeSchema` snapshot read when the profile was loaded. Stored values are interpreted using this schema, and values without a definition are omitted.
 * `ToUpdate()`: Returns a new, mutable `AttributeValueCollection` initialized from `Schema` and the profile's current `Attributes` — a convenient starting point for a read-modify-write update:
 
 ```csharp
-var profile = await profileSelfService.TryGetAsync(subjectId, ct);
+var profile = await profileSelfService.TryGetAsync(subjectId, cancellationToken);
 if (profile is not null)
 {
     var update = profile.ToUpdate();
     update.Set(AttributeCode.Create("department"), "Engineering");
-    await profileSelfService.TryUpdateAsync(subjectId, update.Validate(), ct);
+    await profileSelfService.TryUpdateAsync(subjectId, update.Validate(), cancellationToken);
 }
 ```
+
+</Version>
 
 ### `UserProfileListItem`
 
@@ -600,7 +729,7 @@ public sealed record UserProfileListItem
 public sealed record UserProfileAttributeProjection
 {
     public UserSubjectId SubjectId { get; }
-    public IReadOnlyDictionary<AttributeCode, AttributeValue> Attributes { get; }
+    public AttributeValueCollection Attributes { get; }
 
     public AttributeValue this[AttributeCode code] { get; }
     public bool Contains(AttributeCode code);
@@ -609,7 +738,7 @@ public sealed record UserProfileAttributeProjection
 ```
 
 * `SubjectId`: The user's subject identifier.
-* `Attributes`: The projected attributes as a dictionary keyed by `AttributeCode`. Only the attributes requested in the query are present.
+* `Attributes`: The projected attribute values. Only the attributes requested in the query are present.
 * `this[AttributeCode]`: Gets an attribute value by code. Throws when the attribute is not present in the projection.
 * `Contains(AttributeCode)`: Returns `true` when the named attribute is present in the projection.
 * `TryGet(AttributeCode, out AttributeValue?)`: Tries to retrieve an attribute value by code. Returns `false` when the attribute is not present.
@@ -653,16 +782,22 @@ public sealed class AttributeValueCollection : IEnumerable<AttributeValue>
 }
 ```
 
+<Version since="8.1">
+
+`Set` also validates nested properties and list elements against the schema, not only the top-level value. See [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas/#validation-on-save-and-after-a-schema-change).
+
+</Version>
+
 ### `ValidatedAttributeValueCollection`
 
-`ValidatedAttributeValueCollection` is an immutable collection that guarantees all required attributes are present and all values conform to the schema. Persist methods (`TryAddAsync`, `TryUpdateAsync`, `TryCreateAsync`) accept only this type, enforcing correctness at compile time.
+`ValidatedAttributeValueCollection` is an immutable collection that guarantees all required attributes are present and all values conform to the schema. Persist methods that accept attribute values (`TryCreateAsync`, `TryUpdateAsync`, and, before 8.1, `IUserProfileAdmin.TryAddAsync`) accept only this type, enforcing correctness at compile time.
 
 Obtain an instance by calling `Validate()` or `TryValidate()` on an `AttributeValueCollection`. Use `ValidatedAttributeValueCollection.Empty` when no attributes are needed.
 
-Build an `AttributeValueCollection` from the schema so that attribute values are validated against their declared types:
+After adding `given_name`, `family_name`, and `email_verified` to the schema, build an `AttributeValueCollection` so that attribute values are validated against their declared types:
 
 ```csharp
-var schema = await selfService.GetSchemaAsync(ct);
+var schema = await selfService.GetSchemaAsync(cancellationToken);
 var attributes = new AttributeValueCollection(schema);
 
 attributes.Set(AttributeCode.Create("given_name"), "Jane");
@@ -679,13 +814,13 @@ attributes.Set(AttributeCode.Create("email_verified"), true);
 ```csharp
 public interface IUserProfileSelfService
 {
-    Task<IReadOnlyAttributeSchema> GetSchemaAsync(Ct ct);
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryCreateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, Ct ct);
+    Task<UserProfile?> TryCreateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, Ct ct);
+    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryUpdateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, Ct ct);
+    Task<UserProfile?> TryUpdateAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, CancellationToken cancellationToken);
 }
 ```
 
@@ -695,6 +830,10 @@ public interface IUserProfileSelfService
 * `TryUpdateAsync`: Replaces the attributes of an existing profile. Returns the updated `UserProfile` on success, or `null` when the profile does not exist or a concurrent update conflict occurs.
 
 ### Registering a Profile
+
+Before using this example, add `given_name`, `family_name`, and `email` to the schema if they are not already defined. See [Schema management](#schema-management).
+
+<Version until="8.1">
 
 ```csharp
 using Duende.Storage.EntityAttributeValue;
@@ -708,9 +847,9 @@ public class RegistrationService(IUserProfileSelfService profileService)
         string givenName,
         string familyName,
         string email,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileService.GetSchemaAsync(ct);
+        var schema = await profileService.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("given_name"), givenName);
@@ -718,15 +857,48 @@ public class RegistrationService(IUserProfileSelfService profileService)
         attributes.Set(AttributeCode.Create("email"), email);
 
         return await profileService.TryCreateAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+using Duende.IdentityServer.DataExtensions;
+using Duende.UserManagement;
+using Duende.UserManagement.Profiles;
+
+public class RegistrationService(IUserProfileSelfService profileService)
+{
+    public async Task<UserProfile?> RegisterAsync(
+        string subjectId,
+        string givenName,
+        string familyName,
+        string email,
+        CancellationToken cancellationToken)
+    {
+        var schema = await profileService.GetSchemaAsync(cancellationToken);
+        var attributes = new AttributeValueCollection(schema);
+
+        attributes.Set(AttributeCode.Create("given_name"), givenName);
+        attributes.Set(AttributeCode.Create("family_name"), familyName);
+        attributes.Set(AttributeCode.Create("email"), email);
+
+        return await profileService.TryCreateAsync(
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
+    }
+}
+```
+
+</Version>
+
 ### Retrieving a Profile
 
 ```csharp
-var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), ct);
+var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), cancellationToken);
 
 if (profile is null)
 {
@@ -745,20 +917,20 @@ if (profile.Attributes.TryGetValue(AttributeCode.Create("given_name"), out var g
 Build a new `AttributeValueCollection` with the updated values and call `TryUpdateAsync`:
 
 ```csharp
-var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), ct);
+var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), cancellationToken);
 
 if (profile is null)
 {
     return;
 }
 
-var schema = await profileService.GetSchemaAsync(ct);
+var schema = await profileService.GetSchemaAsync(cancellationToken);
 var attributes = new AttributeValueCollection(schema);
 
 attributes.Set(AttributeCode.Create("given_name"), "Janet");
 
 var updated = await profileService.TryUpdateAsync(
-    UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+    UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
 ```
 
 ## Administrative Profile Operations
@@ -767,25 +939,75 @@ var updated = await profileService.TryUpdateAsync(
 
 ### `IUserProfileAdmin`
 
+<Version until="8.1">
+
 ```csharp
 public interface IUserProfileAdmin
 {
-    Task<IReadOnlyAttributeSchema> GetSchemaAsync(Ct ct);
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryAddAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, Ct ct);
+    Task<UserProfile?> TryAddAsync(UserSubjectId subjectId, ValidatedAttributeValueCollection attributes, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, Ct ct);
+    Task<UserProfile?> TryGetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
-    Task<UserProfile?> TryGetAsync(AttributeCode uniqueAttributeCode, object value, Ct ct);
+    Task<UserProfile?> TryGetAsync(AttributeCode uniqueAttributeCode, object value, CancellationToken cancellationToken);
 }
 ```
 
 * `GetSchemaAsync`: Returns the current attribute schema, identical to the self-service variant.
 * `TryAddAsync`: Creates a new profile for the given subject. Returns the created `UserProfile` on success, or `null` if a profile already exists.
-* `TryGetAsync(UserSubjectId, Ct)`: Retrieves a profile by subject identifier.
-* `TryGetAsync(AttributeCode, object, Ct)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`, because the lookup relies on the unique index for efficient matching. Returns `null` when no matching profile is found.
+* `TryGetAsync(UserSubjectId, CancellationToken)`: Retrieves a profile by subject identifier.
+* `TryGetAsync(AttributeCode, object, CancellationToken)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`, because the lookup relies on the unique index for efficient matching. Returns `null` when no matching profile is found.
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+public interface IUserProfileAdmin
+{
+    Task<SaveResult<UserSubjectId>> CreateAsync(UserSubjectId subjectId, AttributeValueCollection attributes, CancellationToken cancellationToken);
+
+    Task<GetResult<UserProfile>> GetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
+
+    Task<GetResult<UserProfile>> GetByAttributeAsync(AttributeCode code, object value, CancellationToken cancellationToken);
+
+    Task<IReadOnlyAttributeSchema> GetSchemaAsync(CancellationToken cancellationToken);
+
+    Task<QueryResult<UserProfile>> QueryAsync(QueryRequest<UserProfileFilter, UserProfileSortField> request, CancellationToken cancellationToken);
+
+    Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
+        QueryRequest<UserProfileFilter, UserProfileSortField> request,
+        HashSet<AttributeCode> attributes,
+        CancellationToken cancellationToken);
+
+    Task<SaveResult<UserSubjectId>> UpdateAsync(
+        UserSubjectId subjectId,
+        AttributeValueCollection attributes,
+        DataVersion expectedVersion,
+        CancellationToken cancellationToken);
+}
+```
+
+* `GetSchemaAsync`: Returns the current attribute schema, identical to the self-service variant.
+* `CreateAsync`: Creates a new profile for the given subject. Returns a `SaveResult<UserSubjectId>`; check `IsSuccess` and inspect `Errors` (a list of `StorageError`, for example `StorageErrorCodes.AlreadyExists`) instead of a `null` return.
+* `GetAsync(UserSubjectId, CancellationToken)`: Retrieves a profile by subject identifier, returning a `GetResult<UserProfile>` with `Found`, `Item`, and `Version`.
+* `GetByAttributeAsync(AttributeCode, object, CancellationToken)`: Retrieves a profile by matching a unique attribute value. The attribute must have `IsUnique` set to `true` in its `AttributeDefinition`. Returns a `GetResult<UserProfile>` with `Found: false` when no matching profile exists.
+* `UpdateAsync`: Replaces a profile's attributes. Requires `DataVersion expectedVersion` from a prior `GetAsync` for optimistic concurrency, and returns `SaveResult<UserSubjectId>` with a `StorageErrorCodes.VersionConflict` error when the version no longer matches, or a `StorageErrorCodes.NotFound` error when the subject has no profile.
+
+<Version since="8.1">
+
+`UpdateAsync` also returns a `StorageErrorCodes.ValidationFailed` error for a nested property or list element that doesn't fit the schema, or when the profile was read with a required attribute's values left out and that attribute still has no value. See [Validation on save and after a schema change](/identityserver/data/providers/duende-storage/schemas/#validation-on-save-and-after-a-schema-change).
+
+</Version>
+
+</Version>
 
 ### Creating a Profile (Admin)
+
+Before using this example, add `email` and `employee_id` to the schema if they are not already defined.
+
+<Version until="8.1">
 
 ```csharp
 using Duende.Storage.EntityAttributeValue;
@@ -798,27 +1020,73 @@ public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
         string subjectId,
         string email,
         int employeeId,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileAdmin.GetSchemaAsync(ct);
+        var schema = await profileAdmin.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("email"), email);
         attributes.Set(AttributeCode.Create("employee_id"), employeeId);
 
         return await profileAdmin.TryAddAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+using Duende.IdentityServer.DataExtensions;
+using Duende.IdentityServer.Models;
+using Duende.UserManagement;
+using Duende.UserManagement.Profiles;
+
+public class AdminProvisioningService(IUserProfileAdmin profileAdmin)
+{
+    public async Task<SaveResult<UserSubjectId>> ProvisionAsync(
+        string subjectId,
+        string email,
+        int employeeId,
+        CancellationToken cancellationToken)
+    {
+        var schema = await profileAdmin.GetSchemaAsync(cancellationToken);
+        var attributes = new AttributeValueCollection(schema);
+
+        attributes.Set(AttributeCode.Create("email"), email);
+        attributes.Set(AttributeCode.Create("employee_id"), employeeId);
+
+        return await profileAdmin.CreateAsync(
+            UserSubjectId.Create(subjectId), attributes, cancellationToken);
+    }
+}
+```
+
+Check `IsSuccess` instead of a `null` return:
+
+```csharp
+var provisioningService = new AdminProvisioningService(profileAdmin);
+var result = await provisioningService.ProvisionAsync(subjectId, email, employeeId, cancellationToken);
+
+if (!result.IsSuccess)
+{
+    throw new InvalidOperationException(string.Join("; ", result.Errors));
+}
+```
+
+</Version>
+
 ### Looking Up a Profile by Attribute Value
+
+<Version until="8.1">
 
 ```csharp
 var profile = await profileAdmin.TryGetAsync(
     AttributeCode.Create("employee_id"),
     42,
-    ct);
+    cancellationToken);
 
 if (profile is not null)
 {
@@ -826,42 +1094,159 @@ if (profile is not null)
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+```csharp
+var result = await profileAdmin.GetByAttributeAsync(
+    AttributeCode.Create("employee_id"),
+    42,
+    cancellationToken);
+
+if (result.Found)
+{
+    Console.WriteLine($"Found profile for subject {result.Item.SubjectId}");
+}
+```
+
+</Version>
+
+<Version since="8.1">
+
+### Unique Login Attributes
+
+Password sign-in looks a user up by a unique attribute value before checking credentials.
+`IPasswordAuthenticator.TryAuthenticateAsync` takes the `AttributeCode` and value your login page collects
+(see [Key Interfaces](/identityserver/identity/user-management/authentication/passwords.mdx#key-interfaces)), and
+looks the profile up the same way `GetByAttributeAsync` does. OTP sign-in uses `OtpAddress`, a channel and delivery
+address pair that is verified and stored separately from profile attributes. See
+[OTP Authentication](/identityserver/identity/user-management/authentication/otp.mdx).
+
+The attribute you pass to `TryAuthenticateAsync` must be marked `IsUnique` in the profile schema, the same requirement
+`GetByAttributeAsync` has: the lookup uses the unique index, and an attribute that isn't unique can't be looked up by
+value this way. The built-in profile schema already marks `email` unique and required:
+
+```csharp
+OidcStandardAttributes.Email with { IsUnique = true, IsRequired = true }
+```
+
+To let users sign in by a separate username instead of (or in addition to) their email address, add your own unique
+attribute, for example `userName`:
+
+```csharp
+// ProfileSchema.cs
+using Duende.IdentityServer.DataExtensions;
+using Duende.UserManagement.Profiles;
+
+public static class ProfileSchema
+{
+    public static readonly AttributeDefinition UserName = new()
+    {
+        Code = AttributeCode.Create("userName"),
+        AttributeType = new ScalarAttributeType(ScalarDataType.String),
+        IsUnique = true,
+        IsRequired = true
+    };
+
+    public static readonly SchemaConfiguration Schema = BuiltInSchemas.UserProfile.Extend(UserName);
+}
+```
+
+Then pass `AttributeCode.Create("userName")` (not `"email"`) to `TryAuthenticateAsync` in your login page, and set the
+`userName` value when provisioning each profile.
+
+`ScalarAttributeType`'s default casing, `AttributeCasing.Insensitive`, applies to `userName` and `email` alike: two
+values that only differ by case are treated as the same value for both the uniqueness check and lookup by attribute.
+Set `Casing: AttributeCasing.Sensitive` (valid only for `ScalarDataType.String`) if you need case-exact matching
+instead. Changing `Casing` on an attribute that already has stored values doesn't rewrite them: existing values keep
+their old keys until each entity is saved again, so lookups by that attribute can miss them and the uniqueness check
+doesn't see them. Save every affected entity again (see the upgrade guide's
+[Re-Indexing Existing Users](/identityserver/upgrades/v8_0-to-v8_1.md#re-indexing-existing-users-after-user-management-10)
+section) and resolve any values that now collide first.
+
+</Version>
+
 ## Querying Profiles
 
 `IUserProfileAdmin` provides query methods for searching and filtering user profiles. This is useful for admin operations such as finding all profiles with a specific attribute value, exporting profile data, or generating reports.
 
 ### QueryAsync Methods
 
+<Version until="8.1">
+
 ```csharp
 public interface IUserProfileAdmin
 {
     // ... other methods ...
-    
+
     Task<QueryResult<UserProfile>> QueryAsync(
         QueryRequest request,
-        CancellationToken ct);
-    
+        CancellationToken cancellationToken);
+
     Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
         QueryRequest request,
         HashSet<AttributeCode> attributes,
-        CancellationToken ct);
+        CancellationToken cancellationToken);
 }
 ```
 
-Filtering and sorting are not supported for profile queries; only pagination via `Range` is available. Passing a filter or sort field will throw `NotSupportedException`. Use `QueryRequest.Create(new DataRange(...))` to construct the request.
+</Version>
 
-* **`QueryAsync(QueryRequest, CancellationToken)`**: Returns a paged list of `UserProfile` records. Use `QueryRequest.Create(new DataRange(offset, limit))` to control pagination.
+<Version since="8.1">
+
+```csharp
+public interface IUserProfileAdmin
+{
+    // ... other methods ...
+
+    Task<QueryResult<UserProfile>> QueryAsync(
+        QueryRequest<UserProfileFilter, UserProfileSortField> request,
+        CancellationToken cancellationToken);
+
+    Task<QueryResult<UserProfileAttributeProjection>> QueryAsync(
+        QueryRequest<UserProfileFilter, UserProfileSortField> request,
+        HashSet<AttributeCode> attributes,
+        CancellationToken cancellationToken);
+}
+```
+
+</Version>
+
+<Version until="8.1">
+
+Filtering and sorting are not supported for profile queries; only pagination via `Range` is available. Passing a filter or sort field will throw `NotSupportedException`. Use `QueryRequest.Create(DataRange.FromOffset(offset, limit))` to construct the request.
+
+</Version>
+
+<Version since="8.1">
+
+Filter with a typed `UserProfileFilter` (currently only `Active`) or a `SearchExpression` over the fields in
+`UserProfileQueryFields` (`active`, plus the system fields `created_at`/`last_updated_at`) and the current schema's
+queryable extended attributes. Sort by `UserProfileSortField` (`Active`, `Created`, `LastUpdated`) via
+`SortBy.Ascending`/`SortBy.Descending`, or by a queryable, single-valued extended attribute via
+`SortBy.Attribute(AttributeCode, direction)`. See
+[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) for the filter expression syntax,
+the full list of admins it covers, and [Searching Non-Unique Profile Properties](#searching-non-unique-profile-properties)
+below for a profile-specific example. The offset-based examples below do not require a filter or sort.
+
+</Version>
+
+* **`QueryAsync(QueryRequest, CancellationToken)`**: Returns a paged list of `UserProfile` records. Use `QueryRequest.Create(DataRange.FromOffset(offset, limit))` to control pagination.
 
 * **`QueryAsync(QueryRequest, HashSet<AttributeCode>, CancellationToken)`**: Returns a paged list of `UserProfileAttributeProjection` records with only the specified attributes. This overload is useful for performance optimization when you only need a subset of attributes. The projection includes `SubjectId` and the requested attributes.
 
 ### Querying All Profiles
 
+<Version until="8.1">
+
 ```csharp
+using Duende.Storage.Pagination;
 using Duende.Storage.Querying;
 using Duende.UserManagement.Profiles;
 
-var request = QueryRequest.Create(new DataRange(0, 50));
-var result = await userProfileAdmin.QueryAsync(request, ct);
+var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
+var result = await userProfileAdmin.QueryAsync(request, cancellationToken);
 
 foreach (var profile in result.Items)
 {
@@ -869,10 +1254,34 @@ foreach (var profile in result.Items)
 }
 ```
 
+</Version>
+
+<Version since="8.1">
+
+The 8.1 examples use the public paging models in `Duende.IdentityServer.Models` and read rows through `Results`.
+
+```csharp
+using Duende.IdentityServer.Models;
+using Duende.UserManagement.Profiles;
+
+var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
+var result = await userProfileAdmin.QueryAsync(request, cancellationToken);
+
+foreach (var profile in result.Results)
+{
+    Console.WriteLine($"Subject: {profile.SubjectId}");
+}
+```
+
+</Version>
+
 ### Querying Profiles with Attribute Projection
+
+<Version until="8.1">
 
 ```csharp
 using Duende.Storage.EntityAttributeValue;
+using Duende.Storage.Pagination;
 using Duende.Storage.Querying;
 using Duende.UserManagement.Profiles;
 
@@ -883,18 +1292,49 @@ var attributes = new HashSet<AttributeCode>
     AttributeCode.Create("department")
 };
 
-var request = QueryRequest.Create(new DataRange(0, 50));
-var projections = await userProfileAdmin.QueryAsync(request, attributes, ct);
+var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
+var projections = await userProfileAdmin.QueryAsync(request, attributes, cancellationToken);
 
 foreach (var projection in projections.Items)
 {
     Console.WriteLine($"Subject: {projection.SubjectId}");
-    foreach (var (name, value) in projection.Attributes)
+    foreach (var attribute in projection.Attributes)
     {
-        Console.WriteLine($"  {name} = {value}");
+        Console.WriteLine($"  {attribute.Code} = {attribute.UntypedValue}");
     }
 }
 ```
+
+</Version>
+
+<Version since="8.1">
+
+```csharp
+using Duende.IdentityServer.DataExtensions;
+using Duende.IdentityServer.Models;
+using Duende.UserManagement.Profiles;
+
+// Only retrieve email and department attributes for performance
+var attributes = new HashSet<AttributeCode>
+{
+    AttributeCode.Create("email"),
+    AttributeCode.Create("department")
+};
+
+var request = QueryRequest.Create(DataRange.FromOffset(0, 50));
+var projections = await userProfileAdmin.QueryAsync(request, attributes, cancellationToken);
+
+foreach (var projection in projections.Results)
+{
+    Console.WriteLine($"Subject: {projection.SubjectId}");
+    foreach (var attribute in projection.Attributes)
+    {
+        Console.WriteLine($"  {attribute.Code} = {attribute.UntypedValue}");
+    }
+}
+```
+
+</Version>
 
 
 
@@ -911,17 +1351,152 @@ public interface IReadOnlyAttributeSchema
 * `AttributeDefinitions`: The full schema as a read-only dictionary. Each `AttributeDefinition` includes an `IsRequired` property (defaults to `false`).
 * `Groups`: The attribute groups defined in the schema.
 
+<Version since="8.1">
+
+### Searching Non-Unique Profile Properties
+
+A profile property doesn't need to be unique to be searchable. Add a plain queryable, sortable attribute such as
+`department`:
+
+```csharp
+// ProfileSchema.cs
+using Duende.IdentityServer.DataExtensions;
+using Duende.UserManagement.Profiles;
+
+public static class ProfileSchema
+{
+    public static readonly AttributeDefinition Department = new()
+    {
+        Code = AttributeCode.Create("department"),
+        AttributeType = new ScalarAttributeType(ScalarDataType.String)
+    };
+
+    public static readonly SchemaConfiguration Schema = BuiltInSchemas.UserProfile.Extend(Department);
+}
+```
+
+`IsQueryable` defaults to `true`, so `department` is searchable and sortable without setting it explicitly. Combine a
+filter on it with the built-in `active` field, sort by it, and page through the results:
+
+```csharp
+// ConfigurationAdmin.cs
+using Duende.IdentityServer.DataExtensions;
+using Duende.IdentityServer.Models;
+using Duende.UserManagement.Profiles;
+
+SearchExpression filter = SearchExpression.Create($"department eq \"engineering\" and {UserProfileQueryFields.Active} eq true");
+FilterBy<UserProfileFilter> filterBy = filter;
+
+var sort = SortBy.Attribute(AttributeCode.Create("department"));
+// Equivalent, descending:
+// var sort = SortBy.Attribute(AttributeCode.Create("department"), SortDirection.Descending);
+
+var request = new QueryRequest<UserProfileFilter, UserProfileSortField>
+{
+    Filter = filterBy,
+    Sort = sort,
+    Range = DataRange.FromOffset(0, 50)
+};
+
+var page = await userProfileAdmin.QueryAsync(request, cancellationToken);
+
+foreach (var profile in page.Results)
+{
+    Console.WriteLine($"Subject: {profile.SubjectId}");
+}
+```
+
+A plain typed filter (no search expression) only covers `UserProfileFilter.Active`; to filter on `department` or any
+other extended attribute, use a `SearchExpression` as shown above. See
+[Querying Admin APIs](/identityserver/data/providers/duende-storage/querying.md) for the full filter expression
+syntax (it follows the SCIM filter syntax, RFC 7644 section 3.4.2.2), the other admin interfaces that share it, and
+cursor paging as an alternative to the offset-based `DataRange.FromOffset` shown here.
+
+Profiles also support filtering and sorting by when they were created or last saved, the same as every other admin:
+`SearchExpression.Create($"{UserProfileQueryFields.Created} gt \"2026-01-01T00:00:00Z\"")`, or `UserProfileSortField.LastUpdated`.
+
+### Listing Inactive Users
+
+Filter on the user's [active state](/identityserver/identity/user-management/fundamentals/user-lifecycle.mdx#deactivating-a-user)
+with `UserProfileFilter.Active`, for example to show the inactive users in an admin screen:
+
+```csharp
+using Duende.IdentityServer.Models;
+using Duende.UserManagement.Profiles;
+
+var request = new QueryRequest<UserProfileFilter, UserProfileSortField>
+{
+    Filter = new UserProfileFilter { Active = false },
+    Sort = SortBy.Descending(UserProfileSortField.LastUpdated),
+    Range = DataRange.FromPage(1, 50)
+};
+
+var inactive = await userProfileAdmin.QueryAsync(request, cancellationToken);
+
+foreach (var profile in inactive.Results)
+{
+    Console.WriteLine(profile.SubjectId);
+}
+```
+
+Sort on the active state with `UserProfileSortField.Active`.
+
+</Version>
+
 ## End-To-End Example
 
 The following example shows a complete flow: initialising the schema on startup, registering a user profile, and then reading it back.
 
+<Version until="8.1">
+
+Initialize a new store before onboarding users. Run this once before accepting requests:
+
 ```csharp
+// ProfileSchemaSetup.cs
 using Duende.Storage.EntityAttributeValue;
-using Duende.UserManagement;
 using Duende.UserManagement.Profiles;
 
-// 1. Extend the built-in profile with OIDC standard attributes and a custom attribute.
-//    Register this with AddInMemoryDataExtensionSchemas before or after AddUserManagement(...).
+public class ProfileSchemaSetup(IUserProfileSchemaAdmin schemaAdmin)
+{
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        AttributeDefinition[] definitions =
+        [
+            OidcStandardAttributes.Email with { IsUnique = true, IsRequired = true },
+            OidcStandardAttributes.GivenName,
+            OidcStandardAttributes.FamilyName,
+            OidcStandardAttributes.EmailVerified,
+            new()
+            {
+                Code = AttributeCode.Create("department"),
+                AttributeType = new ScalarAttributeType(ScalarDataType.String)
+            }
+        ];
+
+        foreach (var definition in definitions)
+        {
+            if (!await schemaAdmin.TryAddAttributeDefinitionAsync(definition, cancellationToken))
+            {
+                throw new InvalidOperationException($"Could not add {definition.Code}.");
+            }
+        }
+    }
+}
+```
+
+For an existing store, inspect its schema first. These writes are not atomic and should not blindly be repeated on every startup.
+
+</Version>
+
+<Version since="8.1">
+
+Extend and register the schema:
+
+```csharp
+// ProfileSchema.cs
+using Duende.IdentityServer.DataExtensions;
+using Duende.UserManagement.Profiles;
+
 public static class ProfileSchema
 {
     public static readonly AttributeDefinition Department = new()
@@ -935,8 +1510,24 @@ public static class ProfileSchema
         OidcStandardAttributes.EmailVerified,
         Department);
 }
+```
 
-// 2. Register a new user profile (self-service, called after authentication).
+```csharp title="Program.cs"
+builder.Services
+    .AddIdentityServer()
+    .AddUserManagement(_ => { })
+    .AddInMemoryDataExtensionSchemas([ProfileSchema.Schema]);
+```
+
+</Version>
+
+After initializing the schema, use the same profile operations in either version. Import `Duende.Storage.EntityAttributeValue` in 8.0 or `Duende.IdentityServer.DataExtensions` in 8.1:
+
+```csharp
+// OnboardingHandler.cs
+using Duende.UserManagement;
+using Duende.UserManagement.Profiles;
+
 public class OnboardingHandler(IUserProfileSelfService profileService)
 {
     public async Task<UserProfile?> OnboardAsync(
@@ -944,9 +1535,9 @@ public class OnboardingHandler(IUserProfileSelfService profileService)
         string givenName,
         string familyName,
         string email,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
-        var schema = await profileService.GetSchemaAsync(ct);
+        var schema = await profileService.GetSchemaAsync(cancellationToken);
         var attributes = new AttributeValueCollection(schema);
 
         attributes.Set(AttributeCode.Create("given_name"), givenName);
@@ -955,16 +1546,15 @@ public class OnboardingHandler(IUserProfileSelfService profileService)
         attributes.Set(AttributeCode.Create("email_verified"), false);
 
         return await profileService.TryCreateAsync(
-            UserSubjectId.Create(subjectId), attributes.Validate(), ct);
+            UserSubjectId.Create(subjectId), attributes.Validate(), cancellationToken);
     }
 }
 
-// 3. Read the profile back and surface claims.
 public class ProfileReader(IUserProfileSelfService profileService)
 {
-    public async Task PrintAsync(string subjectId, CancellationToken ct)
+    public async Task PrintAsync(string subjectId, CancellationToken cancellationToken)
     {
-        var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), ct);
+        var profile = await profileService.TryGetAsync(UserSubjectId.Create(subjectId), cancellationToken);
 
         if (profile is null)
         {
@@ -978,11 +1568,4 @@ public class ProfileReader(IUserProfileSelfService profileService)
         }
     }
 }
-```
-
-```csharp title="Program.cs"
-builder.Services
-    .AddIdentityServer()
-    .AddUserManagement(_ => { })
-    .AddInMemoryDataExtensionSchemas([ProfileSchema.Schema]);
 ```

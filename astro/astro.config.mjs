@@ -37,7 +37,7 @@ const products = [
     shortName: "IdentityServer",
     upgrades: "/identityserver/upgrades/",
     versions: [
-      { version: "8.1", preview: true },
+      { version: "8.1" },
       { version: "8.0" },
       { version: "7.4" },
       { version: "7.3", unsupported: true },

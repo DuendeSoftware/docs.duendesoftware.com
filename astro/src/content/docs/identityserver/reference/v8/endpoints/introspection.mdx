@@ -1,7 +1,7 @@
 ---
 title: "Introspection Endpoint"
 description: "Documentation for the RFC 7662 compliant introspection endpoint used to validate reference tokens, JWTs, and refresh tokens."
-date: 2020-09-10T08:22:12+02:00
+date: 2026-12-02
 sidebar:
   label: Introspection
   order: 6
@@ -10,6 +10,8 @@ redirect_from:
   - /identityserver/v6/reference/endpoints/introspection/
   - /identityserver/reference/endpoints/introspection/
 ---
+
+import Version from "~/components/Version.astro";
 
 The introspection endpoint is an implementation of [RFC 7662](https://tools.ietf.org/html/rfc7662).
 
@@ -66,6 +68,11 @@ Unknown or expired tokens will be marked as inactive:
 ```
 
 An invalid request will return a 400, an unauthorized request 401.
+
+In IdentityServer 8.0.11 and later, a client that authenticates without a secret (`RequireClientSecret` is `false`) or
+an implicit-only client also gets a 401, even when the client would otherwise validate. Before 8.0.11, such a client
+was accepted and its credential check skipped, because the client secret validator itself never requires a credential
+for these client types.
 
 ## JWT Response from Introspection Endpoint :badge[v7.3]
 

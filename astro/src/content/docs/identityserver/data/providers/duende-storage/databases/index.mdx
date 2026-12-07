@@ -1,7 +1,7 @@
 ---
 title: "Databases Supported by Duende Storage"
 description: "Compare the databases Duende Storage supports and learn how registration, schema deployment and connection strings work across all of them"
-date: 2026-11-02
+date: 2026-12-04
 sidebar:
   label: "Overview"
   order: 1
@@ -54,9 +54,9 @@ Duende Storage separates two kinds of schema change:
 
 `IStorageInstanceSchema` gives you those migration operations for a storage instance:
 
-* `MigrateAsync()` creates the schema if it doesn't exist, upgrades it if it's behind, or does nothing if it's
-  already current. It then calls `VerifySchemaAsync` and throws an `InvalidOperationException` if verification finds
-  errors.
+* `MigrateAsync()` creates the schema if it doesn't exist, upgrades it if it's behind, or skips migration work if it's
+  already current. It verifies the schema structure in all cases and throws an `InvalidOperationException` if
+  verification finds errors, including when an already-current schema has drifted.
 * `CheckVersionAsync()` returns a `CheckSchemaVersionResult` with `CurrentVersion`, `RequiredVersion` and
   `IsCompatible`, so you can fail fast before `MigrateAsync` instead of
   discovering a mismatch at request time:
@@ -83,8 +83,11 @@ Duende Storage separates two kinds of schema change:
   * `CurrentVersion` greater than `RequiredVersion` means a newer version of Duende Storage already migrated the
     database. Upgrade the application to a version that expects the current schema instead of trying to downgrade
     the schema.
-* `VerifySchemaAsync()` checks that every table, index and other object the current schema version expects is
-  present, without changing anything.
+* `VerifySchemaAsync()` checks the database structure without changing it and returns a `SchemaVerificationResult`.
+  Check `IsValid` and `Errors` for discrepancies; unlike `MigrateAsync`, it does not throw because of those discrepancies.
+  Operational failures, such as a database connection failure, can still throw.
+  For a deployment-time check, use [`duende storage verify`](/identityserver/data/providers/duende-storage/duende-cli.md#storage-verify),
+  which also detects structural drift when the stored version number is already current.
 * `BuildMigrationScript(DatabaseSchemaVersion fromVersion)` returns the SQL for the given starting version without
   opening a database connection. Pass `DatabaseSchemaVersion.Zero` for the full script from an empty database.
 
@@ -99,40 +102,114 @@ complete registration and migration example.
 
 On SQL Server, PostgreSQL and SQLite, each version step runs inside a transaction, so a failed step rolls back and
 running the migration again resumes from the last completed version. On Oracle, DDL commits automatically, so a
-failed step can leave some objects already created; the migration scripts skip objects that already exist, so running
-the migration again is safe there too. This also applies when a migration fails because another process was
-migrating the same database at the same time. After migrating, Duende Storage verifies the schema and throws if
-verification finds a mismatch.
+failed step can leave some objects already created. The migration scripts skip objects that already exist, so running
+the migration again is safe there too. After migrating, Duende Storage verifies the schema and throws if verification
+finds a mismatch. This section covers retrying one migration after an interrupted run, such as a dropped connection.
+For several processes migrating at once, see the next section.
 
-### Concurrent Migrations
+### Run Migrations As A Deployment Step
 
-In production, migrate the schema with the [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate),
-as a single deployment step that runs before your application instances start, for example a pipeline step or a
-single Kubernetes Job that completes before the application rollout:
+:::caution[Never call MigrateAsync from application startup in a shared environment]
+Don't call `MigrateAsync` from your application's startup logic whenever more than one process can run against the
+same database, on any provider, including SQL Server. The migration scripts aren't guaranteed to be safe when several
+processes run them at the same time. Run migrations once, as a separate deployment step, before starting the
+application instances.
+:::
+
+A deployment step here means running the migration command once, from a machine or build agent that can reach the
+database, with a connection string allowed to change the schema, after you stop the old instances and before you
+start the new ones.
+
+In production, migrate the schema as a single deployment step that runs before your application instances start, for
+example a pipeline step or a single Kubernetes Job that completes before the application rollout. Use either:
+
+* the [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate) (`duende storage migrate`), or
+* your own command-line tool that calls `MigrateAsync`. This is useful when you want the migration step to use the
+  same storage registration and configuration as your application.
+
+A minimal migration tool registers the same storage as the application and migrates it once:
+
+```csharp
+// MigrateStorage/Program.cs
+using Duende.IdentityServer;
+using Duende.Storage.Schema;
+using Duende.Storage.Sqlite;
+using Microsoft.Extensions.Hosting;
+
+var builder = Host.CreateApplicationBuilder(args);
+
+builder.Services
+    .AddIdentityServer()
+    .AddStorage(storage =>
+        storage.AddSqlite(options =>
+            options.ConnectionString =
+                builder.Configuration.GetConnectionString("IdentityServer")
+                ?? throw new InvalidOperationException(
+                    "IdentityServer connection string is missing.")))
+    .AddConfigurationStorage()
+    .AddOperationalStorage();
+
+using var host = builder.Build();
+
+await host.Services
+    .GetRequiredService<IStorageInstanceSchema>()
+    .MigrateAsync(CancellationToken.None);
+```
+
+Run the tool once per deployment, before the application rollout. Like the CLI, it must not run in several processes
+at the same time.
+
+Deploying by hand to a single App Service or IIS host works the same way, without a pipeline or Kubernetes Job: stop
+the app, run `duende storage migrate` from a machine that can reach the database, then start the new version:
+
+```powershell title="Terminal"
+# 1. Stop the app (App Service: `az webapp stop`; IIS: stop the site or app pool).
+# 2. Migrate, from a machine with network access to the database.
+$env:DUENDE_STORAGE_CONNECTION_STRING = "..."
+duende storage migrate --provider mssql
+# 3. Start the app again (App Service: `az webapp start`; IIS: start the site or app pool).
+```
+
+Your own tool is also the place for data migrations that an upgrade needs on top of the schema migration, for example
+re-saving records so their indexed fields are rewritten. Run those after `MigrateAsync`, in the same deployment step,
+using the same admin services as the application, such as `IUserProfileAdmin`. The
+[8.0 to 8.1 upgrade guide](/identityserver/upgrades/v8_0-to-v8_1.md#re-indexing-existing-users-after-user-management-10)
+shows an example. Because it runs before the rollout, no instance serves traffic against data that hasn't been
+migrated yet.
+
+Whichever you use:
 
 * Grant schema-changing permissions only to that step. Your application doesn't need them.
 * At application startup, call `CheckVersionAsync` and wait, or fail readiness, until `IsCompatible` is `true`.
 
-:::caution[Calling MigrateAsync at startup is for local development only]
+An example pipeline, including a GitHub Actions example and exit-code gating, is in
+[Database Migrations In A CI/CD Pipeline](/identityserver/deployment/database-migrations.mdx).
+
 Calling `MigrateAsync` from the application at startup, as the
-[getting started](/identityserver/data/providers/duende-storage/getting-started.md) walkthrough does, is convenient for
-local development, but isn't recommended in production. When several instances start together during a scale-out or
-rolling deployment, they migrate the same database at the same time, and on every provider except SQL Server some of
-them fail to start.
-:::
+[getting started](/identityserver/data/providers/duende-storage/getting-started.md) walkthrough does, is convenient
+for local development and tests with a single process, for example SQLite in-memory tests. In production or any
+environment where more than one process can run against the same database, run migrations as a separate deployment
+step instead, because a scale-out or rolling deployment starts several instances together, and they would migrate
+the same database at the same time.
 
-If several processes do migrate the same database at the same time, what happens depends on the provider:
+### Upgrades That Change The Stored Data Format
 
-| Provider           | Concurrent `MigrateAsync` calls                                                                                                                                                                                                    |
-|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| SQL Server         | Serialized with an application lock. Instances wait for each other and skip steps that are already applied. An instance that waits longer than 60 seconds for the lock throws.                                                    |
-| PostgreSQL, SQLite | Not serialized. One instance completes the migration; the others typically throw (for example, a duplicate schema or column error) and their changes are rolled back.                                                            |
-| Oracle             | Not serialized. Instances can throw lock or concurrent-DDL errors such as `ORA-00054`, `ORA-14411` or `ORA-00001`. Because the migration scripts skip objects that already exist, running the migration again is safe. |
+Some upgrades change how Duende Storage or a feature built on it stores its records, for example by adding a new
+version of a stored record or a new schema version. After such an upgrade, instances on the previous version can't
+read records written by the new version, or can't run against the migrated schema at all, so a rolling upgrade, with
+old and new instances serving traffic against the same database at once, isn't possible. For those upgrades:
 
-On every provider, a migration that fails because another process migrated at the same time leaves the database in a
-consistent state, and running the migration again completes it. The cost is a failed startup, not a damaged database,
-but it is still a failed deployment, which the single CLI step above avoids.
+1. Back up the database.
+2. Stop every instance that uses it.
+3. Run the migrations.
+4. Start the instances on the new version.
 
+The [upgrade guide for each release](/identityserver/upgrades/index.md) says whether it changes the stored data format. Upgrading to IdentityServer 8.1
+does; see [No Rolling Upgrade](/identityserver/upgrades/v8_0-to-v8_1.md#deployment-no-rolling-upgrade).
+
+
+For the general rule for all releases, including Entity Framework stores and downgrades, see
+[Rolling Upgrades And Downgrades](/identityserver/upgrades/index.md#rolling-upgrades-and-downgrades).
 ## Keep Connection Strings Secret
 
 Don't commit connection strings or store them in plain configuration files. Options that keep secrets out of source
@@ -166,6 +243,9 @@ Duende Storage logs under categories that start with `Duende.Storage`. Log filte
 | SQL Server   | `Duende.Storage.MsSql`        |
 | PostgreSQL   | `Duende.Storage.PostgreSql`   |
 | Oracle       | `Duende.Storage.Oracle`       |
+
+Duende Storage 2.0 renamed the log categories of the database engines. Filters on a prefix such as
+`Duende.Storage.MsSql` keep working.
 
 ```json title="appsettings.json"
 {

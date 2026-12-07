@@ -61,7 +61,7 @@ POSTed form-urlencoded data containing all the same parameters that are accepted
 If you authenticate with a JWT client assertion (`private_key_jwt`), use the authorization server's issuer identifier
 as the only audience, as [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html) requires. Don't use the PAR endpoint
 URL. Set the `typ` header to `client-authentication+jwt` as well. IdentityServer still accepts the PAR endpoint URL as the
-audience until strict validation applies. See [Strict Audience Validation](/identityserver/tokens/client-authentication.md#strict-audience-validation).
+audience until strict validation applies. See [Strict Audience Validation](/identityserver/tokens/client-authentication.mdx#strict-audience-validation).
 
 The result of the PAR request is JSON containing an identifier (the `request_uri` property) and expiration information (
 the `expires_in` property). Clients then send that identifier to the authorize endpoint instead of the parameters that

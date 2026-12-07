@@ -1,7 +1,7 @@
 ---
 title: "Enabling User Management in IdentityServer"
 description: "How to add User Management to IdentityServer, including user storage, authentication flows, claims mapping, and role-based authorization."
-date: 2025-05-29
+date: 2026-12-04
 sidebar:
   label: IdentityServer Integration
   order: 3
@@ -12,8 +12,8 @@ redirect_from:
 import { Steps } from "@astrojs/starlight/components";
 import Version from "~/components/Version.astro";
 
-The `Duende.UserManagement.IdentityServer8` package is what you add to your IdentityServer project to enable User Management.
-It wires up user storage, authentication flows, and claims mapping through a single `AddUserManagement(...)` call on the IdentityServer builder.
+The User Management integration wires up user storage, authentication flows, and claims mapping through a single
+`AddUserManagement(...)` call on the IdentityServer builder.
 Under the hood, it registers an `IProfileService` implementation that maps user profile attributes to OIDC claims and emits role claims
 (both direct and transitive, deduplicated).
 
@@ -32,8 +32,9 @@ Once you have IdentityServer set up, adding User Management takes a single call 
     </Version>
     <Version since="8.1">
     ```bash title="Terminal"
-    dotnet add package Duende.UserManagement.IdentityServer8 --prerelease
+    dotnet add package Duende.IdentityServer
     ```
+    `Duende.IdentityServer` includes User Management.
     </Version>
 
 2. **Call `AddUserManagement(...)` on the IdentityServer builder**
@@ -41,10 +42,50 @@ Once you have IdentityServer set up, adding User Management takes a single call 
     The configure delegate is where you enable features and configure storage. This registers both the User Management
     services and the `UserManagementProfileService` implementation of `IProfileService`.
 
+    <Version until="8.1">
+
     ```csharp
     // Program.cs
     using Duende.IdentityServer;
     using Duende.Storage.PostgreSql;
+    using Npgsql;
+
+    builder.Services
+        .AddSingleton(new NpgsqlDataSourceBuilder(
+            builder.Configuration.GetConnectionString("pgsql")!).Build());
+
+    builder.Services
+        .AddIdentityServer(options =>
+        {
+            options.UserInteraction.LoginUrl = "/Account/Login";
+            options.UserInteraction.LogoutUrl = "/Account/Logout";
+        })
+        .AddInMemoryIdentityResources(Config.IdentityResources)
+        .AddInMemoryApiScopes(Config.ApiScopes)
+        .AddInMemoryClients(Config.Clients)
+        .AddUserManagement(options =>
+        {
+            options.AddPostgreSqlStore();
+            options.Authentication(configure =>
+            {
+                configure.UseSmtpOtpDispatcher(x => builder.Configuration.GetSection("Smtp").Bind(x));
+            });
+        });
+    ```
+
+    `options.AddPostgreSqlStore()` registers the database provider used by User Management. See
+    [Storage Configuration](/identityserver/identity/user-management/fundamentals/storage.mdx) for provider options.
+
+    </Version>
+
+    <Version since="8.1">
+
+    ```csharp
+    // Program.cs
+    using Duende.IdentityServer;
+    using Duende.Storage.PostgreSql;
+    using Duende.UserManagement;
+    using Duende.UserManagement.Authentication;
     using Npgsql;
 
     builder.Services
@@ -71,11 +112,8 @@ Once you have IdentityServer set up, adding User Management takes a single call 
     ```
 
     `AddStorage(...)` registers the database provider used by User Management.
-    <Version until="8.1">
-    See [Storage Configuration](/identityserver/identity/user-management/fundamentals/storage.mdx) for provider options.
-    </Version>
-    <Version since="8.1">
     `AddUserManagement(...)` maps its data to the default storage instance. See [Storage Configuration](/identityserver/identity/user-management/fundamentals/storage.mdx#using-a-dedicated-database-for-user-management) to use a separate database.
+
     </Version>
 
     :::tip
@@ -102,12 +140,12 @@ uses `context.AddRequestedClaims(claims)` internally, so IdentityServer's standa
 ## Fallback Behavior
 
 All User Management modules (profiles, authentication, membership) are registered automatically when you call `AddUserManagement(...)`. 
-The `UserManagementProfileService` constructor requires `IUserProfileAdmin`, `IUserAuthenticatorsAdmin`, and `IMembershipAdmin`. These are all registered by `AddUserManagement(...)`, so no additional configuration is needed in normal usage.
+The `UserManagementProfileService` constructor requires `IUserProfileAdmin`, `IUserAuthenticatorsAdmin`, and `IMembershipAdmin`. These are all registered by `AddUserManagement(...)`, so no additional configuration is needed in normal usage. <Version since="8.1" inline>In 8.1, `IUserAuthenticatorsAdmin` is a required constructor parameter: if it isn't registered, resolving `UserManagementProfileService` throws instead of falling back.</Version>
 
 If a module's services are not available in the service provider (for example, in testing scenarios with a partial setup):
 
 * **Profiles not available** (no `IUserProfileAdmin`): The profile service falls back to passing through the claims from the authentication session's subject principal. `IsActiveAsync` treats the user as always active. This matches the behavior of IdentityServer's built-in `DefaultProfileService`.
-* **Authenticators not available** (no `IUserAuthenticatorsAdmin`): The active-user check skips the authenticator requirement and only verifies that the profile exists.
+* **Authenticators not available** (no `IUserAuthenticatorsAdmin`): <Version until="8.1" inline>The active-user check skips the authenticator requirement and only verifies that the profile exists.</Version><Version since="8.1" inline>Not a supported scenario in 8.1: `IUserAuthenticatorsAdmin` is a required constructor parameter, so resolving `UserManagementProfileService` fails if it isn't registered, instead of falling back. `AddUserManagement(...)` always registers it.</Version>
 * **Membership not available** (no `IMembershipAdmin`): Role claim resolution is skipped entirely. No `role` claims are emitted.
 
 ## Subject ID Requirements
@@ -116,7 +154,17 @@ The `sub` claim in the token must be a non-empty string (up to 200 characters) t
 The `UserManagementProfileService` converts it using `UserSubjectId.TryCreate`. If parsing fails, no claims are issued and a warning
 is logged.
 
+<Version until="8.1">
+
 `IsActiveAsync` returns `true` when the user profile exists **and** the user has at least one registered authenticator (password, passkey, external login, or OTP address). A user whose profile exists but has no authenticators is treated as inactive, which causes IdentityServer to reject tokens for that user. Users who have been deleted or never existed also return `false`.
+
+</Version>
+
+<Version since="8.1">
+
+`IsActiveAsync` returns the user's active state, which you read and change with `IUserAdmin.TryGetIsActiveAsync` and `IUserAdmin.TrySetIsActiveAsync`. SCIM `active` maps to the same state. Authenticators don't affect it: a user without authenticators is still active. An inactive user can't sign in with any User Management authenticator, and IdentityServer rejects tokens for that user. Marking a user inactive doesn't end existing sessions. Users who have been deleted or never existed return `false`.
+
+</Version>
 
 <Version since="8.1">
 
@@ -139,17 +187,33 @@ admission checks if a space should only admit specific users.
 `UserManagementProfileService` is a public class with virtual methods you can override by subclassing it and registering your
 subclass with the service provider:
 
-* `FindUserAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize how the user profile is loaded.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
-* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile user, CancellationToken ct)` - override to customize how claims are built from the profile.
-* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken ct)` - override to customize how role claims are collected.
-* `IsUserActiveAsync(UserSubjectId subjectId, CancellationToken ct)` - override to customize the active-user check. The default implementation verifies that the user's profile exists and that at least one authenticator is registered. Return `false` to force IdentityServer to reject tokens for the user.
+<Version until="8.1">
 
-The `Logger` property is available to subclasses as a protected property:
+* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken cancellationToken)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken cancellationToken)` - override to customize how claims are built from the profile.
+* `IsActiveAsync(IsActiveContext context, CancellationToken cancellationToken)` - the public `IProfileService` entry point for the active-user check; override to intercept before the subject ID is parsed.
+* `IsUserActiveAsync(UserSubjectId subjectId, UserAuthenticators authenticators, CancellationToken cancellationToken)` - override to customize the active-user check. The default implementation returns `true` unconditionally; `IsActiveAsync` itself already requires `TryFindUserAuthenticatorsAsync` to find a `UserAuthenticators` record before calling this method, and reports the user inactive otherwise.
+* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user profile is loaded.
+* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user's authenticators are loaded.
+* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how role claims are collected.
 
-```csharp
-protected ILogger<UserManagementProfileService> Logger { get; }
-```
+</Version>
+
+<Version since="8.1">
+
+* `GetProfileDataAsync(ProfileDataRequestContext context, CancellationToken cancellationToken)` - the public `IProfileService` entry point; override to intercept before the subject ID is parsed.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to intercept profile loading after the subject ID is parsed but before the user profile is fetched.
+* `GetProfileDataAsync(ProfileDataRequestContext context, UserProfile profile, CancellationToken cancellationToken)` - override to customize how claims are built from the profile.
+* `IsActiveAsync(IsActiveContext context, CancellationToken cancellationToken)` - override to customize the active-user check. The default implementation reports the user's stored active state (`IUserAdmin.TryGetIsActiveAsync`); authenticators play no part. Return `context.IsActive = false` to force IdentityServer to reject tokens for the user.
+* `TryFindUserProfileAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user profile is loaded.
+* `TryFindUserAuthenticatorsAsync(UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how the user's authenticators are loaded.
+* `GetRoleClaimsAsync(ProfileDataRequestContext context, UserSubjectId subjectId, CancellationToken cancellationToken)` - override to customize how role claims are collected.
+
+There is no `IsUserActiveAsync` hook in 8.1. See
+[`UserManagementProfileService.IsUserActiveAsync` Removed](/identityserver/upgrades/v8_0-to-v8_1.md#usermanagementprofileserviceisuseractiveasync-removed).
+
+</Version>
 
 Register your subclass after calling `AddUserManagement(...)`:
 

@@ -15,7 +15,7 @@ When using reference tokens, Duende IdentityServer stores the contents of the to
 the [persisted grant](/identityserver/data/operational.md#grants) store and issues a unique identifier for this token
 back to the client. See [what gets cleaned up at logout](/identityserver/ui/logout/cleanup-overview.md) for details on when these tokens are removed.
 
-The consumer of the token must use the [introspection](/identityserver/reference/v8/endpoints/introspection.md) endpoint to
+The consumer of the token must use the [introspection](/identityserver/reference/v8/endpoints/introspection.mdx) endpoint to
 validate the token.
 
 ![reference tokens diagram](images/reference_tokens.svg)
@@ -55,7 +55,7 @@ access tokens).
 
 ## Trade-Offs: Immediate Revocation vs. Network Dependency
 
-Because the token's claims live in the persisted grant store rather than inside the token itself, an API cannot validate a reference token on its own. It must call IdentityServer's [introspection](/identityserver/reference/v8/endpoints/introspection.md) endpoint over the network to exchange the opaque handle for the token's claims and active status.
+Because the token's claims live in the persisted grant store rather than inside the token itself, an API cannot validate a reference token on its own. It must call IdentityServer's [introspection](/identityserver/reference/v8/endpoints/introspection.mdx) endpoint over the network to exchange the opaque handle for the token's claims and active status.
 
 This gives you a clear trade-off compared to self-contained JWT access tokens:
 

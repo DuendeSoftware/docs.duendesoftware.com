@@ -1,7 +1,7 @@
 ---
 title: "Multiple Storage Instances"
 description: "Route IdentityServer configuration, operational and other product data to separate Duende Storage databases"
-date: 2026-10-23
+date: 2026-12-04
 sidebar:
   label: "Multiple Instances"
   order: 15
@@ -35,6 +35,7 @@ that read and write it:
 | `AddOperationalStorage(...)`              | `operational`        | `StorageInstanceId.Default`                   |
 | `AddDynamicSchemas(...)`                  | `dynamic-schemas`    | `StorageInstanceId.Default`                   |
 | `AddUserManagement(...)` (User Management) | `user-management`   | `StorageInstanceId.Default`                   |
+| `AddSpaces(...)` (Spaces)                 | `spaces`             | `StorageInstanceId.Default`                   |
 
 Each category can be mapped to only one instance per application. Calling the same category's registration method twice
 with different instance IDs throws an `InvalidOperationException`, including when two different products (for example
@@ -102,8 +103,14 @@ app.UseIdentityServer();
 app.Run();
 ```
 
+:::note
+This sample migrates at startup for local development only. In production, run migrations as a separate deployment
+step. See
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
+:::
+
 Migrate every instance you register. `IStorageInstanceSchema.MigrateAsync` resolves the default instance only. Use
-`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, ct)` to resolve and migrate each named
+`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, cancellationToken)` to resolve and migrate each named
 instance, as shown above.
 
 ## Cross-Product Example: IdentityServer, User Management and Spaces
@@ -160,6 +167,11 @@ app.UseIdentityServer();
 app.Run();
 ```
 
+:::note
+This sample migrates at startup for local development only. See the note above about running migrations as a
+separate deployment step.
+:::
+
 `AddUserManagement(storageInstanceId, configure)` maps the `user-management` category the same way
 `AddConfigurationStorage(storageInstanceId)` maps `configuration`. When [Spaces](/identityserver/spaces/index.mdx) is
 enabled, every category still resolves to its mapped instance first, then to the resolved space's storage pool within
@@ -182,6 +194,6 @@ bring its data into scope for both.
 
 Each storage instance has its own schema and is migrated independently. Running `IStorageInstanceSchema.MigrateAsync` only
 migrates the default instance. Resolve and migrate every other instance explicitly with
-`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, ct)`, as shown in the examples above. The
+`IStorageInstanceSchemaFactory.GetStorageInstanceSchema(storageInstanceId, cancellationToken)`, as shown in the examples above. The
 [Duende CLI](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate) migrates one
 connection string at a time, so run it once per instance's connection string in a multi-instance deployment.

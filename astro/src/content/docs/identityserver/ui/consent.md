@@ -15,7 +15,7 @@ During an authorization request, if user consent is required the browser will be
 
 :::note
 You can configure the consent requirement per client. By default, no consent is required, but this setting can be
-changed via the `RequireConsent` [setting](/identityserver/reference/v8/models/client.md#consent-screen).
+changed via the `RequireConsent` [setting](/identityserver/reference/v8/models/client.mdx#consent-screen).
 :::
 
 Consent is used to allow an end user to grant a client access to [resources](/identityserver/fundamentals/resources/index.md).

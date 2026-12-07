@@ -1,7 +1,7 @@
 ---
 title: "Oracle"
 description: "Install, register and configure Duende Storage with Oracle Database"
-date: 2026-10-23
+date: 2026-12-04
 sidebar:
   label: "Oracle"
   order: 30
@@ -11,7 +11,7 @@ sidebar:
 
 ```bash
 # Terminal
-dotnet add package Duende.Storage.Oracle --prerelease
+dotnet add package Duende.Storage.Oracle
 ```
 
 The package is available from the
@@ -168,6 +168,16 @@ duende storage migrate --provider oracle --schema IDENTITYSERVER
 Without `--schema`, the CLI migrates into the connecting user's current schema. See the
 [Duende CLI reference](/identityserver/data/providers/duende-storage/duende-cli.md#storage-migrate) for all options.
 
+The account you migrate with needs `EXECUTE` on `SYS.DBMS_LOCK`, which a typical Oracle user doesn't have by
+default. This is only needed when the schema is behind and the migration has to apply scripts; migrating an
+already-current schema never takes the lock and doesn't need the grant. Without it, migrating a behind schema fails
+with an error telling you to run this, connected as a privileged (DBA) user:
+
+```sql
+-- SQL
+GRANT EXECUTE ON SYS.DBMS_LOCK TO <user>;
+```
+
 ## Create and Upgrade the Schema Without the CLI
 
 If you can't run the Duende CLI in your deployment environment, deploy the Oracle schema with custom code instead,
@@ -276,18 +286,14 @@ With `SchemaName` set, as in the example above, the script's statements are sche
 schema. With `SchemaName` unset, the script's statements are unqualified, so the DBA must run it while connected
 *as* the owning user, or the objects land in the wrong schema.
 
-There's no migration lock on Oracle. When several processes migrate the same database at the same time, some can fail
-with `ORA-00054` (resource busy), `ORA-14411` (concurrent DDL) or `ORA-00001` (unique constraint on the schema
-version table). The migration scripts skip objects that already exist, so running the migration again completes it.
-In production, migrate with the Duende CLI, or a DBA-reviewed script as shown above, as a single deployment step before
+Don't run migrations from several processes at the same time: concurrent migration isn't a supported pattern. In
+production, migrate with the Duende CLI, or a DBA-reviewed script as shown above, as a single deployment step before
 your app instances start, as described in
-[Concurrent Migrations](/identityserver/data/providers/duende-storage/databases/index.mdx#concurrent-migrations).
+[Run Migrations As A Deployment Step](/identityserver/data/providers/duende-storage/databases/index.mdx#run-migrations-as-a-deployment-step).
 
 ## Provider Notes
 
 * Duende Storage requires Oracle Database 12c or later.
-* Every connection runs `ALTER SESSION SET NLS_COMP=LINGUISTIC NLS_SORT=BINARY_CI`, so text comparisons (including
-  lookups by key) are case-insensitive.
 * GUIDs are stored as `RAW(16)`, in canonical big-endian byte order. This differs from ODP.NET's default
   `Guid.ToByteArray()` layout, which is mixed-endian. It matters only if you query the Oracle tables directly with
   raw SQL instead of through Duende Storage's stores.

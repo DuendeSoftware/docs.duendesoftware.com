@@ -1,7 +1,7 @@
 ---
 title: OTP Authentication Flow
 description: "Implement one-time password (OTP) authentication in Duende User Management, including code generation, delivery, verification, and auto-registration."
-date: 2026-05-19
+date: 2026-12-04
 sidebar:
   label: OTP Authentication
   order: 2
@@ -92,7 +92,7 @@ sequenceDiagram
 public interface IOtpAuthenticator
 {
     // Verify an OTP code; returns an OtpAuthenticationResult discriminated union
-    Task<OtpAuthenticationResult> TryAuthenticateAsync(PlainTextOtp otp, OtpToken token, CancellationToken ct);
+    Task<OtpAuthenticationResult> TryAuthenticateAsync(PlainTextOtp otp, OtpToken token, CancellationToken cancellationToken);
 }
 ```
 
@@ -108,7 +108,7 @@ public interface IOtpAuthenticator
 public interface IOtpSender
 {
     // Generate and send an OTP code to the given address
-    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, CancellationToken ct);
+    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, CancellationToken cancellationToken);
 }
 ```
 
@@ -190,15 +190,15 @@ public abstract record SendOtpResult
 public interface IUserAuthenticatorsSelfService
 {
     // Look up a user by their subject ID
-    Task<UserAuthenticators?> TryGetAsync(UserSubjectId subjectId, CancellationToken ct);
+    Task<UserAuthenticators?> TryGetAsync(UserSubjectId subjectId, CancellationToken cancellationToken);
 
     // OTP address management
-    Task<bool> TryAddOtpAddressAsync(UserSubjectId subjectId, PlainTextOtp otp, OtpToken token, CancellationToken ct);
-    Task<bool> TryRemoveOtpAddressAsync(UserSubjectId subjectId, OtpAddress address, CancellationToken ct);
+    Task<bool> TryAddOtpAddressAsync(UserSubjectId subjectId, PlainTextOtp otp, OtpToken token, CancellationToken cancellationToken);
+    Task<bool> TryRemoveOtpAddressAsync(UserSubjectId subjectId, OtpAddress address, CancellationToken cancellationToken);
 }
 ```
 
-`TryAddOtpAddressAsync` verifies the OTP before persisting the address. The caller must first send an OTP using `IOtpSender.SendOtpAsync`, then pass the OTP code and token back for verification. This ensures the user actually controls the address being added.
+`TryAddOtpAddressAsync` verifies the OTP before persisting the address. The caller must first send an OTP using `IOtpSender.TrySendOtpAsync`, then pass the OTP code and token back for verification. This ensures the user actually controls the address being added.
 
 ## Configuration
 
@@ -237,7 +237,7 @@ public interface IOtpDispatcher
 {
     bool CanDispatch(OtpAddress address);
 
-    Task DispatchAsync(OtpAddress address, PlainTextOtp otp, TimeSpan expiresAfter, Ct ct);
+    Task DispatchAsync(OtpAddress address, PlainTextOtp otp, TimeSpan expiresAfter, CancellationToken cancellationToken);
 }
 ```
 
@@ -264,7 +264,7 @@ builder.Services
 ```csharp
 public interface IOtpSender
 {
-    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, Ct ct);
+    Task<SendOtpResult> TrySendOtpAsync(OtpAddress address, CancellationToken cancellationToken);
 }
 ```
 
@@ -274,7 +274,8 @@ The following examples show common OTP workflows using Razor Pages and Duende Us
 
 ### Basic OTP Login
 
-The following example shows a two-step OTP login using Razor Pages. Inject `IOtpAuthenticator` into your page model.
+The following example shows a two-step OTP login using Razor Pages. Inject both `IOtpSender` and `IOtpAuthenticator`
+into your page model: `otpSender` sends the OTP, and `otpAuthenticator` verifies it.
 
 <Steps>
 1. **Send the OTP:**
@@ -287,7 +288,7 @@ The following example shows a two-step OTP login using Razor Pages. Inject `IOtp
 
        var address = new OtpAddress(OtpChannel.Email, emailAddress);
 
-       var result = await otpAuthenticator.SendOtpAsync(
+       var result = await otpSender.TrySendOtpAsync(
             address,
             HttpContext.RequestAborted);
 
@@ -389,10 +390,10 @@ To replace an address (e.g., after an email change), remove the old address and 
 
 ### Handling Rate Limiting
 
-User Management enforces a minimum interval between OTP sends. When sending is blocked, `SendOtpAsync` returns a `SendOtpResult.Blocked` that indicates when the user may request a new code:
+User Management enforces a minimum interval between OTP sends. When sending is blocked, `TrySendOtpAsync` returns a `SendOtpResult.Blocked` that indicates when the user may request a new code:
 
 ```csharp
-var result = await otpAuthenticator.SendOtpAsync(address, HttpContext.RequestAborted);
+var result = await otpSender.TrySendOtpAsync(address, HttpContext.RequestAborted);
 
 switch (result)
 {
