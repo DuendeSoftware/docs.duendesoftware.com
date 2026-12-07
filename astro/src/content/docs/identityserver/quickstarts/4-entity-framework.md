@@ -151,13 +151,14 @@ dotnet add package Microsoft.EntityFrameworkCore.Design
 The Entity Framework CLI internally starts up `IdentityServer` for a short time in order
 to read your database configuration. After it has read the configuration, it shuts
 `IdentityServer` down by throwing a `HostAbortedException` exception. We expect this
-exception to be unhandled and therefore stop `IdentityServer`. Since it is expected, you
-do not need to log it as a fatal error. Update the error logging code in
-`src/IdentityServer/Program.cs` as follows:
+exception to be unhandled and therefore stop `IdentityServer`. Since it is expected, it
+should not be logged as a fatal error. The current `duende-is-empty` template already takes care
+of this in `src/IdentityServer/Program.cs`. If your catch clause does not exclude
+`HostAbortedException` (for example, when using the Quickstart 3 reference implementation),
+update it to match the example below; otherwise, no change is needed:
 
 ```csharp
-// See https://github.com/dotnet/runtime/issues/60600 re StopTheHostException
-catch (Exception ex) when (ex.GetType().Name is not "StopTheHostException")
+catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Unhandled exception");
 }
