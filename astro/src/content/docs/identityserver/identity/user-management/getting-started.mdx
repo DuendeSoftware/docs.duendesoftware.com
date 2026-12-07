@@ -402,8 +402,7 @@ separate step before application instances start in production.
     
     using (var scope = app.Services.CreateScope())
     {
-        var schemaFactory = scope.ServiceProvider.GetRequiredService<IStorageInstanceSchemaFactory>();
-        var schema = await schemaFactory.GetStorageInstanceSchema(CancellationToken.None);
+        var schema = scope.ServiceProvider.GetRequiredService<IStorageInstanceSchema>();
         await schema.MigrateAsync(CancellationToken.None);
     }
     
@@ -475,8 +474,7 @@ separate step before application instances start in production.
     
     using (var scope = app.Services.CreateScope())
     {
-        var schemaFactory = scope.ServiceProvider.GetRequiredService<IStorageInstanceSchemaFactory>();
-        var schema = await schemaFactory.GetStorageInstanceSchema(CancellationToken.None);
+        var schema = scope.ServiceProvider.GetRequiredService<IStorageInstanceSchema>();
         await schema.MigrateAsync(CancellationToken.None);
     }
     
@@ -547,7 +545,7 @@ to use a separate database.
 * The database migration runs at startup using `IDatabaseSchema.MigrateAsync`. This creates the SQLite file and schema on first run.
 </Version>
 <Version since="8.1">
-* The database migration runs at startup using `IStorageInstanceSchemaFactory.GetStorageInstanceSchema` and `IStorageInstanceSchema.MigrateAsync`. This creates the SQLite file and schema on first run.
+* The database migration runs at startup using `IStorageInstanceSchema.MigrateAsync`. This creates the SQLite file and schema on first run.
 </Version>
 
 :::tip
