@@ -166,6 +166,9 @@ var invoiceApi = new ApiResource("invoice", "Invoice API")
 Make sure that you have configured your IdentityServer for the required signing algorithm. See [here](/identityserver/fundamentals/key-management.mdx) for more details.
 :::
 
+You can use the same setting to move APIs to post-quantum ML-DSA signed access tokens one at a time. See
+[Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
+
 ### Resource Isolation
 
 See [Resource Isolation](/identityserver/fundamentals/resources/isolation.md) for more details on how to use the `resource` parameter to request a token with scopes for a specific resource.

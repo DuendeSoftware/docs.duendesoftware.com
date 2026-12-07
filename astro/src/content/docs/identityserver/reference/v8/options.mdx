@@ -598,6 +598,12 @@ Settings that control the allowed length of various protocol parameters, such as
 
   Max length for login_hint_token. Defaults to 4000.
 
+:::note
+Tokens signed with post-quantum ML-DSA are larger than 4000 characters. If you sign ID tokens or login hint tokens
+with ML-DSA, raise `IdTokenHint` and `LoginHintToken`. See
+[Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md#plan-for-larger-tokens).
+:::
+
 - **`AuthenticationRequestId`**
   Max length for auth_req_id. Defaults to 100.
 

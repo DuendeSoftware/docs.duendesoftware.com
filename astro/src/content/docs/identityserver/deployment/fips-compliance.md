@@ -74,6 +74,11 @@ builder.Services.AddIdentityServer(options =>
 
 You can also configure which signing algorithms it uses with `KeyManagement.SigningAlgorithms`, or manage keys yourself.
 
+If you're planning ahead for post-quantum requirements, ML-DSA is approved under
+[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final). Read
+[post-quantum cryptography](/identityserver/deployment/post-quantum-cryptography.md) to learn what it takes to sign
+tokens with ML-DSA in IdentityServer.
+
 ### 3. Protect your signing keys
 
 Keep private signing keys in a module that is FIPS 140-3 validated, such as a hardware security module (HSM) or a

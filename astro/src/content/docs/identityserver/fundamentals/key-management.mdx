@@ -246,6 +246,11 @@ options.KeyManagement.SigningAlgorithms = new[]
 ```
 
 :::note
+Automatic key management supports RSA (`RS*`, `PS*`) and ECDSA (`ES*`) algorithms. For post-quantum ML-DSA keys, see
+[Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
+:::
+
+:::note
 When you register multiple signing algorithms, the first in the list will be the
 default used for signing tokens. Client and API resource definitions both have
 an `AllowedTokenSigningAlgorithm` property to override the default on a per
