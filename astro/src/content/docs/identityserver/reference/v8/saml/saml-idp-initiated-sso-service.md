@@ -59,6 +59,7 @@ Default implementation of `IIdpInitiatedSsoService`. Validates the target SP, ge
 * the SP exists, is enabled, and has `AllowIdpInitiated` set;
 * an ACS URL is available (the default one, or the first) and it's an absolute URL;
 * the user is authenticated;
+* the user is active: [`IProfileService.IsActiveAsync`](/identityserver/reference/v8/services/profile-service.md) sets `IsActive` to `true` (starting with IdentityServer 8.0.12);
 * the relay state is no longer than `SamlOptions.MaxRelayStateLength` bytes (UTF-8, default 80);
 * the SP's resources resolve through [`ISamlResourceResolver`](/identityserver/reference/v8/saml/saml-resource-resolver.md).
 

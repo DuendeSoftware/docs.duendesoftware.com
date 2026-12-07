@@ -62,6 +62,9 @@ to verify the user's account is still active. If `IsActiveAsync` sets `IsActive`
 This check runs on every SSO request, including when the user already has an active session. You can use it to block access
 for disabled or locked accounts without waiting for the session to expire.
 
+Starting with IdentityServer 8.0.12, IdentityServer also runs this check on the [Sign-in Callback endpoint](#sign-in-callback-endpoint),
+where it redirects an inactive user to the login page, and in [IdP-initiated SSO](/identityserver/reference/v8/saml/saml-idp-initiated-sso-service.md).
+
 ## Sign-in Callback Endpoint
 
 **Path**: `/Saml2/SSO/Callback`  
