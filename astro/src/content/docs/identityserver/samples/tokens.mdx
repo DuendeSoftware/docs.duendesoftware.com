@@ -1,6 +1,6 @@
 ---
 title: "Requesting tokens"
-description: "Code samples demonstrating IdentityServer token features, including OAuth Token Exchange extension grants and Personal Access Tokens (PAT) for APIs."
+description: "Code samples demonstrating IdentityServer token features, including OAuth Token Exchange extension grants, Personal Access Tokens (PAT) for APIs, and post-quantum (ML-DSA) token signing."
 sidebar:
   order: 30
 redirect_from:
@@ -15,7 +15,7 @@ redirect_from:
 
 import { LinkCard } from "@astrojs/starlight/components";
 
-This section contains a collection of samples demonstrating Duende IdentityServer token-related features..
+This section contains a collection of samples demonstrating Duende IdentityServer token-related features.
 
 ### Extension grants And Token Exchange
 
@@ -42,5 +42,20 @@ sample also contains an API that accepts both JWT and reference tokens.
   description="GitHub Repository for the Personal Access Tokens (PAT) Sample"
   href="https://github.com/DuendeSoftware/Samples/tree/main/IdentityServer/v8/PAT"
   title="Personal Access Tokens (PAT) Sample"
+  target="_blank"
+/>
+### Post-Quantum Token Signing (ML-DSA)
+
+This sample signs access tokens with ML-DSA-65, the post-quantum signature algorithm standardized in
+[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and defined for JWTs in [RFC 9964](https://www.rfc-editor.org/info/rfc9964).
+One API resource requires ML-DSA signed access tokens with `AllowedAccessTokenSigningAlgorithms`, while another
+keeps receiving RS256 tokens. The ML-DSA keys are static keys loaded from configuration and rotated by hand, and they are
+published in the JWKS as `AKP` keys. The RS256 key still comes from [automatic key management](/identityserver/fundamentals/key-management.md).
+
+
+<LinkCard
+  description="GitHub Repository for the Post-Quantum Token Signing Sample"
+  href="https://github.com/DuendeSoftware/Samples/tree/main/IdentityServer/v8/PostQuantum"
+  title="Post-Quantum Token Signing (ML-DSA) Sample"
   target="_blank"
 />
