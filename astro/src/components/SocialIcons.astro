@@ -1,14 +1,18 @@
 ---
 import Default from "@astrojs/starlight/components/SocialIcons.astro";
+import { Icon } from "@astrojs/starlight/components";
 ---
 
 <a class="site-link" href="https://duendesoftware.com/">
-  duendesoftware.com<span aria-hidden="true">&nbsp;↗</span>
+  duendesoftware.com<Icon name="external" size="0.8125rem" />
 </a>
 <Default />
 
 <style>
   .site-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     color: var(--sl-color-white);
     font-size: var(--sl-text-sm);
     font-weight: 600;
