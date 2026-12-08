@@ -35,7 +35,7 @@ const href = resolved
 				<p class="cross-promo__heading" id={headingId}>{resolved.promo.heading}</p>
 				<p class="cross-promo__body" id={bodyId}>{resolved.promo.body}</p>
 			</div>
-			<DuendeButton type="primary" size="small" color="auto" href={href} aria-describedby={bodyId}>
+			<DuendeButton type="primary" size="small" color="auto" wrap href={href} aria-describedby={bodyId}>
 				{resolved.promo.cta}<span class="sr-only"> (duendesoftware.com)</span>
 			</DuendeButton>
 		</div>
@@ -97,6 +97,20 @@ const href = resolved
 	.cross-promo--sidebar .cross-promo__body {
 		font-size: 0.9375rem;
 		line-height: 1.45;
+	}
+	/* Starlight caps the right sidebar at 25% of the content area, so just above 72rem
+	   the card can be ~180px wide. Tighten padding there so CTA words fit without breaking. */
+	.cross-promo--sidebar {
+		container-type: inline-size;
+	}
+	@container (max-width: 15rem) {
+		.cross-promo--sidebar .cross-promo__inner {
+			padding: 1rem;
+		}
+		.cross-promo--sidebar :global(.duende-btn) {
+			padding-inline-start: 12px;
+			gap: 6px;
+		}
 	}
 
 	/* compact (mobile menu) */

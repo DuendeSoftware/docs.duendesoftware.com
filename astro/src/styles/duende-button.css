@@ -46,6 +46,24 @@
   height: 44px;
   padding: 10px 8px 10px 16px;
 }
+/* Opt-in: never wider than the container; the label wraps and the button grows. */
+.duende-btn.duende-btn--wrap {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+.duende-btn--wrap.duende-btn--small {
+  min-height: 32px;
+}
+.duende-btn--wrap.duende-btn--large {
+  min-height: 44px;
+}
+.duende-btn--wrap .duende-btn__label {
+  min-width: 0;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
 
 /* ---- Tokens: Primary ---- */
 .duende-btn--primary.duende-btn--on-light,

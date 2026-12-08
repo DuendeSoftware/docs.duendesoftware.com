@@ -4,15 +4,41 @@ interface Props {
 	type?: 'primary' | 'secondary';
 	size?: 'small' | 'large';
 	color?: 'on-light' | 'on-dark' | 'on-color' | 'auto';
+	/** Let the label wrap and the button grow taller when its container is narrower than the label. */
+	wrap?: boolean;
+	/**
+	 * Render the disabled state. The `href` is dropped so the link can't be focused
+	 * or activated by keyboard or pointer; `aria-disabled` + `role="link"` keep it
+	 * announced as a disabled link.
+	 */
+	disabled?: boolean;
 	class?: string;
 	[key: string]: unknown;
 }
-const { href, type = 'primary', size = 'small', color = 'auto', class: className, ...rest } = Astro.props;
+const {
+	href,
+	type = 'primary',
+	size = 'small',
+	color = 'auto',
+	wrap = false,
+	disabled = false,
+	class: className,
+	...rest
+} = Astro.props;
 ---
 
 <a
-	href={href}
-	class:list={['duende-btn', `duende-btn--${type}`, `duende-btn--${size}`, `duende-btn--${color}`, className]}
+	href={disabled ? undefined : href}
+	role={disabled ? 'link' : undefined}
+	aria-disabled={disabled ? 'true' : undefined}
+	class:list={[
+		'duende-btn',
+		`duende-btn--${type}`,
+		`duende-btn--${size}`,
+		`duende-btn--${color}`,
+		{ 'duende-btn--wrap': wrap },
+		className,
+	]}
 	{...rest}
 >
 	<span class="duende-btn__label"><slot /></span>
