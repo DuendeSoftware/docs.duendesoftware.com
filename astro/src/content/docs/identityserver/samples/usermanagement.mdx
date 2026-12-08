@@ -10,7 +10,12 @@ import { LinkCard } from "@astrojs/starlight/components";
 import Version from "~/components/Version.astro";
 
 This section contains a sample demonstrating [Duende User Management](/identityserver/identity/user-management/index.mdx) with IdentityServer.
+<Version until="8.1">
 User Management is a user store and authentication platform that ships as a NuGet package and replaces ASP.NET Identity for IdentityServer scenarios.
+</Version>
+<Version since="8.1">
+User Management is a user store and authentication platform that ships as part of `Duende.IdentityServer` and replaces ASP.NET Identity for IdentityServer scenarios.
+</Version>
 
 ### User Management Getting Started Sample
 
