@@ -72,17 +72,19 @@ const href = resolved
 		margin: 0;
 	}
 
-	/* sidebar */
+	/* sidebar: no gradient frame. The sidebar is fixed in view while reading, so the card
+	   stays quiet: plain surface + hairline border. Inline/compact keep the gradient. */
 	.cross-promo--sidebar {
-		/* Thin gradient frame; outer radius = inner radius + padding keeps corners concentric. */
-		padding: 0.5rem;
-		border-radius: 1.5rem;
+		padding: 0;
+		background: none;
+		border-radius: 1rem;
 	}
 	.cross-promo--sidebar .cross-promo__inner {
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 1rem;
 		padding: 1.25rem;
+		border: 1px solid var(--sl-color-gray-5);
 		border-radius: 1rem;
 	}
 	.cross-promo--sidebar .cross-promo__text {
