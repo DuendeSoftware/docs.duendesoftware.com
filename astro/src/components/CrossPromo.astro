@@ -1,0 +1,173 @@
+---
+import DuendeButton from './DuendeButton.astro';
+import { buildMarketingUrl, resolvePromo, type PromoKey } from '../data/promos';
+
+interface Props {
+	filePath?: string;
+	override?: PromoKey | false;
+	variant?: 'sidebar' | 'compact' | 'inline';
+}
+
+const { filePath, override, variant = 'sidebar' } = Astro.props;
+const resolved = resolvePromo(filePath, override);
+const mediumByVariant = { sidebar: 'sidebar', compact: 'menu', inline: 'inline' } as const;
+const uid = `cp-${variant}`;
+const headingId = `${uid}-h`;
+const bodyId = `${uid}-b`;
+const href = resolved
+	? buildMarketingUrl(resolved.promo.path, {
+			medium: mediumByVariant[variant],
+			campaign: resolved.key,
+			content: resolved.section,
+		})
+	: '';
+---
+
+{resolved && (
+	<aside
+		class={`cross-promo cross-promo--${variant}`}
+		aria-labelledby={headingId}
+		data-promo={resolved.key}
+		data-pagefind-ignore
+	>
+		<div class="cross-promo__inner">
+			<div class="cross-promo__text">
+				<p class="cross-promo__heading" id={headingId}>{resolved.promo.heading}</p>
+				<p class="cross-promo__body" id={bodyId}>{resolved.promo.body}</p>
+			</div>
+			<DuendeButton type="primary" size="small" color="auto" href={href} aria-describedby={bodyId}>
+				{resolved.promo.cta}<span class="sr-only"> (duendesoftware.com)</span>
+			</DuendeButton>
+		</div>
+	</aside>
+)}
+
+<style>
+	.cross-promo {
+		box-sizing: border-box;
+		width: 100%;
+		background:
+			linear-gradient(var(--promo-frame-overlay), var(--promo-frame-overlay)),
+			var(--promo-frame);
+	}
+	.cross-promo__inner {
+		background: var(--promo-surface);
+		border: 1px solid var(--promo-border);
+		display: flex;
+	}
+	.cross-promo__text {
+		display: flex;
+		flex-direction: column;
+	}
+	.cross-promo__heading {
+		font-family: var(--font-gt-canon, inherit);
+		font-weight: 600;
+		color: var(--promo-heading);
+		margin: 0;
+	}
+	.cross-promo__body {
+		font-family: var(--font-funnel-sans, inherit);
+		font-weight: 400;
+		color: var(--promo-text);
+		margin: 0;
+	}
+
+	/* sidebar */
+	.cross-promo--sidebar {
+		/* Thin gradient frame; outer radius = inner radius + padding keeps corners concentric. */
+		padding: 0.5rem;
+		border-radius: 1.5rem;
+	}
+	.cross-promo--sidebar .cross-promo__inner {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1rem;
+		padding: 1.25rem;
+		border-radius: 1rem;
+	}
+	.cross-promo--sidebar .cross-promo__text {
+		gap: 0.5rem;
+	}
+	.cross-promo--sidebar .cross-promo__heading {
+		font-size: 1.125rem;
+		line-height: 1.2;
+	}
+	.cross-promo--sidebar .cross-promo__body {
+		font-size: 0.9375rem;
+		line-height: 1.45;
+	}
+
+	/* compact (mobile menu) */
+	.cross-promo--compact {
+		padding: 0.5rem;
+		border-radius: 1rem;
+		margin-bottom: 1rem;
+	}
+	.cross-promo--compact .cross-promo__inner {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.75rem;
+		padding: 1rem;
+		border-radius: 0.75rem;
+	}
+	.cross-promo--compact .cross-promo__text {
+		gap: 0.25rem;
+	}
+	.cross-promo--compact .cross-promo__heading {
+		font-size: 1rem;
+		line-height: 1.2;
+	}
+	.cross-promo--compact .cross-promo__body {
+		font-size: 0.875rem;
+		line-height: 1.4;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+
+	/* inline (end of article, below lg) */
+	.cross-promo--inline {
+		container-type: inline-size;
+		padding: 0.75rem;
+		border-radius: 1.25rem;
+		margin-top: 2rem;
+	}
+	.cross-promo--inline .cross-promo__inner {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.5rem;
+		padding: 1.25rem 1.5rem;
+		border-radius: 1rem;
+	}
+	.cross-promo--inline .cross-promo__text {
+		gap: 0.5rem;
+	}
+	.cross-promo--inline .cross-promo__heading {
+		font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+		line-height: 1.2;
+	}
+	.cross-promo--inline .cross-promo__body {
+		font-size: 1rem;
+		line-height: 1.45;
+	}
+	@container (max-width: 32rem) {
+		.cross-promo--inline .cross-promo__inner {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 1rem;
+		}
+	}
+	@media (min-width: 72rem) {
+		.cross-promo--inline {
+			display: none;
+		}
+	}
+	@media print {
+		.cross-promo--inline {
+			display: none;
+		}
+	}
+</style>

@@ -1,9 +1,10 @@
 import { defineCollection } from 'astro:content'
 import { z } from 'astro/zod'
-import {docsLoader} from '@astrojs/starlight/loaders';
-import {docsSchema} from '@astrojs/starlight/schema';
+import {docsLoader, i18nLoader} from '@astrojs/starlight/loaders';
+import {docsSchema, i18nSchema} from '@astrojs/starlight/schema';
 import {autoSidebarLoader} from 'starlight-auto-sidebar/loader';
 import {MetadataSchema} from 'starlight-auto-sidebar/schema';
+import {PROMO_KEYS} from './data/promos';
 
 const ver = z.string().regex(/^\d+\.\d+$/, {
 	error: (i) => `versions value must be "major.minor" (e.g. "8.0"), got "${i.input}"`,
@@ -17,6 +18,8 @@ export const collections = {
 			extend: z.object({
 				versions,
 				preview: z.boolean().optional(),
+				/** Omit to use the section default, set a key to force a promo, or `false` to hide it on every surface. */
+				promo: z.union([z.enum(PROMO_KEYS), z.literal(false)]).optional(),
 				giscus: z.boolean().optional().default(true),
 				redirect_from: z.array(z.string()).optional().default([]).or(z.string()),
 			})
@@ -25,5 +28,7 @@ export const collections = {
 	autoSidebar: defineCollection({
 		loader: autoSidebarLoader(),
 		schema: MetadataSchema.extend({versions}),
-	})
+	}),
+	// UI string overrides (e.g. "On this page" → "Contents"). See src/content/i18n/en.json.
+	i18n: defineCollection({ loader: i18nLoader(), schema: i18nSchema() }),
 };

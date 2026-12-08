@@ -181,7 +181,11 @@ export default defineConfig({
       maxAgeDays: isDev ? 10 : 0,
     }),
     starlight({
-      customCss: ["./src/styles/custom.css"],
+      customCss: [
+        "./src/styles/custom.css",
+        "./src/styles/promo-tokens.css",
+        "./src/styles/duende-button.css",
+      ],
       routeMiddleware: [
         "./src/plugins/search-topic-middleware.ts",
         "./src/plugins/version-middleware.ts",
@@ -360,6 +364,7 @@ export default defineConfig({
         PageTitle: "./src/components/PageTitle.astro",
         Hero: "./src/components/Hero.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
+        MobileMenuFooter: "./src/components/MobileMenuFooter.astro",
       },
     }),
     redirectFrom({

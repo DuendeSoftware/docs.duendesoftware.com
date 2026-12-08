@@ -1,22 +1,46 @@
 ---
 import Default from "@astrojs/starlight/components/SocialIcons.astro";
+import DuendeButton from "./DuendeButton.astro";
+import { buildMarketingUrl } from "../data/promos";
+
+const pricingHref = buildMarketingUrl("/pricing", { medium: "nav", campaign: "pricing" });
+const salesHref = buildMarketingUrl("/contact/sales", { medium: "nav", campaign: "contact-sales" });
 ---
 
-<a class="site-link" href="https://duendesoftware.com/">
-  duendesoftware.com<span aria-hidden="true">&nbsp;↗</span>
-</a>
+<nav aria-label="Duende Software" class="site-cta">
+  <a class="nav-pricing" href={pricingHref}>Pricing</a>
+  <DuendeButton href={salesHref} type="primary" size="small" color="auto">Contact sales</DuendeButton>
+</nav>
 <Default />
 
 <style>
-  .site-link {
+  .site-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+  }
+  .nav-pricing {
     color: var(--sl-color-white);
     font-size: var(--sl-text-sm);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
   }
-  .site-link:hover {
+  .nav-pricing:hover {
     color: var(--sl-color-text-accent);
     text-decoration: underline;
+  }
+  /* Hide Pricing only in the header (not the mobile drawer) when crowded. */
+  @media (max-width: 71.99rem) {
+    :global(header) .site-cta .nav-pricing {
+      display: none;
+    }
+  }
+  /* Mobile drawer only: Pricing + button on one row, icons wrap below. */
+  :global(.mobile-preferences) .site-cta {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    gap: 1.25rem;
   }
 </style>
