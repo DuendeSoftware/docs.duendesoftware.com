@@ -62,7 +62,8 @@ IdentityServer 8.1 has these gaps for ML-DSA:
   doesn't work for ML-DSA. The draft
   [OpenID Connect Token Hash Algorithms](https://openid.net/specs/openid-connect-token-hash-algorithms-1_0.html)
   specification proposes using `SHAKE256` for these hashes with ML-DSA, but it isn't final, and IdentityServer
-  doesn't implement it. Sign ID tokens with a classical algorithm for now.
+  doesn't implement it. Keep ID tokens on a classical algorithm for now by setting
+  `AllowedIdentityTokenSigningAlgorithms` on every client that receives ID tokens, as shown in the caution below.
 
 The [post-quantum token signing sample](/identityserver/samples/tokens.mdx#post-quantum-token-signing-ml-dsa) fills
 the first two gaps. It signs access tokens with `ML-DSA-65` for one API and `RS256` for another, from the same
@@ -71,7 +72,20 @@ IdentityServer.
 :::caution[Configured keys become the default]
 IdentityServer prefers configured signing credentials over keys from automatic key management. If ML-DSA is your first
 or only configured signing credential, clients and APIs that don't restrict their signing algorithms receive ML-DSA signed tokens.
-Set `AllowedAccessTokenSigningAlgorithms` on the APIs that need to stay on `RS256` or `ES256`.
+Set `AllowedAccessTokenSigningAlgorithms` on the APIs that need to stay on `RS256` or `ES256`, and
+`AllowedIdentityTokenSigningAlgorithms` on every client that receives ID tokens:
+
+```csharp
+new Client
+{
+    ClientId = "web",
+    AllowedGrantTypes = GrantTypes.Code,
+    AllowedIdentityTokenSigningAlgorithms = { SecurityAlgorithms.RsaSha256 },
+    // ...
+};
+```
+
+The linked sample only uses the client credentials flow, so it doesn't issue ID tokens and doesn't need this setting.
 
 On deployments that also use [SAML](#saml), the default `ISamlSigningService` picks up the ML-DSA credential too, and
 throws because it only supports X.509 and RSA keys. Register a custom
