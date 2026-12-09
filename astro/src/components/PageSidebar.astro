@@ -3,10 +3,13 @@ import { Icon } from '@astrojs/starlight/components';
 // Use the virtual modules so plugin overrides (starlight-heading-badges) are applied.
 import MobileTableOfContents from 'virtual:starlight/components/MobileTableOfContents';
 import TableOfContents from 'virtual:starlight/components/TableOfContents';
+import CrossPromo from './CrossPromo.astro';
+import { resolvePromo } from '../data/promos';
 import contributorsData from '../data/contributors.json';
 
 const { editUrl, toc } = Astro.locals.starlightRoute;
-const filePath = Astro.locals.starlightRoute.entry.filePath;
+const { entry } = Astro.locals.starlightRoute;
+const filePath = entry.filePath;
 
 // Look up contributors for this page's source file
 const contributors = filePath ? (contributorsData as Record<string, { username: string; avatarUrl: string; profileUrl: string }[]>)[filePath] ?? [] : [];
@@ -19,12 +22,28 @@ const contributors = filePath ? (contributorsData as Record<string, { username: 
     </div>
     <div class="right-sidebar-panel sl-hidden lg:sl-block">
       <div class="sl-container">
-        <TableOfContents />
+        <div class="toc-block">
+          <TableOfContents />
 
-        <div class="sidebar-meta">
-          {contributors.length > 0 && (
+          {editUrl && (
+            <a
+              href={editUrl}
+              class="edit-link print:hidden"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={Astro.locals.t('page.editLink')}
+              title={Astro.locals.t('page.editLink')}
+            >
+              <Icon name="pencil" size="1em" />
+              <span aria-hidden="true">Edit</span>
+            </a>
+          )}
+        </div>
+
+        {contributors.length > 0 && (
+          <div class="sidebar-meta">
             <div class="meta-section">
-              <h2>Page contributors</h2>
+              <h2>Contributors</h2>
               <div class="contributor-avatars">
                 {contributors.map((c) => (
                     <a href={c.profileUrl} title={c.username} target="_blank" rel="noopener noreferrer">
@@ -40,17 +59,14 @@ const contributors = filePath ? (contributorsData as Record<string, { username: 
                   ))}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {editUrl && (
-            <div class="meta-section">
-              <a href={editUrl} class="edit-link sl-flex print:hidden" target="_blank" rel="noopener noreferrer">
-                <Icon name="pencil" size="1.2em" />
-                {Astro.locals.t('page.editLink')}
-              </a>
-            </div>
-          )}
-        </div>
+        {resolvePromo(filePath, entry.data.promo) && (
+          <div class="sidebar-promo print:hidden">
+            <CrossPromo variant="sidebar" filePath={filePath} override={entry.data.promo} />
+          </div>
+        )}
       </div>
     </div>
   </>
@@ -64,12 +80,26 @@ const contributors = filePath ? (contributorsData as Record<string, { username: 
     .sl-container {
       width: calc(var(--sl-sidebar-width) - 2 * var(--sl-sidebar-pad-x));
     }
+    /* Figma `eyebrow-heading`: 8px green "pixel", Funnel Sans 14 uppercase, 1% tracking, line-height 1. */
     .right-sidebar-panel :global(h2) {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
       color: var(--sl-color-white);
-      font-size: var(--sl-text-h5);
-      font-weight: 600;
-      line-height: var(--sl-line-height-headings);
-      margin-bottom: 0.5rem;
+      font-size: var(--sl-text-sm);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 1;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+    .right-sidebar-panel :global(h2)::before {
+      content: '';
+      flex: none;
+      width: 0.5rem;
+      height: 0.5rem;
+      margin-inline: 3px;
+      background: var(--duende-color-green);
     }
     .right-sidebar-panel :global(:where(a)) {
       display: block;
@@ -96,7 +126,7 @@ const contributors = filePath ? (contributorsData as Record<string, { username: 
   }
 
   .sidebar-meta {
-    margin-top: 2rem;
+    margin-top: 1.5rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--sl-color-gray-5);
     display: flex;
@@ -111,8 +141,14 @@ const contributors = filePath ? (contributorsData as Record<string, { username: 
     align-items: flex-start;
   }
 
+  .sidebar-promo {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+
   .meta-section h2 {
-    margin-bottom: 0.5rem !important;
+    margin-bottom: 0.75rem !important;
   }
 
   .contributor-avatars {
@@ -131,15 +167,32 @@ const contributors = filePath ? (contributorsData as Record<string, { username: 
     border-radius: 50%;
   }
 
+  .toc-block {
+    position: relative;
+  }
+
+  /* Sits on the CONTENTS eyebrow row, right-aligned; height matches the 14px eyebrow line. */
   .edit-link {
-    gap: 0.5rem;
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    display: inline-flex;
+    gap: 0.25rem;
     align-items: center;
+    height: 0.875rem;
     font-size: var(--sl-text-xs);
+    line-height: 1;
     color: var(--sl-color-gray-3);
     text-decoration: none;
   }
 
   .edit-link:hover {
     color: var(--sl-color-white);
+  }
+
+  .edit-link:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 </style>

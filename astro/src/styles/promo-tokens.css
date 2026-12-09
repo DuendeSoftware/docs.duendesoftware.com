@@ -1,0 +1,20 @@
+/* Shared promo surface tokens. Dark is the default theme.
+   Figma names: Charcoal/800 = #2a2929, Beige/50 = #f3f2e9 */
+:root {
+  --promo-surface: #2a2929; /* Charcoal/800 */
+  --promo-heading: #f3f2e9; /* Beige/50 */
+  --promo-text: #ededed;
+  --promo-frame: linear-gradient(135deg, #74acfb 0%, #3a87f2 35%, #61fb92 75%, #8bffb0 100%);
+  --promo-frame-overlay: rgb(0 0 0 / 0.35);
+  --promo-border: rgb(255 255 255 / 0.06);
+  --promo-btn-color: on-dark; /* documentation only; buttons use duende-btn--auto */
+}
+
+:root[data-theme='light'] {
+  --promo-surface: #fcfcfc;
+  --promo-heading: #2a2929; /* Charcoal/800 */
+  --promo-text: #2a2929;
+  --promo-frame-overlay: transparent;
+  --promo-border: rgb(0 0 0 / 0.06);
+  --promo-btn-color: on-light;
+}
