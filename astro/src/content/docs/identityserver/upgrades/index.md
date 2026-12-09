@@ -15,6 +15,9 @@ changes. Some updates contain changes to the stores used by IdentityServer that 
 schema updates. If you are using our Entity Framework based stores we recommend using Entity Framework
 Migrations.
 
+Not sure whether your current version is still supported? Check the
+[supported IdentityServer versions](/general/support-and-issues.mdx#duende-identityserver).
+
 ## Rolling Upgrades And Downgrades
 
 A rolling upgrade runs the old and new version of your application side by side against the same database while
