@@ -58,7 +58,8 @@ store, have access to, or process any of our customers' data or their customers'
 ## Vulnerability Management Process
 
 * Potential security vulnerabilities can be responsibly disclosed via
-  our [contact form](https://duendesoftware.com/contact/general) (we reply within two US business days)
+  email to [security@duendesoftware.com](mailto:security@duendesoftware.com). Please report privately rather than
+  in public issues or discussions (we reply within two US business days)
 * We will publish an official advisory when validated
 
 ## Certification
