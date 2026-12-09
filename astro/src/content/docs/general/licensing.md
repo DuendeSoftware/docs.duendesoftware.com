@@ -85,7 +85,7 @@ resource isolation, the OpenId Connect CIBA flow, and dynamic federation.
 
 Duende IdentityServer licenses measure usage in **Connected Applications**. Previously, this licensing unit was
 referred to as "client IDs"; the term "client ID" is still used in technical OpenID Connect and OAuth
-contexts such as [client configuration](/identityserver/fundamentals/clients.md).
+contexts such as [client configuration](/identityserver/fundamentals/clients.mdx).
 
 See the [glossary](/general/glossary.mdx#connected-application) for the full definition of a Connected Application.
 
@@ -254,7 +254,7 @@ Other features are checked at runtime, when they are used. If a license is confi
 the feature, IdentityServer logs a warning and the feature is not available:
 
 * [DPoP](/identityserver/tokens/pop.mdx): token requests that include a DPoP proof fail.
-* [Pushed Authorization Requests (PAR)](/identityserver/tokens/par.md): the PAR endpoint returns `404 Not Found`.
+* [Pushed Authorization Requests (PAR)](/identityserver/tokens/par.mdx): the PAR endpoint returns `404 Not Found`.
 * [Resource Isolation](/identityserver/fundamentals/resources/isolation/index.md): resource indicators are ignored.
 * [Dynamic Identity Providers](/identityserver/ui/login/dynamicproviders.mdx): loading a dynamic provider fails.
 * SAML Service Provider: SAML Service Provider requests return `404 Not Found`.
