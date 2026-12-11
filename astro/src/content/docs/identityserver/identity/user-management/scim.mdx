@@ -1,7 +1,7 @@
 ---
 title: "SCIM Provisioning"
 description: "Use Duende User Management's SCIM 2.0 service provider to provision users and groups from an external identity provider or directory."
-date: 2026-12-04
+date: 2026-12-11
 versions:
   since: "8.1"
 sidebar:
@@ -343,18 +343,44 @@ Both providers send the email in the SCIM `emails` collection and the names in t
 
 To check that provisioning works, look at the stored profile attributes or the issued claims. The SCIM `name` object can contain names that aren't stored in the profile, so it doesn't tell you whether the mappings work.
 
+### Enterprise User Extension
+
+The SCIM enterprise user extension (`urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`, defined in [RFC 7643 section 4.3](https://www.rfc-editor.org/rfc/rfc7643.html#section-4.3)) adds the attributes `employeeNumber`, `costCenter`, `organization`, `division`, `department`, and `manager`. `manager` is a reference to another user.
+
+User Management doesn't support this extension. The `/scim/Schemas` endpoint lists only the core User and Group schemas, and the User resource type in `/scim/ResourceTypes` declares no schema extensions. A SCIM client that sends enterprise attributes gets these responses:
+
+| Request                                                                                      | Response                              |
+|----------------------------------------------------------------------------------------------|---------------------------------------|
+| `POST` or `PUT` on `/scim/Users` with an enterprise attribute block                          | `400` with `scimType: invalidValue`   |
+| `PATCH` with a path that starts with the enterprise URN, such as `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber` | `400` with `scimType: invalidPath`    |
+| `PATCH` without a path, whose value contains the enterprise attribute block                  | `400` with `scimType: invalidPath`    |
+| `POST` or `PUT` that lists the enterprise URN in `schemas` but sends no enterprise attributes | Accepted. User Management ignores the URN and the response lists only the core User schema. |
+
+Provisioning therefore fails for every user whose request carries enterprise attributes. To fix this, remove those mappings in your identity provider, or point them at attributes that User Management supports.
+
+To keep the data, map each enterprise attribute to one of these targets instead:
+
+* A core SCIM User attribute that your [profile schema](/identityserver/identity/user-management/fundamentals/profiles.mdx) defines. For example, `DefaultScimUserSchema` defines the core attributes, as described in [Profile Schema](#profile-schema).
+* A custom profile attribute. Add a single-valued attribute to the profile schema, such as `department` or `employeeNumber`. Then map the provider's value to a top-level attribute with the same name. In providers that ask for a namespace, use the core user schema (`urn:ietf:params:scim:schemas:core:2.0:User`). The `email`, `given_name`, and `family_name` attributes in the steps below work the same way.
+
+The `manager` attribute can't be provisioned as a reference to another user.
+
+The steps for each provider follow in the next sections.
+
 ### Microsoft Entra ID
 
 1. Create a non-gallery enterprise application.
 1. Set the provisioning mode to **Automatic** and the authentication method to **OAuth2 client credentials grant**. Enter the tenant URL (the SCIM base URL), the token endpoint, the client ID, and the client secret. Entra requests and renews tokens itself.
 1. In the classic provisioning UI, edit the attribute mappings:
-   * Delete the rows whose target is in `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`.
+   * Remove or retarget every row whose target starts with `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`. See [Enterprise User Extension](#enterprise-user-extension).
    * Under **Show advanced options**, choose **Edit attribute list for** the application and add `email`, `given_name`, and `family_name` with type String.
    * Add Direct mappings from `mail` to `email`, from `givenName` to `given_name`, and from `surname` to `family_name`.
    * Keep the default `active` mapping. Entra sends `active` as the strings `"True"` and `"False"`, and User Management accepts them.
    * Keep the default email mapping, whose target is `emails[type eq "work"].value`. User Management accepts this
      filtered PATCH path.
 1. Disable group provisioning unless you need groups. If you enable it, keep Entra's default `externalId` mapping on the group: User Management supports group `externalId`, including the `Add externalId` / `Replace displayName` PATCH that Entra sends when an administrator renames a group.
+
+In Entra, delete each enterprise mapping row, or edit it to change its target to an attribute from your profile schema. Entra doesn't let you delete a required attribute, so retarget those rows instead. Custom targets can't be multi-valued, complex, or references. Entra's non-gallery SCIM application doesn't discover attributes from the `/scim/Schemas` endpoint, so these mappings stay in place until you change them. See [Microsoft's documentation on attribute mappings](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/customize-application-attributes).
 
 The `email` mapping reads the Entra `mail` attribute, which can be empty even when the user principal name is set. Users without a `mail` value are created without an email. When `mail` is filled in later, Entra sends an `Add` operation on the filtered path (`emails[type eq "work"].value`), which creates the work email entry.
 
@@ -387,6 +413,14 @@ The `email` mapping reads the Entra `mail` attribute, which can be empty even wh
 1. Open **Mappings**, choose the Okta User to application direction, and map the sources to the new attributes. Apply the change to existing users.
 
 Okta then sends `email`, `given_name`, and `family_name` next to `emails` and `name`.
+
+Okta can also send enterprise attributes. Check the application's profile in the Profile Editor for attributes whose external namespace is `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`, and handle each one as described in [Enterprise User Extension](#enterprise-user-extension):
+
+1. In the application's provisioning attribute mappings, remove the mapping. To keep the value, map it to an attribute from your profile schema instead.
+1. To delete the attribute, delete it in the Profile Editor. Remove its mapping first, because Okta doesn't let you delete an attribute that is still mapped.
+1. To send a value as a custom profile attribute, add it in the Profile Editor as shown above, with the external name set to the attribute code and the external namespace `urn:ietf:params:scim:schemas:core:2.0:User`. Then map it.
+
+See [Okta's documentation on SCIM attributes and mappings](https://developer.okta.com/docs/guides/scim-provisioning-integration-connect/main/#check-the-attributes-and-corresponding-mappings).
 
 #### Token Lifetime
 
