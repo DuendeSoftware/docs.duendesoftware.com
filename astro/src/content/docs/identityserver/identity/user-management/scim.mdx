@@ -351,7 +351,7 @@ User Management doesn't support this extension. The `/scim/Schemas` endpoint lis
 
 | Request                                                                                      | Response                              |
 |----------------------------------------------------------------------------------------------|---------------------------------------|
-| `POST` or `PUT` on `/scim/Users` with an enterprise attribute block                          | `400` with `scimType: invalidValue`   |
+| `POST` on `/scim/Users`, or `PUT` on `/scim/Users/{id}`, with an enterprise attribute block | `400` with `scimType: invalidValue`   |
 | `PATCH` with a path that starts with the enterprise URN, such as `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber` | `400` with `scimType: invalidPath`    |
 | `PATCH` without a path, whose value contains the enterprise attribute block                  | `400` with `scimType: invalidPath`    |
 | `POST` or `PUT` that lists the enterprise URN in `schemas` but sends no enterprise attributes | Accepted. User Management ignores the URN and the response lists only the core User schema. |
