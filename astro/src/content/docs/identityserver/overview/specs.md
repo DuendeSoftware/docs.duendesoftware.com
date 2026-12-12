@@ -70,6 +70,7 @@ Support for [Security Assertion Markup Language (SAML) v2.0](https://www.oasis-o
 
 Support for the [System for Cross-domain Identity Management (SCIM) 2.0](https://www.rfc-editor.org/rfc/rfc7644.html)
 as a service provider in [Duende User Management](/identityserver/identity/user-management/scim.mdx).
+The [SCIM enterprise user extension](/identityserver/identity/user-management/scim.mdx#enterprise-user-extension) is not supported.
 This feature is part of the [Duende IdentityServer Advanced and Custom Edition](https://duendesoftware.com/products/identityserver).
 
 | Specification                                                  | Reference                                         |
