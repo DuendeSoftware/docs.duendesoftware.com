@@ -102,7 +102,9 @@ Use these parameters to change the defaults:
 | `--passwords` | `true`, `false` (default) | Lets users sign in with passwords. When disabled, users sign in with passkeys or a login link sent to them. |
 
 #### Example
-    
+
+As an example, the following command creates an IdentityServer host that stores users with ASP.NET Core Identity, stores configuration and operational data with Entity Framework Core, and disables SAML 2.0 support:
+
 ```bash
 dotnet new duende-is --identity-store aspnet-identity --store ef-core --saml false
 ```
