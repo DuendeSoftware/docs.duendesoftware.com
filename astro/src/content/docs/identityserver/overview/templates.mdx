@@ -8,7 +8,6 @@ sidebar:
 ---
 
 import {LinkCard, CardGrid} from "@astrojs/starlight/components";
-import Version from "~/components/Version.astro";
 
 There are templates available for the `dotnet` CLI to help jump-start your Duende-powered solutions.
 
@@ -78,12 +77,6 @@ The Duende IdentityServer template is our most feature-rich offering and a great
 dotnet new duende-is
 ```
 
-<Version until="8.1">
-The template is built on the Entity Framework Core template but provides an administrative UI for managing clients, scopes, and claims against a database storage engine.
-It also has a diagnostics dashboard showing system information, including the licensing tier and features currently used in your IdentityServer deployment.
-</Version>
-
-<Version since="8.1">
 By default the created project will use:
 
 * [Duende User Management](/identityserver/identity/user-management/index.mdx) in a passwordless configuration.
@@ -108,7 +101,6 @@ As an example, the following command creates an IdentityServer host that stores 
 ```bash
 dotnet new duende-is --identity-store aspnet-identity --store ef-core --saml false
 ```
-</Version>
 
 #### Third-party Dependencies
 
@@ -120,9 +112,7 @@ This template includes several third-party dependencies:
 - [JQuery](https://jquery.org)
 - [Entity Framework Core](https://learn.microsoft.com/en-us/ef/core/)
 
-<Version since="8.1">
 **The duende-is template is the way to go for new IdentityServer projects. The templates below are still included but will be deprecated soon.**
-</Version>
 
 ### Duende IdentityServer Empty
 
