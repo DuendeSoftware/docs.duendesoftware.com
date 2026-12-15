@@ -5,7 +5,7 @@ Welcome to the documentation of all [Duende Software](https://duendesoftware.com
 ## Getting Started
 
 You will need the following installed:
-* [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+* [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 * Node.js 24+
 
 ### Quick Start (Astro only)
