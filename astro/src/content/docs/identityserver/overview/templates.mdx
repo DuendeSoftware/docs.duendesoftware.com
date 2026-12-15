@@ -36,6 +36,7 @@ Running the command `dotnet new list duende` should give you a list of the follo
 ```bash
 Template Name                                               Short Name            Language  Tags
 ----------------------------------------------------------  --------------------  --------  -------------------------
+Duende IdentityServer                                       duende-is             [C#]      Web/Duende/IdentityServer
 Duende BFF Host using a Remote API                          duende-bff-remoteapi  [C#]      Web/Duende/BFF
 Duende BFF using a Local API                                duende-bff-localapi   [C#]      Web/Duende/BFF
 Duende BFF with Blazor autorender                           duende-bff-blazor     [C#]      Web/Duende/BFF
@@ -44,7 +45,6 @@ Duende IdentityServer Quickstart UI (UI assets only)        duende-is-ui        
 Duende IdentityServer with ASP.NET Core Identity            duende-is-aspid       [C#]      Web/Duende/IdentityServer
 Duende IdentityServer with Entity Framework Stores          duende-is-ef          [C#]      Web/Duende/IdentityServer
 Duende IdentityServer with In-Memory Stores and Test Users  duende-is-inmem       [C#]      Web/Duende/IdentityServer
-Duende IdentityServer                                       duende-is             [C#]      Web/Duende/IdentityServer
 ```
 
 :::note
@@ -85,14 +85,16 @@ By default the created project will use:
     
 #### Command Line Parameters
 
-Use these parameters to change the defaults:
+The template is configurable to allow you to choose which features you prefer to use in your project. Use these parameters to change the defaults:
 
 | Parameter | Options | Description |
 | --- | --- | --- |
-| `--identity-store` | `in-memory`, `aspnet-identity`, `user-management` (default) | Where user information is stored. `in-memory` defines users in static classes and is for testing only. `aspnet-identity` uses ASP.NET Core Identity's user tables. `user-management` uses Duende User Management. |
-| `--store` | `ef-core`, `duende` (default) | Where IdentityServer's configuration and operational data is stored. `ef-core` uses the provided Entity Framework Core `DbContext`s. `duende` uses [Duende Storage](/identityserver/data/providers/duende-storage/). |
+| `--identity-store` | `in-memory`, `aspnet-identity`, `user-management` (default) | Where user information is stored. `in-memory` defines users in static classes and is for testing only. `aspnet-identity` uses [ASP.NET Core Identity's](/identityserver/identity/aspnet-identity/) user tables. `user-management` uses [Duende User Management](/identityserver/identity/user-management/). |
+| `--store` | `ef-core`, `duende` (default) | Where IdentityServer's configuration and operational data is stored. `ef-core` uses the provided Entity Framework Core DbContexts. `duende` uses [Duende Storage](/identityserver/data/providers/duende-storage/). |
 | `--saml` | `true` (default), `false` | Enables SAML 2.0 support in addition to OpenID Connect. |
 | `--passwords` | `true`, `false` (default) | Lets users sign in with passwords. When disabled, users sign in with passkeys or a login link sent to them. |
+
+![Creating a Duende IdentityServer project from the `duende-is` template in Visual Studio](images/duende-is-template-in-vs.png)
 
 #### Example
 
