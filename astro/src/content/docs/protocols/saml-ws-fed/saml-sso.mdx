@@ -12,11 +12,11 @@ flow:
     - { name: IdP, role: "Identity provider" }
   steps:
     - { from: Browser, to: SP, channel: front, title: "Browser requests a protected page", summary: "The user agent asks the SP for a resource without a security context. This is plain HTTP and no SAML message exists yet." }
-    - { from: SP, to: IdP, channel: front, title: "SP sends the AuthnRequest via the browser", summary: "The SP answers with a 302 or 303 to the IdP. With the Redirect binding, the request is DEFLATEd, base64-encoded and URL-encoded. RelayState is optional and at most 80 bytes." }
+    - { from: SP, to: IdP, channel: front, title: "SP sends the AuthnRequest via the browser", summary: "The SP answers with a 302 or 303 to the IdP. With the Redirect binding, the request is DEFLATEd, base64-encoded and URL-encoded. RelayState is an optional opaque key to state, at most 80 bytes." }
     - { from: IdP, to: IdP, channel: internal, title: "IdP processes the request and authenticates", summary: "The IdP checks that the ACS URL or index belongs to the SP, then establishes who the user is or returns an error. Any login page appears in the browser." }
     - { from: IdP, to: SP, channel: front, title: "IdP posts the Response via the browser", summary: "The IdP returns a form the browser POSTs to the ACS URL, typically auto-submitted. RelayState is echoed exactly. Each assertion must be signed, on the Assertion or the Response." }
     - { from: SP, to: SP, channel: internal, title: "SP validates the Response and Assertion", summary: "The SP verifies the signatures, then asks who issued the assertion, whether it was meant for this SP and request, and whether it is valid and unused." }
-    - { from: SP, to: Browser, channel: front, title: "SP creates a session and redirects", summary: "The SP starts its own session, here with a cookie as an example, and redirects the browser to the RelayState target after it checks the URL." }
+    - { from: SP, to: Browser, channel: front, title: "SP creates a session and redirects", summary: "The SP starts its own session, here with a cookie as an example, and redirects the browser to the target URL it stored under the RelayState value, after it checks the URL." }
 tableOfContents: true
 draft: false
 ---
@@ -30,7 +30,7 @@ IdentityServer can act as the IdP, and you tell it which SPs it trusts through i
 
 ## Why SAML Single Sign-On Exists
 
-An application shouldn't hold its users' credentials. In SAML, a separate IdP signs the user in, and the application is the SP. The browser only carries the messages between the two, so the SP has to check them itself. Four terms matter. An **AuthnRequest** is the SP's request for a sign-in. An **assertion** is the IdP's signed statement about the user. The IdP sends it inside a **Response**, and it POSTs that Response to the SP's assertion consumer service (ACS) URL, the endpoint that receives it.
+An application shouldn't hold its users' credentials. In SAML, a separate IdP signs the user in, and the application is the SP. The browser only carries the messages between the two, so the SP has to check them itself. Four terms matter. An **AuthnRequest** is the SP's request for a sign-in. An **assertion** is the IdP's signed statement about the user. The IdP sends it inside a **Response**, and it POSTs that Response to the SP's **assertion consumer service** (ACS) URL, the endpoint that receives it.
 
 ## How SAML Single Sign-On Works
 
@@ -78,13 +78,6 @@ The IdP is the only party that can say who the user is, so it first verifies tha
 
 Two optional request attributes change how the user is asked. `ForceAuthn` asks the IdP to authenticate the user again even if a session exists. `IsPassive` asks the IdP not to show any user interface.
 
-```text
-Illustration, not a wire message:
-  ACS URL or index verified as belonging to the SP
-  ForceAuthn and IsPassive limit how the user is asked
-  identity established, or an error Response is returned
-```
-
 <Cite k="saml_profiles_2_0_os_4_1_3_3" />
 
 ### 4. IdP posts the Response via the browser
@@ -116,13 +109,30 @@ The SP does not trust the Response because it arrived at the ACS URL. It verifie
 
 An assertion that fails validity or subject confirmation should be discarded. Checking the client address is optional.
 
-```text
-Checks, not a wire message:
-  signatures valid; Destination and Recipient = this ACS URL
-  InResponseTo = pending request ID (absent if unsolicited)
-  NotOnOrAfter not passed, allowing for clock skew
-  Audience includes this SP; conditions not Invalid or Indeterminate
-  assertion ID not seen before (replay)
+```xml
+<!-- decoded SAMLResponse, excerpt; signatures left out -->
+<samlp:Response ID="_r7c2e1" InResponseTo="_a81d3f" Version="2.0"
+    IssueInstant="2026-10-22T09:30:05Z" Destination="https://sp.example/saml/acs">
+  <saml:Issuer>https://idp.example</saml:Issuer>
+  <samlp:Status>
+    <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/>
+  </samlp:Status>
+  <saml:Assertion ID="_as9f40b" IssueInstant="2026-10-22T09:30:05Z" Version="2.0">
+    <saml:Issuer>https://idp.example</saml:Issuer>
+    <saml:Subject>
+      <saml:NameID>alice@example.com</saml:NameID>
+      <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+        <saml:SubjectConfirmationData InResponseTo="_a81d3f"
+            Recipient="https://sp.example/saml/acs" NotOnOrAfter="2026-10-22T09:35:05Z"/>
+      </saml:SubjectConfirmation>
+    </saml:Subject>
+    <saml:Conditions NotBefore="2026-10-22T09:30:05Z" NotOnOrAfter="2026-10-22T09:35:05Z">
+      <saml:AudienceRestriction>
+        <saml:Audience>https://sp.example</saml:Audience>
+      </saml:AudienceRestriction>
+    </saml:Conditions>
+  </saml:Assertion>
+</samlp:Response>
 ```
 
 <Cite k="saml_profiles_2_0_os_4_1_4_3" />

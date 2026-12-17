@@ -4,7 +4,7 @@ date: 2026-10-23
 sidebar:
   order: 3
 description: "An ID token tells the client who signed in, an access token lets the client call an API, and a refresh token gets new access tokens from the authorization server."
-sources: [oidcReq, rfc6749_5_1, idVal, bearer, bearerErr, refresh, bcpAud, atTyp, rfc9068_6, idToken]
+sources: [oidcReq, rfc6749_5_1, idVal, bearer, rfc6749_6, bearerErr, refresh, bcpAud, atTyp, rfc9068_6, idToken]
 flow:
   actors:
     - { name: App, role: "OAuth client" }
@@ -15,6 +15,7 @@ flow:
     - { from: App, to: AS, channel: back, title: "The app redeems the code for tokens", summary: "The app sends the code, `code_verifier` and the same `redirect_uri` over the back channel. The AS returns an ID token, an access token and a refresh token, with no-store headers." }
     - { from: App, to: App, channel: internal, title: "The app validates the ID token", summary: "The ID token is for the client. The app checks `iss`, `aud`, `exp` and any `nonce`. It does not inspect the access token, and keeps the refresh token for the AS." }
     - { from: App, to: API, channel: back, title: "App calls the API with the access token", summary: "The app sends the access token as a Bearer token. The API checks it was meant for this API, then answers 200." }
+    - { from: App, to: AS, channel: back, title: "The app refreshes the access token", summary: "When the access token expires, the app sends the refresh token to the AS, never to the API. The AS returns a new access token, and often a new refresh token." }
     - { from: App, to: API, channel: back, title: "Failure example: ID token sent to API", summary: "The ID token is not meant for the API, so the API refuses it, ideally with 401 and `invalid_token`. The app gains nothing." }
     - { from: App, to: App, channel: internal, title: "Who may use which token", summary: "ID token: for the client. Access token: for the API. Refresh token: for the AS only. A compact table of recipients." }
 tableOfContents: true
@@ -34,7 +35,7 @@ A few terms appear in the ID token and the access token. `iss` is the issuer, th
 
 ## How Access, ID, and Refresh Tokens Are Used
 
-Steps 1 to 4 are the normal path. Step 5 is a failure branch, and step 6 is a recipient summary.
+Steps 1 to 5 are the normal path. Step 6 is a failure branch, and step 7 is a recipient summary.
 
 <Flow flow={frontmatter.flow} />
 
@@ -77,7 +78,7 @@ Pragma: no-cache
 
 ### 3. The app validates the ID token
 
-The ID token is for the app, so the app checks it before it trusts the sign-in. Here `aud` contains the `client_id`, `budget`, which is how the app knows the token was issued for it. Remember this value for step 5. The excerpt is partial and omits other claims. The specs don't say where the app stores the refresh token.
+The ID token is for the app, so the app checks it before it trusts the sign-in. Here `aud` contains the `client_id`, `budget`, which is how the app knows the token was issued for it. Remember this value for step 6. The excerpt is partial and omits other claims. The specs don't say where the app stores the refresh token.
 
 ```json
 {"iss":"https://identity.example",
@@ -101,7 +102,23 @@ HTTP/1.1 200 OK
 
 <Cite k="bearer" />
 
-### 5. Failure example: ID token sent to API
+### 5. The app refreshes the access token
+
+Access tokens are short-lived. When the one from step 2 expires, the app doesn't send the user through sign-in again. It sends the refresh token to the AS token endpoint, over the back channel, and gets a new access token. The refresh token only ever goes to the AS. If the AS rotates refresh tokens, the response also carries a new refresh token, and the app must keep that one and discard the old one. [Refresh Tokens and Rotation](/protocols/oauth-2x-core/refresh-tokens.mdx) covers rotation and what happens when an old token is reused.
+
+```http
+POST /connect/token
+grant_type=refresh_token&refresh_token=tGzv3JO...&client_id=budget
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Pragma: no-cache
+{"access_token":"8xLOxBt...","token_type":"Bearer",
+ "expires_in":3600,"refresh_token":"Rk2fW9q..."}
+```
+
+<Cite k="rfc6749_6" />
+
+### 6. Failure example: ID token sent to API
 
 This step is a failure example. Compare the ID token's audience from step 3 (`budget`) with the API's own identifier. They differ, so the API refuses the token. The resource server makes this refusal. An RFC 9068 API refuses on `aud` and `typ`. OpenID Connect Core section 2 defines no `scope` claim for the ID token, so an API cannot rely on one. The refusal rests on `aud` (RFC 7519 section 4.1.3, RFC 9068 section 4) and on RFC 9700 section 2.3.
 
@@ -116,7 +133,7 @@ WWW-Authenticate: Bearer error="invalid_token"
 
 <Cite k="bearerErr" />
 
-### 6. Who may use which token
+### 7. Who may use which token
 
 Each token is meant for a different kind of recipient.
 

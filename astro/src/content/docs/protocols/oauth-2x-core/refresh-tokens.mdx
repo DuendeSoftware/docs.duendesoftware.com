@@ -138,7 +138,11 @@ Content-Type: application/json
 
 ## Rotation and Theft
 
-Rotation does not prevent theft. If both the attacker and the legitimate client use the same refresh token, one presents an invalidated token. The AS then revokes the active refresh token (RFC 9700 section 4.14.2). The specs don't require IdentityServer's rotation, sliding, and absolute lifetime options. They're product choices.
+Rotation does not prevent theft, but it can make theft detectable. Each refresh invalidates the previous token, so if an attacker and the legitimate client both hold the same refresh token, whichever presents it second uses an invalidated token. The AS can treat that reuse as a breach signal and revoke the active refresh token for the grant, ending the session for both parties (RFC 9700 section 4.14.2).
+
+Detection depends on the legitimate client refreshing again. If the attacker refreshes first and the client stays idle, the attacker holds a valid token until the client returns, or until the token expires. Short idle and absolute lifetimes limit that window.
+
+For public clients, RFC 9700 requires refresh tokens to be either sender-constrained (DPoP or mutual TLS) or rotated. Sender-constraining is the stronger option: a stolen token can't be used without the client's key. For how IdentityServer exposes rotation and lifetimes per client, see [Refresh tokens in IdentityServer](/identityserver/tokens/refresh.mdx).
 
 ## See Also
 

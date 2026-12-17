@@ -29,7 +29,7 @@ A relying party (RP) asks the OpenID provider (OP) to end the user's session. Th
 
 The two notification methods differ in who delivers them. Back-channel logout is server to server and doesn't depend on browser state. Front-channel logout is delivered through the browser and is exposed to browser privacy controls. An RP registers for one or both.
 
-IdentityServer is the OP: it ends its session and sends the notifications. Each client app registers its `backchannel_logout_uri` or `frontchannel_logout_uri` and exposes that endpoint. The BFF provides a back-channel logout endpoint.
+IdentityServer is the OP: it ends its session and sends the notifications. Each client app registers its `backchannel_logout_uri` or `frontchannel_logout_uri` and exposes that endpoint. [Duende BFF](/bff/fundamentals/session/management/back-channel-logout.md) provides a back-channel logout endpoint.
 
 ## Why OpenID Connect Logout Exists
 
@@ -47,7 +47,7 @@ Steps 1 to 3 are the same for every logout. Steps 4 and 5 are alternatives, and 
 
 ### 1. Sign-in creates an OP session
 
-Each RP also keeps its own session. In ASP.NET Core this is the app's cookie. The ID token is later reused as the `id_token_hint` at logout. `sid` is the session ID, an identifier the OP gives to this one sign-in session. The OP can later name that session in a logout notification, and the RP matches the `sid` to its own session. `sid` is optional and only present if the OP supports it (back-channel and front-channel logout each have a `*_session_supported` metadata flag). The claims shown are sample values.
+Each RP also keeps its own session, for example using an authentication cookie. The ID token is later reused as the `id_token_hint` at logout. `sid` is the session ID, an identifier the OP gives to this one sign-in session. The OP can later name that session in a logout notification, and the RP matches the `sid` to its own session. `sid` is optional and only present if the OP supports it (back-channel and front-channel logout each have a `*_session_supported` metadata flag). The claims shown are sample values.
 
 ```json
 {
@@ -86,7 +86,7 @@ The OP must not redirect after an error. Without an `id_token_hint` it must not 
 
 ### 4. Alternative: back channel, OP POSTs logout token
 
-In the back channel, the OP calls each RP directly, server to server, and the browser is not involved. The RP developer exposes one endpoint for this, registered as `backchannel_logout_uri`. In ASP.NET Core that is an endpoint that validates the token and ends the matching session.
+In the back channel, the OP calls each RP directly, server to server, and the browser is not involved. The RP developer exposes one endpoint for this, registered as `backchannel_logout_uri`.
 
 The body is form-encoded. The token must be signed (`alg` `none` is forbidden) and has `iss`, `aud`, `iat`, `exp`, `jti`, and an `events` member, plus `sub`, `sid`, or both, and no `nonce`. Header `typ` `logout+jwt` is recommended. The RP validates the signature, `iss`, `aud`, `iat`, `exp`, the `events` member, and that `nonce` is absent. It answers 200 on success (OPs should accept 204) or 400 if invalid, and the response should carry `Cache-Control: no-store`. The claims are the example values from the Back-Channel Logout spec.
 
@@ -99,6 +99,8 @@ logout_token=eyJhbGciOiJSUzI1NiJ9...
 decoded payload (not on the wire):
 {"iss":"https://server.example.com","sub":"248289761001","aud":"s6BhdRkqt3","iat":1471566154,"exp":1471569754,"jti":"bWJq","sid":"08a5019c-17e1-4977-8f42-65a12843ea02","events":{"http://schemas.openid.net/event/backchannel-logout":{}}}
 ```
+
+ASP.NET Core has no built-in back-channel logout endpoint. You can implement one yourself: validate the logout token and end the matching session, which in practice needs server-side sessions so the endpoint can find a session without the user's cookie. Duende BFF ships this endpoint, see [BFF Back-Channel Logout Endpoint](/bff/fundamentals/session/management/back-channel-logout.md). For an ASP.NET Core app, see [Implementing back-channel logout in .NET applications](/identityserver/ui/logout/notification.md#implementing-back-channel-logout-in-net-applications) and the MVC back-channel logout sample.
 
 <Cite k="backLogoutToken" />
 

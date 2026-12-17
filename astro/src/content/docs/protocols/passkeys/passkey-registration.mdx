@@ -14,9 +14,9 @@ flow:
     - { from: RP, to: Browser, channel: front, title: "The RP sends the creation options", summary: "The RP makes a random challenge of at least 16 bytes and stores it until the ceremony ends. The options carry the RP ID, user handle and algorithms." }
     - { from: Browser, to: Authenticator, channel: internal, title: "The browser calls create(), checks the RP ID", summary: "The page decodes the base64url fields and calls `create()`. The browser throws SecurityError unless the RP ID fits the origin, then builds `clientDataJSON`." }
     - { from: Authenticator, to: Authenticator, channel: internal, title: "The authenticator verifies the user, makes keys", summary: "After the browser's RP ID check, the authenticator tests user presence, and user verification when required. It then generates a key pair for the first algorithm it supports and binds it to the RP ID." }
-    - { from: Authenticator, to: Browser, channel: internal, title: "The authenticator returns the attestation object", summary: "The object holds fmt, attStmt and authData with the new public key. The private key is not sent to the RP. With attestation none, fmt is usually none and attStmt is empty." }
-    - { from: Browser, to: RP, channel: front, title: "The browser posts the response to the RP", summary: "The page sends the credential id, `clientDataJSON` and attestationObject to the RP over HTTPS. The body shape is app-defined and the buffers travel as base64url." }
-    - { from: RP, to: RP, channel: internal, title: "The RP validates the response and stores it", summary: "The RP checks type, the challenge it sent, origin, rpIdHash, UP, UV if required and `alg`. It should reject a known credential ID, then stores the record with the account." }
+    - { from: Authenticator, to: Browser, channel: internal, title: "The authenticator returns the attestation object", summary: "The object holds `fmt`, `attStmt` and `authData` with the new public key. The private key is not sent to the RP. With attestation none, `fmt` is usually `none` and `attStmt` is empty." }
+    - { from: Browser, to: RP, channel: front, title: "The browser posts the response to the RP", summary: "The page sends the credential id, `clientDataJSON` and `attestationObject` to the RP over HTTPS. The body shape is app-defined and the buffers travel as base64url." }
+    - { from: RP, to: RP, channel: internal, title: "The RP validates the response and stores it", summary: "The RP checks type, the challenge it sent, origin, RP ID hash, UP, UV if required and `alg`. It should reject a known credential ID, then stores the record with the account." }
     - { from: Authenticator, to: Browser, channel: internal, title: "If create() fails: nothing is stored", summary: "If the user cancels, or no authenticator fits, `create()` rejects and the RP stores nothing. A wrong RP ID fails earlier with SecurityError. A failed RP check also stores nothing." }
 tableOfContents: true
 draft: false
@@ -115,13 +115,13 @@ The RP checks the response against what it stored in step 1, then saves the cred
 
 Storage has two parts. The credential record holds `type`, `id`, `publicKey`, `signCount`, `uvInitialized`, `transports`, `backupEligible` and `backupState`. The RP also links the credential to the account, because the user handle lives on the user account. The RP should pass the user's existing credentials in `excludeCredentials`, so the same authenticator does not register a second credential for that account. It should also fail the ceremony for a credential ID that is already registered for any user (WebAuthn section 7.1).
 
-```text
-must    type is webauthn.create; challenge equals the one sent; origin is expected
-must    rpIdHash is SHA-256 of the RP ID; UP set; UV set if required; alg was requested
-should  attestation trustworthy (none: policy decides); credentialId at most 1023 bytes
-should  credentialId not yet registered for any user
-store   type, id, publicKey, signCount, uvInitialized, transports, backupEligible, backupState
-```
+| Level | What the RP checks or does |
+| --- | --- |
+| Must | `type` is `webauthn.create`, the challenge equals the one it sent, and the origin is one it expects. |
+| Must | `rpIdHash` is the SHA-256 hash of the RP ID, UP is set, UV is set if required, and `alg` is one it requested. |
+| Should | The attestation is trustworthy (with `none`, its policy decides), and the credential ID is at most 1023 bytes. |
+| Should | The credential ID isn't registered yet, for any user. |
+| Store | `type`, `id`, `publicKey`, `signCount`, `uvInitialized`, `transports`, `backupEligible`, and `backupState`. |
 
 <Cite k="webauthnCredentialRecord" />
 
@@ -129,12 +129,11 @@ store   type, id, publicKey, signCount, uvInitialized, transports, backupEligibl
 
 This is a failure branch. When `create()` rejects, the page has no response to send, so the RP stores no credential. The error name tells you why.
 
-```text
-create() rejects; the RP stores no credential record
-SecurityError    the RP ID is not valid for the page's origin (no prompt is shown)
-NotAllowedError  the user cancelled or did not consent, or no suitable authenticator before the timeout
-ConstraintError  residentKey or userVerification is required and no authenticator can meet it (section 5.1.3.1)
-```
+| Error | Why `create()` rejected |
+| --- | --- |
+| `SecurityError` | The RP ID isn't valid for the page's origin. No prompt is shown. |
+| `NotAllowedError` | The user cancelled or didn't consent, or no suitable authenticator was available before the timeout. |
+| `ConstraintError` | `residentKey` or `userVerification` is required and no authenticator can meet it (section 5.1.3.1). |
 
 <Cite k="waCreateMethod" />
 

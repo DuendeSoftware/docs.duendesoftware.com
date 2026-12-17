@@ -66,20 +66,22 @@ client_id=payments-app&response_type=code&scope=payments.write
 
 ### 3. The server authenticates and validates
 
-The AS authenticates the client, rejects any `request_uri`, then checks the request as it would at the authorization endpoint. A bad request fails here, before the user sees anything. The server must accept new redirect URIs in a pushed request only from authenticated clients (RFC 9126 section 7.2).
+The AS authenticates the client with the same rules as at the token endpoint, rejects any `request_uri` parameter, then checks the request as it would at the authorization endpoint. A bad request fails here, before the user sees anything.
 
-```text
-Example checks, not a full list:
-  client authenticated; no request_uri
-  redirect_uri matches a configured URI (*)
-  client is authorized for the scope
-(*) an AS MAY relax exact matching for authenticated clients
-on failure: HTTP 400 + the appropriate error code
- (e.g. invalid_request for a bad redirect_uri), or
-HTTP 401 invalid_client after header auth
+Because the request comes straight from the client over an authenticated back channel, the AS may let an authenticated client use a redirect URI it never registered (RFC 9126 section 2.4). The server must not do this for unauthenticated clients, or an attacker could push a request that redirects to their own site (section 7.2).
+
+Errors use the token endpoint format (RFC 6749 section 5.2): `400` with an error code such as `invalid_request`, or `401` with `invalid_client` when client authentication fails. The PAR endpoint can also return `405` for a request that isn't a POST, `413` for a request that is too large, and `429` for too many requests. For example:
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+Cache-Control: no-cache, no-store
+
+{"error":"invalid_request",
+ "error_description":"The redirect_uri is not valid for the given client"}
 ```
 
-<Cite k="parEndpoint" />
+<Cite k="parEndpoint" /> <Cite k="parRedirect" /> <Cite k="parSecRedirect" /> <Cite k="parError" /> <Cite k="tokenErr" />
 
 ### 4. The server returns a request_uri
 

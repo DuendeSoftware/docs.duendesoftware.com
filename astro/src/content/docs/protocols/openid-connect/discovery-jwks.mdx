@@ -128,7 +128,7 @@ Cache-Control: no-store
 
 The OP replaces its signing key from time to time. The OP adds the new key to its JWK Set and starts signing with it. The next token carries `kid` `2026-10`, which the RP's cache does not have. That unfamiliar `kid` is the signal to refetch the set from `jwks_uri`.
 
-Core section 10.1.1 says the signer adds new keys and starts using one at its discretion. The signing key must be in the set (section 10.1), but publishing it early is not required. Duende IdentityServer announces a new key in discovery before it signs with it, following its own key-management settings. OIDC doesn't require this. It's Duende product behavior. The OP should keep recently decommissioned keys in the set for a reasonable period, so tokens signed shortly before the change still verify. The specs set no limit on how often the RP refetches.
+Core section 10.1.1 says the signer adds new keys and starts using one at its discretion. The signing key must be in the set (section 10.1), but publishing it early is not required. Duende IdentityServer announces a new key in discovery before it signs with it, following its own key-management settings. The OP should keep recently decommissioned keys in the set for a reasonable period, so tokens signed shortly before the change still verify. The specs set no limit on how often the RP refetches.
 
 ```text
 # request and response

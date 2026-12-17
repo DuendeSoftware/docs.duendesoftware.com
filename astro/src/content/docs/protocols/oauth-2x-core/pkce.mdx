@@ -41,7 +41,7 @@ The authorization code travels through the browser, where another party could co
 
 ### 1. App creates a verifier and a challenge
 
-The app makes a random secret, the `code_verifier`, and keeps it. It then hashes the verifier into the `code_challenge`. Only the challenge goes through the browser, and the app holds on to the verifier until it redeems the code. RFC 7636 section 4.1 recommends 32 random octets, base64url-encoded to 43 characters, and allows 43 to 128 characters. With `plain`, the challenge is the verifier itself, so anyone who reads the request learns it. Use `S256`.
+The app makes a random secret, the `code_verifier`, and keeps it. It then hashes the verifier into the `code_challenge`. Only the challenge goes through the browser, and the app holds on to the verifier until it redeems the code. RFC 7636 section 4.1 recommends 32 random octets, base64url-encoded to 43 characters, and allows 43 to 128 characters. Section 4.2 defines two ways to turn the verifier into the `code_challenge`: `plain` and `S256`. With `plain`, the challenge is the verifier itself, so anyone who reads the request learns it. Use `S256` instead, which sends a base64url-encoded SHA-256 hash of the verifier.
 
 ```text
 code_verifier=sbcynbuw4zps1MB2D2VvdSrGYsE659Tt_Gw4nq5hE2Y
@@ -94,7 +94,7 @@ Host: budget.example
 
 ### 6. App redeems the code with the verifier
 
-Now the app sends the verifier it kept in step 1. The AS hashes it with S256 and compares the result with the challenge it stored in step 3. A match shows the caller holds the verifier from the request that started this sign-in, which ties the token request to that authorization request (RFC 7636 sections 3 and 4.6). It does not authenticate a public client. The sample uses a confidential client, so it also sends a Basic header. A public client sends `client_id` and no secret. PKCE does not replace client authentication, so a confidential client still authenticates at the token endpoint (RFC 6749 section 4.1.3).
+Now the app sends the verifier it kept in step 1. The AS transforms it with the `code_challenge_method` it received earlier, and compares the result with the challenge it stored in step 3. A match shows the caller holds the verifier from the request that started this sign-in, which ties the token request to that authorization request (RFC 7636 sections 3 and 4.6). It does not authenticate a public client. The sample uses a confidential client, so it also sends a Basic header. A public client sends `client_id` and no secret. PKCE does not replace client authentication, so a confidential client still authenticates at the token endpoint (RFC 6749 section 4.1.3).
 
 ```http
 POST /connect/token

@@ -47,13 +47,13 @@ A client is public when it cannot keep a secret and confidential when it can. St
 * Service acting for itself: [client credentials](/protocols/oauth-2x-core/client-credentials.mdx), for confidential clients only.
 * Device with limited input: the [device flow](/protocols/oauth-2x-core/device-flow.mdx). The user signs in at the AS on another device, and the client should start it only when the user asks. It is not meant to replace browser-based OAuth on capable devices.
 
-Credentials in a native app can be extracted, and a user can read those in a browser app, so both kinds of client are public.
+Credentials in a native app can be extracted, and a user can read them in a browser app's source code: this makes these client types public.
 
 <Cite k="clientType" />
 
 ### 2. Apply the rules at their levels
 
-Once you have a candidate grant, check it against the current guidance. Four rules matter.
+Once you have a candidate grant, check it against the current guidance.
 
 * PKCE: public clients must use it, and it is recommended for confidential clients. Use it for every authorization code flow. A confidential OpenID Connect client may use the ID token `nonce` instead, but PKCE covers more cases. The challenge must be bound to the client and user agent that started the request, by keeping the `code_verifier` in that browser session.
 * Client credentials: only confidential clients may use it, the client must authenticate, and the AS should not include a refresh token.

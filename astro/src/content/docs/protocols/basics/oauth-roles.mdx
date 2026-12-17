@@ -32,7 +32,7 @@ OAuth 2.0 defines four roles:
 * **Authorization server (AS):** signs Alice in, gets her approval, and issues access tokens to the client.
 * **Resource server (RS):** the API that holds the data and accepts access tokens.
 
-In a typical Duende setup, IdentityServer is the authorization server, your web or mobile app is the client, and your ASP.NET Core API is the resource server. One server can fill more than one role. IdentityServer, for example, is also a resource server for its own UserInfo endpoint. In OpenID Connect, the authorization server is called the OpenID provider (OP) and the client is called the relying party (RP). See [OpenID Connect Sign-In](/protocols/openid-connect/openid-connect.mdx).
+In a typical Duende setup, IdentityServer is the authorization server, your web or mobile app is the client, and your Web API is the resource server. One server can fill more than one role. IdentityServer, for example, is also a resource server for its own UserInfo endpoint. In OpenID Connect, the authorization server is called the OpenID provider (OP) and the client is called the relying party (RP). See [OpenID Connect Sign-In](/protocols/openid-connect/openid-connect.mdx).
 
 ## Why OAuth Separates the Roles
 

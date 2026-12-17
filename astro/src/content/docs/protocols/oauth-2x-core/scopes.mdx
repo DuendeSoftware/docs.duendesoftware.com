@@ -33,7 +33,7 @@ A scope is a named piece of requested access, such as `reports.read`. A resource
 
 Scope alone is not an audience restriction. `scope` names the access, and `resource` and `aud` identify the API. The RFCs don't define a consent screen or consent store. A consent prompt is one way an AS reaches a decision. RFC 6749 says only that the AS obtains approval by asking the resource owner or by other means.
 
-In IdentityServer you configure API scopes on the server (see [API Scopes](/identityserver/fundamentals/resources/api-scopes.mdx)), and the ASP.NET Core API validates the token audience and applies its own authorization policy.
+In IdentityServer you configure API scopes on the server (see [API Scopes](/identityserver/fundamentals/resources/api-scopes.mdx)), and the Web API validates the token audience and applies its own authorization policy.
 
 ## Why Scopes and Resources Exist
 
