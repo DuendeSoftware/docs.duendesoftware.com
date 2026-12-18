@@ -171,4 +171,4 @@ You can use the same setting to move APIs to post-quantum ML-DSA signed access t
 
 ### Resource Isolation
 
-See [Resource Isolation](/identityserver/fundamentals/resources/isolation.md) for more details on how to use the `resource` parameter to request a token with scopes for a specific resource.
+See [Resource Isolation](/identityserver/fundamentals/resources/isolation/index.md) for more details on how to use the `resource` parameter to request a token with scopes for a specific resource.
