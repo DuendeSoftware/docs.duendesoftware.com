@@ -588,8 +588,14 @@ if (project.trailingSlash === 'never') dataAttributes['data-strip-trailing-slash
 				input.focus();
 			});
 			// Preload lazily on first open (or when the input gets focus).
-			dialog.addEventListener('toggle', () => void loadPagefind());
-			openBtn.addEventListener('click', () => void loadPagefind());
+			// On open, also populate the product counts for the current input (guarded by seq).
+			const initCounts = () => {
+				const gen = seq;
+				const term = input.value.trim();
+				void loadPagefind().then((pf) => gen === seq && updateCounts(pf, term, gen));
+			};
+			dialog.addEventListener('toggle', initCounts);
+			openBtn.addEventListener('click', initCounts);
 		}
 	}
 	customElements.define('site-search', SiteSearch);
