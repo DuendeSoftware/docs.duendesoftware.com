@@ -438,6 +438,20 @@ if (project.trailingSlash === 'never') dataAttributes['data-strip-trailing-slash
 					return pagefind;
 				})());
 
+			// Muted "Product › Section" line so same-titled pages can be told apart.
+			const crumbFor = (data: any): string => {
+				const label: string | undefined = data.filters?.product?.[0] ?? data.meta?.Topic;
+				if (!label) return '';
+				const p = (searchData.products ?? []).find((x: any) => x.label === label);
+				const parts = [p?.shortName ?? p?.label ?? label];
+				const segs = formatURL(data.url).split('#')[0].split('?')[0].split('/').filter(Boolean);
+				const rest = segs.slice(1).filter((x: string) => !/^v\d+(\.\d+)*$/i.test(x));
+				if (p && rest.length > 0) {
+					parts.push(rest[0].replace(/-/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()));
+				}
+				return parts.join(' \u203A ');
+			};
+
 			const renderResult = (data: any) => {
 				const li = el('li', 'pagefind-ui__result');
 				const inner = el('div', 'pagefind-ui__result-inner');
@@ -448,7 +462,10 @@ if (project.trailingSlash === 'never') dataAttributes['data-strip-trailing-slash
 				title.append(link);
 				if (data.meta?.preview) title.append(el('span', 'dv-badge', String(data.meta.preview)));
 				const head = el('div', 'dv-head');
-				head.append(title, el('p', 'pagefind-ui__result-excerpt', data.excerpt));
+				const crumb = crumbFor(data);
+				head.append(title);
+				if (crumb) head.append(el('p', 'dv-crumb', crumb));
+				head.append(el('p', 'pagefind-ui__result-excerpt', data.excerpt));
 				inner.append(head);
 				for (const sub of (data.sub_results ?? []).slice(0, 3)) {
 					if (sub.url === data.url || sub.url.endsWith('#_top')) continue;
@@ -1336,6 +1353,15 @@ if (project.trailingSlash === 'never') dataAttributes['data-strip-trailing-slash
 			background: var(--sl-color-accent);
 			inset-block: calc(0.7rem + (1lh - var(--sl-search-page-icon-size)) / 2) auto;
 			height: var(--sl-search-page-icon-size);
+		}
+		#starlight__search .dv-crumb {
+			margin: 0;
+			padding: 0 var(--sl-search-result-pad-inline-end) 0.1rem var(--sl-search-result-pad-inline-start);
+			font-size: var(--sl-text-xs);
+			color: var(--sl-color-gray-3);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 		/* top-level excerpt lives inside the card, aligned with the title */
 		#starlight__search .pagefind-ui__result-inner > .dv-head > .pagefind-ui__result-excerpt {
