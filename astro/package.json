@@ -30,7 +30,7 @@
     "@fontsource/funnel-sans": "^5.3.1",
     "@iconify-json/material-symbols": "^1.2.102",
     "@resvg/resvg-js": "^2.6.2",
-    "astro": "^7.4.14",
+    "astro": "^7.5.1",
     "astro-breadcrumbs": "^3.4.2",
     "astro-mermaid": "^2.2.2",
     "astro-opengraph-images": "^1.20.4",
