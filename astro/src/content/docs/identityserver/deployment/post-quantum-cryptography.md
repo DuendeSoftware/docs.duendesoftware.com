@@ -16,7 +16,7 @@ system, and you can sign access tokens with ML-DSA today through IdentityServer'
 
 :::tip[Built-in ML-DSA signing preview]
 IdentityServer 8.1.1 is a preview release with built-in ML-DSA signing. It signs ID tokens and access tokens with ML-DSA
-for the clients and APIs you choose, and keeps the others on `RS256`. See
+for the clients and APIs you choose, and leaves the others on the algorithm they use today. See
 [Signing Tokens With ML-DSA](/identityserver/tokens/ml-dsa-signing.md).
 :::
 

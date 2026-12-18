@@ -21,8 +21,8 @@ publishes ML-DSA public keys in a JSON Web Key Set (JWKS).
 
 You don't have to move everything at once. A client or API can only validate an ML-DSA token if its JWT library supports
 ML-DSA, so the preview lets you move one client or one API to ML-DSA, while every other client and API keeps receiving
-`RS256` tokens and works as before. This page shows you how to set that up, with static keys and with automatic key
-management.
+tokens signed with the algorithm it uses today. This page shows you how to set that up, with static keys and with
+automatic key management.
 
 For background on post-quantum cryptography, and why you should start with Transport Layer Security (TLS), see
 [Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
@@ -31,16 +31,22 @@ For background on post-quantum cryptography, and why you should start with Trans
 
 Check these before you move a client or API to ML-DSA:
 
-* **Keep `RS256` as the default.** Clients and APIs that don't name an algorithm get tokens signed with the
-  [default key](#how-identityserver-picks-the-default-key), the first signing key you configure. Configure `RS256`
-  first and ML-DSA second, so your existing clients and APIs keep receiving `RS256` tokens. See
-  [Set The Default Signing Algorithm](#set-the-default-signing-algorithm).
+* **Keep your current algorithm as the default.** Clients and APIs that don't name an algorithm get tokens signed with
+  the [default key](#how-identityserver-picks-the-default-key), the first signing key you configure. Configure your
+  current key first and ML-DSA second, so your existing clients and APIs keep receiving the tokens they receive today.
+  This page uses `RS256` as the example. Any other non-ML-DSA algorithm IdentityServer supports (`RS*`, `PS*`, or
+  `ES*`) works the same way. See [Set The Default Signing Algorithm](#set-the-default-signing-algorithm).
 * **Platform support.** ML-DSA only works on Windows 11 or Windows Server 2025 with current updates, or on Linux with
-  OpenSSL 3.5 or later. macOS isn't supported. This applies to Duende IdentityServer and to every client and API that
-  validates ML-DSA tokens. See [ML-DSA Needs Platform Support](#ml-dsa-needs-platform-support).
+  OpenSSL 3.5 or later. macOS isn't supported. You also need .NET 10 or later. This applies to Duende IdentityServer
+  and to every client and API that validates ML-DSA tokens. See
+  [ML-DSA Needs Platform Support](#ml-dsa-needs-platform-support).
+* **JWKS compatibility.** Publishing an ML-DSA key adds an `AKP` key to the JWKS that every client and API downloads,
+  including those that never use ML-DSA. Some JWT libraries reject keys they don't recognize, even when they validate
+  tokens signed with a different key. Test discovery and the JWKS against every relying party in a staging environment
+  before you publish the key. Also see [Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
 * **Code flow with PKCE.** ML-DSA ID tokens don't contain `at_hash`, `c_hash`, or `s_hash`, so ML-DSA clients can't use
-  the hybrid flow or `response_type=id_token token`. Keep clients that need those on `RS256`. See
-  [ID Tokens And Hash Claims](#id-tokens-and-hash-claims).
+  the hybrid flow or `response_type=id_token token`. Keep clients that need those on an algorithm such as
+  `RS256`. See [ID Tokens And Hash Claims](#id-tokens-and-hash-claims).
 
 ## What ML-DSA Support Includes
 
@@ -72,6 +78,13 @@ operating system provides it:
 | Windows  | Windows 11 and Windows Server 2025 with current updates (generally available since November 2025) |
 | Linux    | OpenSSL 3.5 or later                                                                            |
 | macOS    | Not supported in .NET 10. Use a Linux container for local development.                          |
+
+The `MLDsa` type is only available in .NET 10 and later. Your IdentityServer project must target .NET 10 or later to
+compile the examples on this page, and so must every .NET client and API that validates ML-DSA tokens.
+
+Existing relying parties can still target .NET 8 or 9, but they can't validate ML-DSA tokens on those runtimes, whatever
+package versions they use. Clients and APIs on other platforms need a JWT library that supports ML-DSA signatures and
+`AKP` keys. Check your library's documentation before you move them to ML-DSA.
 
 `MLDsa.IsSupported` tells you whether the machine your code runs on supports ML-DSA.
 
@@ -155,8 +168,9 @@ Back-channel logout tokens follow the client. A client that names ML-DSA gets an
 names no algorithm gets one signed with the default key. If a client names only algorithms that have no signing key,
 IdentityServer sends it no logout token, and logs an error with its client ID.
 
-:::caution[Put RS256 first and ML-DSA second]
-In this preview, the order of your keys decides the default. Register your `RS256` key first and your ML-DSA key second.
+:::caution[Put your current key first and ML-DSA second]
+In this preview, the order of your keys decides the default. Register your existing key (for example `RS256`) first and
+your ML-DSA key second.
 
 If ML-DSA comes first, it becomes the default, and every client and API that names no algorithm starts to receive
 ML-DSA tokens. A client or API whose JWT library can't validate ML-DSA then can't sign users in or accept its access
@@ -202,9 +216,14 @@ A new RSA key is published for `PropagationTime` before IdentityServer signs wit
 IdentityServer can sign with it as soon as it exists. A client or API that you pin to ML-DSA too early receives tokens
 signed with a key it hasn't loaded yet.
 
+IdentityServer creates the ML-DSA key lazily, so a quiet deployment can wait out `PropagationTime` without ever
+publishing it.
+
 1. Deploy IdentityServer with ML-DSA in `SigningAlgorithms`.
-2. Wait until the clients and APIs you plan to move have refreshed IdentityServer's JWKS, or wait for `PropagationTime`.
-3. Only then [pin a client or API to ML-DSA](#pin-one-client-or-api-to-ml-dsa).
+2. Request the discovery document and the JWKS, and check that the `AKP` key is listed. That request also creates the key.
+3. Wait until the clients and APIs you plan to move have refreshed the JWKS. Make sure the wait covers their refresh
+   intervals, not only `PropagationTime`.
+4. Only then [pin a client or API to ML-DSA](#pin-one-client-or-api-to-ml-dsa).
 :::
 
 ### With Static Keys
@@ -256,8 +275,9 @@ the default is. Use this to move one client or API to ML-DSA, and to keep the ot
 
 ### Pin One Client Or API To ML-DSA
 
-With both keys in place, nothing changes for your existing clients and APIs. To move one client to ML-DSA ID tokens,
-name the algorithm on that client:
+With both keys in place, your existing clients and APIs keep receiving the same tokens, but they all download a JWKS
+that now contains an `AKP` key. Check that their JWT libraries cope with it (see [Before You Start](#before-you-start))
+before you rely on that. To move one client to ML-DSA ID tokens, name the algorithm on that client:
 
 ```csharp
 // Config.cs
@@ -446,8 +466,10 @@ them:
   ASP.NET Core `ITicketStore`.
 * **HTTP headers.** Proxies and web servers limit the size of request headers. An `Authorization` header with an
   ML-DSA token is several KB, so check the header limits of every server and proxy in front of your APIs.
-* **URLs.** Kestrel allows 8,192 bytes for the request line, and IIS allows 2,048 bytes for the query string. Use PAR or
-  POST for anything that would put an ML-DSA token in a URL.
+* **URLs.** Kestrel allows 8,192 bytes for the request line, and IIS allows 2,048 bytes for the query string. Send
+  authorize requests that carry an ML-DSA token, such as a request object or an `id_token_hint`, with PAR. POSTing them
+  to the authorize endpoint isn't enough: when the user has to sign in or give consent, IdentityServer sends the browser
+  to that page with the whole authorize request in the `returnUrl` query parameter.
 
 ## Known Limits Of This Preview
 
@@ -457,7 +479,9 @@ These features don't support ML-DSA in this preview. Keep the clients and APIs t
 
 * **The introspection endpoint.** Don't use introspection with ML-DSA access tokens, or for APIs that authenticate
   with ML-DSA. JWT introspection responses are signed with the default key.
-* **Dynamic Client Registration (DCR).** Clients registered through DCR can't register ML-DSA keys.
+* **Dynamic Client Registration (DCR).** DCR accepts ML-DSA keys, but doesn't check them. An `AKP` key that is
+  malformed, or that includes the private seed, registers without an error, and the client only finds out when its
+  first client assertion or request object is refused.
 * **ML-DSA X.509 client certificates.** For client assertions, register the client's ML-DSA public key as an `AKP`
   JSON Web Key. X.509 certificates with ML-DSA keys aren't supported.
 * **X.509 wrapping of managed keys.** Automatic key management can't wrap ML-DSA keys in an X.509 certificate, so
@@ -470,8 +494,8 @@ These features don't support ML-DSA in this preview. Keep the clients and APIs t
 ### Known Issues
 
 * **ML-DSA DPoP doesn't work with Duende's client and API libraries.** IdentityServer issues DPoP-bound tokens for an
-  ML-DSA key, but the current releases at either end can't use them yet (AccessTokenManagement 4.3.0 and JwtBearer
-  Extensions 1.0.3 at the time of writing):
+  ML-DSA key, but the current releases of Duende's client and API libraries can't use them yet, at the time of
+  writing:
   * [Duende.AccessTokenManagement](/accesstokenmanagement/index.mdx) throws `InvalidOperationException: invalid key
     type: AKP` when the DPoP key is an ML-DSA key. A web app that uses it fails sign-in with HTTP `500`.
   * [JwtBearer Extensions](/identityserver/apis/aspnetcore/dpop-options.md) refuse ML-DSA DPoP proofs. Their default
