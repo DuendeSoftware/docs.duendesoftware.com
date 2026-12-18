@@ -159,7 +159,8 @@ export async function searchStatuses(entry: PageEntry, product?: string): Promis
   const { versions, preview, latest } = await getProductVersions(product);
   if (versions.length === 0) return statuses.add("latest");
   const range = await pageVersions(entry);
-  if (!range || (!range.since && !range.until) || (latest && inRange(latest, range))) statuses.add("latest");
+  const explicitPreview = entry.data.preview === true;
+  if (!explicitPreview && (!range || (!range.since && !range.until) || (latest && inRange(latest, range)))) statuses.add("latest");
   if ((await isPreviewPage(entry)) || preview.some((v) => inRange(v, range))) statuses.add("preview");
   if (versions.some((v) => !preview.includes(v) && latest && compare(v, latest) < 0 && inRange(v, range))) statuses.add("older");
   if (statuses.size === 0) statuses.add(latest ? "older" : "preview");
