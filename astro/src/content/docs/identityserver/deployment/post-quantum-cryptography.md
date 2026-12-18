@@ -14,6 +14,12 @@ your identity provider, this page covers where IdentityServer stands today and w
 Duende IdentityServer doesn't include built-in post-quantum signing algorithms yet. You can still prepare most of your
 system, and you can sign access tokens with ML-DSA today through IdentityServer's extensibility points.
 
+:::tip[Built-in ML-DSA signing preview]
+IdentityServer 8.1.1 is a preview release with built-in ML-DSA signing. It signs ID tokens and access tokens with ML-DSA
+for the clients and APIs you choose, and keeps the others on `RS256`. See
+[Signing Tokens With ML-DSA](/identityserver/tokens/ml-dsa-signing.md).
+:::
+
 ## Start With Post-Quantum TLS
 
 The most urgent risk is "harvest now, decrypt later": an attacker records encrypted traffic today and decrypts it once
