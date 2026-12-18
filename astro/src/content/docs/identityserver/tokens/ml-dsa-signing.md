@@ -8,11 +8,6 @@ sidebar:
   order: 230
 ---
 
-:::caution[Preview in IdentityServer 8.1.1]
-ML-DSA signing is a preview in IdentityServer 8.1.1. Its configuration and behavior can change before it becomes part of
-a supported release, so don't use it in production yet. Try it in a test environment, and tell us what you find.
-:::
-
 The IdentityServer 8.1.1 preview can sign tokens with the Module-Lattice-Based Digital Signature Algorithm (ML-DSA),
 the post-quantum signature algorithm that NIST standardized in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
 [RFC 9964](https://www.rfc-editor.org/info/rfc9964) defines how to use ML-DSA in JSON Web Tokens (JWTs). It registers
