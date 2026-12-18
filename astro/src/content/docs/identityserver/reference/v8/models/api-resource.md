@@ -48,6 +48,7 @@ This class models an API.
 * **`AllowedAccessTokenSigningAlgorithms`**
 
   List of allowed signing algorithms for access token. If empty, will use the server default signing algorithm.
+  To move an API to post-quantum ML-DSA signed access tokens, see [Signing Tokens With ML-DSA](/identityserver/tokens/ml-dsa-signing.md).
 
 * **`UserClaims`**
 

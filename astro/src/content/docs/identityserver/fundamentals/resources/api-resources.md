@@ -167,7 +167,7 @@ Make sure that you have configured your IdentityServer for the required signing 
 :::
 
 You can use the same setting to move APIs to post-quantum ML-DSA signed access tokens one at a time. See
-[Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
+[Signing Tokens With ML-DSA](/identityserver/tokens/ml-dsa-signing.md) and [Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md) for background.
 
 ### Resource Isolation
 
