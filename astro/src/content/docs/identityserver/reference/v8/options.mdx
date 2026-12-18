@@ -166,6 +166,10 @@ Automatic key management settings. Available on the `KeyManagement` property of 
 
   The supported signing algorithm names are `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, and `ES512`.
 
+  The IdentityServer 8.1.1 preview also accepts `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87`. Don't put an ML-DSA
+  algorithm first, or every client and API that doesn't name an algorithm starts receiving ML-DSA tokens. See
+  [Signing Tokens With ML-DSA](/identityserver/tokens/ml-dsa-signing.md).
+
   X.509 certificates are not supported for `ES256`, `ES384`, and `ES512` keys.
 
   Defaults to `RS256` without an X.509 certificate.
