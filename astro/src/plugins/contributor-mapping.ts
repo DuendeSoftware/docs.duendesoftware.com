@@ -373,6 +373,9 @@ function buildPerFileContributors(
     for (const email of emails) {
       const username = mapping[email];
       if (!username || seen.has(username)) continue;
+      // Skip bot accounts (e.g. dependabot[bot]): they have no user profile
+      // at github.com/<name>, so the links 404 and fail the link checker.
+      if (username.endsWith("[bot]")) continue;
       seen.add(username);
 
       contributors.push({
