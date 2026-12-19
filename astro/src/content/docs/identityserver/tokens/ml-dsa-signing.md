@@ -19,6 +19,9 @@ ML-DSA, so the preview lets you move one client or one API to ML-DSA, while ever
 tokens signed with the algorithm it uses today. This page shows you how to set that up, with static keys and with
 automatic key management.
 
+To see it working end to end, with a console client, an ASP.NET Core web app, and an API, see the
+[post-quantum token signing sample](/identityserver/samples/tokens.mdx#post-quantum-token-signing-ml-dsa).
+
 For background on post-quantum cryptography, and why you should start with Transport Layer Security (TLS), see
 [Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
 
@@ -107,12 +110,17 @@ suppress the `SYSLIB5006` diagnostic in that project.
 
 Every client and API that validates ML-DSA tokens has the same platform requirements. .NET applications also need
 [`Microsoft.IdentityModel.JsonWebTokens`](https://www.nuget.org/packages/Microsoft.IdentityModel.JsonWebTokens) 8.23.0
-or later to read IdentityServer's ML-DSA keys from discovery. ASP.NET Core's JWT bearer and OpenID Connect handlers
-bring in an older version, so add it to those applications:
+or later to validate ML-DSA signatures. ASP.NET Core's JWT bearer and OpenID Connect handlers read discovery through
+[`Microsoft.IdentityModel.Protocols.OpenIdConnect`](https://www.nuget.org/packages/Microsoft.IdentityModel.Protocols.OpenIdConnect),
+and the version they bring in ignores `AKP` keys in the JWKS, so token validation fails because no signing key is found.
+Reference a newer version in those applications. It brings in a matching `Microsoft.IdentityModel.JsonWebTokens`:
 
 ```bash
-dotnet add package Microsoft.IdentityModel.JsonWebTokens --version 8.23.0
+dotnet add package Microsoft.IdentityModel.Protocols.OpenIdConnect --version 8.25.0
 ```
+
+Applications that don't use the ASP.NET Core handlers, such as a console client that only reads tokens, can reference
+`Microsoft.IdentityModel.JsonWebTokens` 8.23.0 or later directly.
 
 ## How IdentityServer Chooses A Signing Key
 
@@ -443,6 +451,22 @@ new Secret
 
 A DPoP proof carries its own public key, so there is nothing to register. IdentityServer binds the token to the
 thumbprint of the proof's `AKP` key, as RFC 9964 describes.
+
+On the client side, sign client assertions with an `MlDsaSecurityKey` that wraps the client's `MLDsa` key. Signing with
+an `AKP` `JsonWebKey` fails with `IDX10621` in `Microsoft.IdentityModel.Tokens` 8.25.0:
+
+```csharp
+// Client
+using System.Security.Cryptography;
+using Microsoft.IdentityModel.Tokens;
+
+var credentials = new SigningCredentials(
+    new MlDsaSecurityKey(mlDsaKey) { KeyId = "client-key" },
+    SecurityAlgorithms.MlDsa65);
+```
+
+With Duende.AccessTokenManagement, create the assertion in your `IClientAssertionService` implementation, so it's used
+for PAR, code exchange, refresh, and revocation.
 
 An ML-DSA request object is too large to send reliably in a URL (see [Plan For Larger Tokens](#plan-for-larger-tokens)),
 so send it with [Pushed Authorization Requests (PAR)](/identityserver/tokens/par.md).
