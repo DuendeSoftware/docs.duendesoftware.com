@@ -63,7 +63,6 @@ IdentityServer 8.1 has these gaps for ML-DSA:
 * **The JWKS endpoint** skips unknown key types, and IdentityServer's JWK model lacks the `pub` member required by
   `AKP` keys. Override `DiscoveryResponseGenerator.CreateJwkDocumentAsync` to add them using an extended JWK model,
   and replace `IHttpResponseWriter<JsonWebKeysResult>` to serialize keys by runtime type so `pub` is preserved.
-  The linked sample demonstrates both customizations.
 * **ID token hash claims** (`at_hash`, `c_hash` and `s_hash`) are computed from the signing algorithm name, which
   doesn't work for ML-DSA. The draft
   [OpenID Connect Token Hash Algorithms](https://openid.net/specs/openid-connect-token-hash-algorithms-1_0.html)
@@ -71,9 +70,9 @@ IdentityServer 8.1 has these gaps for ML-DSA:
   doesn't implement it. Keep ID tokens on a classical algorithm for now by setting
   `AllowedIdentityTokenSigningAlgorithms` on every client that receives ID tokens, as shown in the caution below.
 
-The [post-quantum token signing sample](/identityserver/samples/tokens.mdx#post-quantum-token-signing-ml-dsa) fills
-the first two gaps. It signs access tokens with `ML-DSA-65` for one API and `RS256` for another, from the same
-IdentityServer.
+The IdentityServer 8.1.1 preview closes all three gaps. The
+[post-quantum token signing sample](/identityserver/samples/tokens.mdx#post-quantum-token-signing-ml-dsa) uses it to
+sign access tokens with `ML-DSA-65` for one API and `RS256` for another, from the same IdentityServer.
 
 :::caution[Configured keys become the default]
 IdentityServer prefers configured signing credentials over keys from automatic key management. If ML-DSA is your first
@@ -90,8 +89,6 @@ new Client
     // ...
 };
 ```
-
-The linked sample only uses the client credentials flow, so it doesn't issue ID tokens and doesn't need this setting.
 
 On deployments that also use [SAML](#saml), the default `ISamlSigningService` picks up the ML-DSA credential too, and
 throws because it only supports X.509 and RSA keys. Register a custom

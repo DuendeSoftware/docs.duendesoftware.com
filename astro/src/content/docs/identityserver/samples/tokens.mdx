@@ -46,12 +46,24 @@ sample also contains an API that accepts both JWT and reference tokens.
 />
 ### Post-Quantum Token Signing (ML-DSA)
 
-This sample signs access tokens with ML-DSA-65, the post-quantum signature algorithm standardized in
-[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and defined for JWTs in [RFC 9964](https://www.rfc-editor.org/info/rfc9964).
-One API resource requires ML-DSA signed access tokens with `AllowedAccessTokenSigningAlgorithms`, while another
-keeps receiving RS256 tokens. The ML-DSA keys are static keys loaded from configuration and rotated by hand, and they are
-published in the JWKS as `AKP` keys. The RS256 key still comes from [automatic key management](/identityserver/fundamentals/key-management.md).
-For background and the limitations to plan for, see [Post-Quantum Cryptography](/identityserver/deployment/post-quantum-cryptography.md).
+This sample uses the built-in ML-DSA support in the IdentityServer 8.1.1 preview to sign tokens with ML-DSA-65, the
+post-quantum signature algorithm standardized in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and defined for
+JWTs in [RFC 9964](https://www.rfc-editor.org/info/rfc9964).
+[Automatic key management](/identityserver/fundamentals/key-management.md) creates and rotates both an RS256 key and an
+ML-DSA-65 key. RS256 stays the default, and one API resource opts in to ML-DSA signed access tokens with
+`AllowedAccessTokenSigningAlgorithms`, while another keeps receiving RS256 tokens.
+
+The sample covers ML-DSA end to end:
+
+* A console client uses the client credentials flow to get a token for each API.
+* An ASP.NET Core web app signs in with the OpenID Connect handler (authorization code, PKCE, and PAR), and uses
+  [Duende.AccessTokenManagement](/accesstokenmanagement/index.mdx) to call the API, refresh tokens, and revoke the
+  refresh token on sign-out.
+* An ASP.NET Core API validates both ML-DSA and RS256 access tokens with the JWT bearer handler.
+* Both clients authenticate with ML-DSA-65 signed client assertions (`private_key_jwt`).
+
+ML-DSA needs Linux with OpenSSL 3.5 or later, or Windows with ML-DSA support in CNG, so the sample includes a
+Dockerfile for local development. For setup details, see [Signing Tokens With ML-DSA](/identityserver/tokens/ml-dsa-signing.md).
 
 
 <LinkCard
