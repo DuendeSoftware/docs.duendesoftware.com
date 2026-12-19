@@ -223,6 +223,8 @@ Each product declares its versions (newest first) in `products` in `astro/astro.
 
 The version chip lists the declared versions and preselects the latest stable one. That default view also shows preview content and hides only content valid solely for older versions (`until` at or before the latest stable). Pick an older version (or the preview) for strict filtering. The `new` sidebar badge shows only in the default view.
 
+**Search**: the search dialog can be scoped by product and version. Nothing needs to be added to pages: the Pagefind `product` filter comes from the product a page belongs to (`products` in `astro/astro.config.mjs`, "General" for pages outside any product), and the `status` filter (`latest`, `preview`, `older`) comes from the page's `since`/`until` range. The default "Latest + preview" hides only content valid solely for older versions; "All versions" removes the filter. Results from the product you're reading rank higher. Adding a product to `products` is all that's needed for it to appear in the search menu.
+
 ## 🔀 Redirects
 
 There are two ways to restructure content:

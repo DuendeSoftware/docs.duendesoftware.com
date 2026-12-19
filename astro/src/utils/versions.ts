@@ -146,3 +146,23 @@ export function previewSwitchVersion(product?: string, since?: string) {
   if (isPreviewVersion(product, since)) return since;
   return productByKey.get(product)?.versions?.find((v) => v.preview)?.version;
 }
+
+/**
+ * Pagefind `status` filter values for a page: `latest`, `preview`, `older`.
+ * Unfiltered/unversioned pages, and products without versions, count as `latest`.
+ */
+export async function searchStatuses(entry: PageEntry, product?: string): Promise<Set<"latest" | "preview" | "older">> {
+  const statuses = new Set<"latest" | "preview" | "older">();
+  const filePath = entry.filePath ?? "";
+  product ??= productOf(filePath);
+  if (!product || isUnfiltered(filePath)) return statuses.add("latest");
+  const { versions, preview, latest } = await getProductVersions(product);
+  if (versions.length === 0) return statuses.add("latest");
+  const range = await pageVersions(entry);
+  const explicitPreview = entry.data.preview === true;
+  if (!explicitPreview && (!range || (!range.since && !range.until) || (latest && inRange(latest, range)))) statuses.add("latest");
+  if ((await isPreviewPage(entry)) || preview.some((v) => inRange(v, range))) statuses.add("preview");
+  if (versions.some((v) => !preview.includes(v) && latest && compare(v, latest) < 0 && inRange(v, range))) statuses.add("older");
+  if (statuses.size === 0) statuses.add(latest ? "older" : "preview");
+  return statuses;
+}

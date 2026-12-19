@@ -356,6 +356,7 @@ export default defineConfig({
       components: {
         SkipLink: "./src/components/SkipLink.astro",
         Banner: "./src/components/Banner.astro",
+        Search: "./src/components/Search.astro",
         Head: "./src/components/Head.astro",
         Pagination: "./src/components/Pagination.astro",
         PageSidebar: "./src/components/PageSidebar.astro",
