@@ -74,7 +74,8 @@
     "postcss": "^8.5.31",
     "astro-rehype-relative-markdown-links": {
       "zod": "^4.6.7"
-    }
+    },
+    "domutils": "^4.1.0"
   },
   "volta": {
     "node": "24.20.0"
