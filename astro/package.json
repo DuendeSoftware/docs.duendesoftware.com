@@ -40,7 +40,7 @@
     "gray-matter": "^4.0.3",
     "hast-util-to-text": "^4.0.3",
     "jsdom": "^31.3.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "patch-package": "^8.0.1",
     "picomatch": "^4.0.7",
     "react": "^19.3.1",
