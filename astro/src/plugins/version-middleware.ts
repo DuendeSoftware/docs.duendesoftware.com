@@ -8,7 +8,9 @@ import {
   isUnfiltered,
   label,
   pageVersions,
+  previewSwitchVersion,
   productOf,
+  searchStatuses,
   type Versions,
 } from "../utils/versions";
 
@@ -64,10 +66,24 @@ function sidebarAttrs({ versions }: PageInfo) {
   return attrs;
 }
 
-// Search is intentionally unfiltered (latest and greatest). Next step: version-aware search. Emit
-// `data-pagefind-filter="version[content]"` tags again (one `{product}:{x.y}` per version a page applies to,
-// `*` for unfiltered pages) and filter results by the selected version. That needs a Search component override,
-// because Starlight's default Pagefind UI shows filters as a facet panel and doesn't expose the instance.
+// Search filters: Pagefind `product` (from the page path, see the Search component) and `status`
+// (latest | preview | older, see searchStatuses). Adding a product to `products` is all that's needed.
+async function searchHeadTags(entry: any, product?: string): Promise<HeadTag[]> {
+  const tags: HeadTag[] = [...(await searchStatuses(entry, product))].map((status) => ({
+    tag: "meta",
+    attrs: { "data-pagefind-filter": "status[content]", content: status },
+  }));
+  if (product && (await isPreviewPage(entry))) {
+    const range = await pageVersions(entry);
+    const p = products.find((x) => x.key === product);
+    const version = previewSwitchVersion(product, range?.since) ?? range?.since;
+    tags.push({
+      tag: "meta",
+      attrs: { "data-pagefind-meta": "preview[content]", content: `${p?.shortName ?? p?.label ?? product} ${version ?? ""}`.trim() },
+    });
+  }
+  return tags;
+}
 
 async function versionHeadTags(entry: any, product: string): Promise<HeadTag[]> {
   const range = await pageVersions(entry);
@@ -114,6 +130,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 
   const filePath = entry.filePath ?? "";
   const product = productOf(filePath);
+  head.push(...(await searchHeadTags(entry, product && !isUnfiltered(filePath) ? product : undefined)));
   if (!product || isUnfiltered(filePath)) {
     return;
   }
