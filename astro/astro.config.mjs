@@ -379,17 +379,23 @@ export default defineConfig({
             name: "Funnel Sans",
             weight: 400,
             style: "normal",
-            data: fs.readFileSync(
-              "node_modules/@fontsource/funnel-sans/files/funnel-sans-latin-400-normal.woff",
+            data: Buffer.from(
+              await wawoff.decompress(
+                fs.readFileSync(
+                  "node_modules/@fontsource/funnel-sans/files/funnel-sans-latin-400-normal.woff2",
+                ),
+              ),
             ),
           },
           {
             name: "GT Canon",
             weight: 700,
             style: "normal",
-            data: await wawoff.decompress(
-              fs.readFileSync(
-                "src/assets/fonts/GT-Canon-M-Standard-Semibold.woff2",
+            data: Buffer.from(
+              await wawoff.decompress(
+                fs.readFileSync(
+                  "src/assets/fonts/GT-Canon-M-Standard-Semibold.woff2",
+                ),
               ),
             ),
           },
