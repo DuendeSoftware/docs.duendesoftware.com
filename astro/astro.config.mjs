@@ -111,7 +111,12 @@ const productIcons = {
 };
 
 const topics = [
-  { label: "General Information", link: "/general/", icon: "information", items: [{ autogenerate: { directory: "general" } }] },
+  {
+    label: "General Information",
+    link: "/general/",
+    icon: "information",
+    items: [{ autogenerate: { directory: "general" } }],
+  },
   ...products.map(({ key, label, badge }) => ({
     label,
     link: `/${key}/`,
@@ -123,7 +128,8 @@ const topics = [
 
 const productsVirtualModule = () => ({
   name: "dv-products",
-  resolveId: (id) => (id === "virtual:dv-products" ? "\0virtual:dv-products" : undefined),
+  resolveId: (id) =>
+    id === "virtual:dv-products" ? "\0virtual:dv-products" : undefined,
   load: (id) =>
     id === "\0virtual:dv-products"
       ? `export const products = ${JSON.stringify(products)};\nexport const productIcons = ${JSON.stringify(productIcons)};`
@@ -242,9 +248,7 @@ export default defineConfig({
             },
           ],
         }),
-        starlightSidebarTopics(
-          topics,
-        ),
+        starlightSidebarTopics(topics),
         starlightHeadingBadges(),
         starlightAutoSidebar(),
         starlightGiscus({

@@ -7,12 +7,7 @@ import path from "node:path";
 const bgPath = path.join(process.cwd(), "src", "assets", "duende-og-bg.png");
 const bgBase64 = `data:image/png;base64,${fs.readFileSync(bgPath).toString("base64")}`;
 
-const logoPath = path.join(
-  process.cwd(),
-  "src",
-  "assets",
-  "duende-logo.svg",
-);
+const logoPath = path.join(process.cwd(), "src", "assets", "duende-logo.svg");
 const logoBase64 = `data:image/svg+xml;base64,${fs.readFileSync(logoPath).toString("base64")}`;
 
 export async function duendeOpenGraphImage({
@@ -21,7 +16,7 @@ export async function duendeOpenGraphImage({
   url,
 }: RenderFunctionInput): Promise<React.ReactNode> {
   let category =
-    url
+    new URL(url, "https://docs.duendesoftware.com").pathname
       .match(/\/([\w-]+)\//)
       ?.at(1)
       ?.toLowerCase() ?? "";
@@ -43,7 +38,7 @@ export async function duendeOpenGraphImage({
         ...twj("h-full w-full flex items-start justify-start bg-gray-50"),
       }}
     >
-      <div style={twj("flex items-start justify-start h-full")}>
+      <div style={twj("flex items-start justify-start w-full h-full")}>
         <img
           alt="Duende background"
           style={{
@@ -63,9 +58,17 @@ export async function duendeOpenGraphImage({
           src={logoBase64}
         />
         <div
-          style={twj(
-            "flex flex-col justify-end justify-items-start w-full h-full p-20",
-          )}
+          style={{
+            ...twj(
+              "flex flex-col justify-end justify-items-start w-full h-full p-20",
+            ),
+            boxSizing: "border-box",
+            // Absolute (and last) so it paints above the absolutely positioned
+            // background and logo images.
+            position: "absolute",
+            top: 0,
+            left: 0,
+          }}
         >
           {category && (
             <div style={twj("text-2xl italic font-bold text-black mt-4")}>
